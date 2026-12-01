@@ -53,7 +53,7 @@ describe("patched pattern dependencies", () => {
       const oldGlob = jestRequire("glob");
       const newGlob = require("glob");
       expect(jestRequire("glob/package.json").version).toBe("7.2.3");
-      expect(require("glob/package.json").version).toBe("14.0.3");
+      expect(require("glob/package.json").version).toBe("14.0.6");
       const oldGlobRequire = createRequire(jestRequire.resolve("glob"));
       expect(oldGlobRequire.resolve("minimatch")).toBe(require.resolve("minimatch"));
       const options = { cwd: folder, nodir: true };
