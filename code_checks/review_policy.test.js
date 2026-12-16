@@ -83,20 +83,21 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   const script = inline_script(source);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction("github", "context", "core", "process", script);
-  async function scenario({ moving = false, apiError = false, unresolved = false, repeat = false } = {}) {
+  async function scenario({ moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false } = {}) {
     const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable: true, html_url: "https://example.com/pr" };
     const comments = [summary("new")], updates = [], cursors = [];
     let reads = 0, posts = 0;
-    const listComments = () => {}, listReviews = () => {}, listChecks = () => {};
+    const listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
-      pulls: { get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
+      pulls: { list: listPulls, get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
       issues: { listComments, createComment: async ({ body }) => { posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
-      checks: { create: async () => ({ data: { id: 1 } }), update: async value => { updates.push(value); }, listForRef: listChecks },
+      checks: { create: async ({ head_sha }) => { if (createError && head_sha === "broken") throw new Error("create unavailable"); return { data: { id: head_sha === "broken" ? 1 : 2 } }; }, update: async value => { updates.push(value); if (updateError && value.check_run_id === 1) throw new Error("update unavailable"); }, listForRef: listChecks },
       repos: { get: async () => ({ data: { allow_auto_merge: false } }) },
     }, paginate: async (method, options) => {
       assert.equal(options.per_page, 100);
-      if (apiError) throw new Error("API unavailable");
+      if (method === listPulls) return [{ ...pr, head: { ...pr.head, sha: "broken" } }, { ...pr, number: 2 }];
+      if (apiError && (!multi || options.issue_number === 1)) throw new Error("API unavailable");
       if (method === listComments) return comments;
       if (method === listReviews) return [];
       if (method === listChecks) return [{ id: 2, name: "Required assurance", app: { id: 15368 }, status: "completed", conclusion: "success" }];
@@ -104,14 +105,19 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
     }, graphql: async (_query, { cursor }) => {
       if (_query.includes("comments(first:")) return { repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user?.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } };
       cursors.push(cursor); return { repository: { pullRequest: { reviewThreads: { nodes: cursor ? [{ isResolved: !unresolved }] : [], pageInfo: { hasNextPage: !cursor, endCursor: cursor ? null : "next" } } } } }; } };
-    const context = { repo: { owner: "owner", repo: "repo" }, payload: { pull_request: { number: 1 } }, serverUrl: "https://github.com", runId: 1 };
+    const context = { repo: { owner: "owner", repo: "repo" }, payload: multi ? {} : { pull_request: { number: 1 } }, serverUrl: "https://github.com", runId: 1 };
     const core = { summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} } };
     const invoke = () => run(github, context, core, { env: { APP_TOKEN: "mock-token", AUTOMATION_APP_SLUG: "votic-auto" } });
-    if (apiError) await assert.rejects(invoke, /API unavailable/);
+    if (apiError || createError || updateError) await assert.rejects(invoke, /unavailable/);
     else { await invoke(); if (repeat) await invoke(); assert.ok(cursors.includes("next")); }
     return { updates, posts };
   }
   for (const options of [{ moving: true }, { unresolved: true }, { apiError: true }]) assert.equal((await scenario(options)).updates.at(-1).conclusion, "failure");
+  for (const failure of [{ apiError: true }, { createError: true }, { apiError: true, updateError: true }]) {
+    const isolated = await scenario({ ...failure, multi: true });
+    assert.equal(isolated.updates.at(-1).check_run_id, 2);
+    assert.equal(isolated.updates.at(-1).conclusion, "success");
+  }
   const success = await scenario({ repeat: true });
   assert.equal(success.updates.at(-1).conclusion, "success"); assert.equal(success.posts, 1);
   assert.match(source, /group: review-readiness-repository/);
@@ -157,7 +163,7 @@ test("Claude API review is mocked end to end: approvals, malformed responses, ou
       paginate: async method => method === listComments ? comments : method === listReviews ? [] : [{ filename: "app.js", status: "modified", patch: "@@ -1 +1 @@\n-old\n+new" }],
       graphql: async () => ({ repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } }),
     };
-    const fetch = async (_url, options) => { const request = JSON.parse(options.body); assert.equal(request.output_config.format.type, "json_schema"); assert.deepEqual(request.output_config.format.schema.required, ["head", "result", "findings"]); calls++; return { ok: !unavailable, status: unavailable ? 503 : 200, json: async () => ({ stop_reason: malformed ? "max_tokens" : "end_turn", content: [{ type: "text", text: fenced ? "```json\n{}\n```" : JSON.stringify({ head, result: "approved", findings: [] }) }] }) }; };
+    const fetch = async (_url, options) => { assert.equal(options.headers["anthropic-version"], "2026-10-21"); const request = JSON.parse(options.body); assert.equal(request.output_config.format.type, "json_schema"); assert.deepEqual(request.output_config.format.schema.required, ["head", "result", "findings"]); calls++; return { ok: !unavailable, status: unavailable ? 503 : 200, json: async () => ({ stop_reason: malformed ? "max_tokens" : "end_turn", content: [{ type: "text", text: fenced ? "```json\n{}\n```" : JSON.stringify({ head, result: "approved", findings: [] }) }] }) }; };
     const promise = execute(github, { repo: { owner: "owner", repo: "repo" } }, { env: { PR_NUMBER: "1", REVIEW_HEAD: head, CLAUDE_BOT_ID: "123", CLAUDE_MODEL: "mock-model", ANTHROPIC_API_KEY: "mock-key", REVIEW_APP_SLUG: "mock-reviewer", AUTOMATION_APP_ID: "789", AUTOMATION_APP_SLUG: "votic-auto", AUTOMATION_BOT_ID: "456" } }, fetch, callback => callback());
     if (malformed || unavailable || moving || findings || fenced) await assert.rejects(promise);
     else { await promise; assert.equal(published[0].event, "APPROVE"); assert.equal(published[0].commit_id, head); }

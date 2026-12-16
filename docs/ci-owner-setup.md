@@ -106,7 +106,7 @@ If organizational required workflows are available, additionally enforce Assuran
 
 ## Review-event and model boundaries
 
-The trusted main controller also wakes after the no-privilege Review evidence changed signal and after Claude fallback review completes. Workflow-run and scheduled wake-ups reconcile all current open PRs, so coalesced wake-ups do not strand a different PR. Thread resolution without a supported Actions event is reconciled by the scheduled sweep or manual main dispatch; native branch protection must continue requiring resolved conversations.
+The trusted main controller also wakes after the no-privilege Review evidence changed signal and after Claude fallback review completes. Workflow-run and scheduled wake-ups reconcile all current open PRs, while targeted comment/manual runs can displace a pending sweep; other PRs then wait for the next scheduled or manual sweep. Thread resolution without a supported Actions event is reconciled by the scheduled sweep or manual main dispatch; native branch protection must continue requiring resolved conversations.
 
 Claude fallback is opt-in AI review over untrusted diffs. Source can contain prompt-injection attempts. The App authenticates the reviewer identity and exact-SHA result; it does not prove the model's semantic judgment correct. A valid independent Claude approval can enable native auto-merge after required assurance and repository rules pass. Enable fallback only when accepting that review model. API output is constrained to a JSON schema with no tool execution; malformed, refused or incomplete output remains blocked.
 

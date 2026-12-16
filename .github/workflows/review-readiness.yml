@@ -211,11 +211,13 @@ jobs:
             const payload = context.payload;
             const number = payload.pull_request?.number || (payload.issue?.pull_request && payload.issue.number) || Number(payload.inputs?.pr_number);
             const pulls = number ? [(await github.rest.pulls.get({ owner, repo, pull_number: number })).data] : await github.paginate(github.rest.pulls.list, { owner, repo, state: "open", per_page: 100 });
+            const failures = [];
             for (const pr of pulls) {
               if (pr.state !== "open" || pr.draft || pr.base.ref !== "main") continue;
               const head = pr.head.sha;
-              const check = await automation.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
+              let check;
               try {
+                check = await automation.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
                 const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
                 await authenticate_comments(github, owner, repo, pr.number, comments);
                 const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
@@ -270,10 +272,15 @@ jobs:
                 } else if (outcome) await notify("review", outcome, outcome === "issues" ? "Votic review identified unresolved findings or conversations. Automatic merging is blocked. See the review on this pull request for details." : outcome === "unavailable" ? "Neither automated reviewer has provided a verifiable approval for the latest Votic changes after retries. Automatic merging is blocked." : `${result.reviewer} approved the latest Votic changes and required assurance passed. This pull request is not currently eligible for automatic merging.`);
                 await core.summary.addHeading(`${owner}/${repo} PR #${pr.number}`).addRaw(summary).write();
               } catch (error) {
-                await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: "failure", output: { title: "Review could not be verified", summary: "The review verification failed. Inspect this workflow's logs and rerun it; a missing review must not count as approval." } });
-                throw error;
+                failures.push(`PR #${pr.number}: ${error.message}`);
+                try {
+                  if (check) await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: "failure", output: { title: "Review could not be verified", summary: "The review verification failed. Inspect this workflow's logs and rerun it; a missing review must not count as approval." } });
+                } catch (checkError) {
+                  failures.push(`PR #${pr.number} check update: ${checkError.message}`);
+                }
               }
             }
+            if (failures.length) throw new Error(failures.join("\n"));
   notify-assurance:
     environment: ci-automation
     concurrency:
