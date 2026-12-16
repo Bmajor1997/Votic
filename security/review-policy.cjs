@@ -56,18 +56,33 @@ function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallb
   if (unresolved) reasons.push(`${unresolved} review conversation(s) still need resolution.`);
   return { completed, ready: completed && unresolved === 0, reasons, reviewed: completed ? head : state?.commit_sha || null, unresolved, reviewer, findings: Boolean(findings) };
 }
+function claude_followup(reviews, head, claudeId) {
+  const history = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id);
+  const latest = history[0];
+  if (latest?.state === "CHANGES_REQUESTED") return latest.commit_id !== head;
+  return latest?.state === "APPROVED" && latest.commit_id === head && history.slice(1).some(item => item.state === "CHANGES_REQUESTED" && item.commit_id !== head);
+}
+function request_evidence(comments, head, automationId) {
+  const candidates = comments.filter(item => trusted(item.user, automationId) && item.body?.startsWith(`<!-- votic-review-request:v2 ${head} `));
+  if (candidates.some(item => item.authentic !== true)) throw new Error("Existing automation request could not be authenticated; refusing a duplicate request");
+  if (candidates.length > 1) throw new Error("Ambiguous automation request history");
+  return candidates[0];
+}
 function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0 }) {
   const state = codex_state(comments);
   if (codex_unavailable({ head, comments, reviews })) return true;
   if (state?.commit_sha === head && summary_findings(state)) return false;
-  const claude = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id)[0];
-  const followup = claude?.state === "CHANGES_REQUESTED" && claude.commit_id !== head;
+  const followup = claude_followup(reviews, head, claudeId);
   if (followup && !reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && item.state === "CHANGES_REQUESTED")) return true;
   if (state?.commit_sha === head && state.status === "completed") return false;
   if (reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && !["PENDING", "DISMISSED"].includes(item.state))) return false;
   // Attempts are authenticated automation comments, never caller-supplied PR text.
   const requests = attempts.filter(item => item.head === head && Number.isFinite(item.time)).sort((a, b) => a.time - b.time);
   return requests.length >= 3 && requests.slice(1).every((item, index) => item.time - requests[index].time >= 20 * 60 * 1000) && now - requests.at(-1).time >= 20 * 60 * 1000;
+}
+function should_dispatch_claude(runs, number, head) {
+  const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);
+  return relevant.length < 3 && !relevant.some(run => run.status !== "completed" || run.conclusion === "success");
 }
 function required_checks(checks, required = ["Required assurance"]) {
   const latest = new Map();
@@ -88,17 +103,17 @@ async function authenticate_comments(github, owner, repo, number, comments) {
   do {
     const page = await github.graphql(`query($owner:String!,$repo:String!,$number:Int!,$cursor:String) {
       repository(owner:$owner,name:$repo) { pullRequest(number:$number) {
-        comments(first:100,after:$cursor) { nodes { databaseId body author { login } editor { login } lastEditedAt } pageInfo { hasNextPage endCursor } }
+        comments(first:100,after:$cursor) { nodes { id body author { ... on Bot { id } ... on User { id } } editor { ... on Bot { id } ... on User { id } } lastEditedAt } pageInfo { hasNextPage endCursor } }
       } }
     }`, { owner, repo, number, cursor });
     const connection = page.repository.pullRequest.comments;
     if (!Array.isArray(connection.nodes) || connection.pageInfo.hasNextPage && !connection.pageInfo.endCursor) throw new Error("Incomplete comment authentication");
-    for (const node of connection.nodes) evidence.set(node.databaseId, node);
+    for (const node of connection.nodes) evidence.set(node.id, node);
     cursor = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
   } while (cursor);
   for (const comment of comments) {
-    const node = evidence.get(comment.id);
-    comment.authentic = Boolean(node && node.body === comment.body && node.author?.login === comment.user?.login && (!node.lastEditedAt || node.editor?.login === node.author?.login));
+    const node = evidence.get(comment.node_id);
+    comment.authentic = Boolean(node && typeof comment.node_id === "string" && node.body === comment.body && typeof node.author?.id === "string" && node.author.id === comment.user?.node_id && (!node.lastEditedAt || node.editor?.id === node.author.id));
   }
 }
-module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable };
+module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_evidence, should_dispatch_claude };

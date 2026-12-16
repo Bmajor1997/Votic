@@ -34,7 +34,7 @@ def find(label, package="com.votic.app", prefix=False, tap=False):
     for attempt in range(15):
         try:
             items = nodes()
-            overlay = matching(items, "Skip walkthrough", "com.votic.app")
+            overlay = next((node for label in ["I'll explore on my own", "Skip walkthrough"] if (node := matching(items, label, "com.votic.app")) is not None), None)
             if overlay is not None:
                 left, top, right, bottom = map(int, re.findall(r"\d+", overlay.get("bounds")))
                 adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))

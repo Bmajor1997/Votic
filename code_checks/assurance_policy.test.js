@@ -59,3 +59,12 @@ test("post-merge APK is mandatory even for documentation changes, without changi
   results.android.result = "success";
   assert.doesNotThrow(() => policy.enforce(results, undefined, "push"));
 });
+
+
+test("unclassified needs and missing expected jobs cannot silently pass assurance", () => {
+  for (const result of ["success", "failure", "cancelled", "timed_out", "skipped"]) {
+    assert.throws(() => policy.enforce({ ...valid(), new_security_job: { result } }), /Unclassified assurance job/);
+  }
+  const incomplete = valid(); delete incomplete.security;
+  assert.throws(() => policy.enforce(incomplete), /Unverified security/);
+});

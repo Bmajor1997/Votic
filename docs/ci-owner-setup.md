@@ -36,21 +36,24 @@ A usage-limit message, completed-with-findings state or stale approval is not ap
 
 Create an owner-controlled App at https://github.com/settings/apps/new . Use a unique name such as **Votic CI Automation**, set the homepage to the Votic repository and disable the webhook if the App is used only for installation tokens.
 
-Repository permissions: **Contents: Read and write**, **Pull requests: Read and write**, **Issues: Read and write**. Metadata read is automatic. Do not grant Administration, bypass access or organization-wide repository access. Install it on **only Votic**. Generate/download its private key yourself; never paste it into chat, source code or workflow logs.
+Repository permissions: **Contents: Read and write**, **Pull requests: Read and write**, **Issues: Read and write**, **Checks: Read and write**. Metadata read is automatic. Do not grant Administration, bypass access or organization-wide repository access. Install it on **only Votic**. Generate/download its private key yourself; never paste it into chat, source code or workflow logs.
 
-In Votic **Settings → Secrets and variables → Actions**, create:
+In Votic **Settings → Environments**, create **ci-automation** and set **Deployment branches and tags → Selected branches and tags → main only**. Do not use the broader protected-branches option. No required-reviewer approval is needed for this environment. Store `AUTOMATION_APP_PRIVATE_KEY` as an **environment secret**, not as a repository-wide secret; remove any repository-wide copy. The trusted default-branch review/PR controllers select this environment. A PR workflow requesting it must be denied by the main-only deployment rule.
+
+In **Settings → Secrets and variables → Actions**, create the nonsecret App ID/slug variables:
 
 - Variable `AUTOMATION_APP_ID`: the numeric App ID from the App's General page (not its client ID or installation ID).
-- Secret `AUTOMATION_APP_PRIVATE_KEY`: the complete downloaded PEM private key.
+- Variable `AUTOMATION_APP_SLUG`: the App slug from its settings URL.
+- Variable `AUTOMATION_BOT_ID`: the numeric bot user ID returned by `gh api 'users/YOUR_APP_SLUG[bot]' --jq .id`.
 
 With an owner-authenticated GitHub CLI, equivalent commands are:
 
 ```powershell
 gh variable set AUTOMATION_APP_ID --repo Bmajor1997/Votic --body 'YOUR_NUMERIC_APP_ID'
-Get-Content -Raw -LiteralPath 'C:\path\to\votic-ci-private-key.pem' | gh secret set AUTOMATION_APP_PRIVATE_KEY --repo Bmajor1997/Votic
+Get-Content -Raw -LiteralPath 'C:\path\to\votic-ci-private-key.pem' | gh secret set AUTOMATION_APP_PRIVATE_KEY --env ci-automation --repo Bmajor1997/Votic
 ```
 
-The private key stays out of shell arguments and committed files. The pinned token action automatically resolves the App's slug and authenticated bot ID. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
+The private key stays out of shell arguments and committed files. The pinned token action automatically resolves the App's slug and authenticated bot ID. Set the repository variable `AUTOMATION_APP_SLUG` to this App's slug (the App settings URL ends with the slug). The Claude verifier resolves that public App and bot identity and checks it against `AUTOMATION_APP_ID`; shared github-actions[bot] comments cannot authorize fallback. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
 
 ## 4. Optional independent Claude fallback
 
@@ -65,10 +68,10 @@ Create these repository variables:
 - `CLAUDE_REVIEW_MODEL`: an exact Messages API model ID that your Anthropic API account can use.
 - `CLAUDE_FALLBACK_ENABLED`: `true`, only after the credentials and owner authorization are complete.
 
-Create these repository secrets:
+Create environment **ci-reviewer** under **Settings → Environments**, restrict selected deployment branches/tags to **main only**, and store these **environment secrets** there. Remove repository-wide copies. No required-reviewer approval is needed for this environment:
 
 - `CLAUDE_REVIEW_APP_PRIVATE_KEY`: the second App's PEM key.
-- `ANTHROPIC_API_KEY`: the approved Anthropic API key. Enter it directly into GitHub's secret form or use `gh secret set ANTHROPIC_API_KEY --repo Bmajor1997/Votic` and its secure interactive input. Never use EXPO_PUBLIC variables.
+- `ANTHROPIC_API_KEY`: the approved Anthropic API key. Enter it directly into GitHub's secret form or use `gh secret set ANTHROPIC_API_KEY --env ci-reviewer --repo Bmajor1997/Votic` and its secure interactive input. Never use EXPO_PUBLIC variables.
 
 The trusted Claude workflow must first land on main through independent review. It will then dispatch only after authenticated Codex unavailability or to recheck its own outstanding fallback findings. No checkout, shell tools or production accounts are exposed to the model. Missing credentials, oversized/incomplete diffs, findings or unverifiable results keep merging blocked.
 
@@ -80,7 +83,7 @@ Open **Settings → General → Pull Requests**, enable **Allow auto-merge**, th
 gh api --method PATCH repos/Bmajor1997/Votic -F allow_auto_merge=true
 ```
 
-Keep main protected. Under **Settings → Branches / Rules → Rulesets**, verify that **Required assurance** and **Review readiness** remain required, with GitHub Actions App ID **15368** as their source. Require resolved conversations and fresh results for new commits, apply protection to administrators, and retain existing force-push/deletion/bypass restrictions. Do not remove a required check just because its credential or runner is unavailable.
+Keep main protected. Under **Settings → Branches / Rules → Rulesets**, verify that **Required assurance** and **Review readiness** remain required, with **Required assurance** sourced from GitHub Actions App ID **15368** and **Review readiness** sourced from your dedicated automation App's numeric ID (not 15368). The trusted controller writes readiness through that App so a PR workflow using the shared Actions token cannot forge the required review check. Require resolved conversations and fresh results for new commits, apply protection to administrators, and retain existing force-push/deletion/bypass restrictions. Do not remove a required check just because its credential or runner is unavailable.
 
 Enabling the repository feature does not merge PR #64. The controller enables native per-PR auto-merge only after current independent approval, successful applicable assurance and eligible mergeability.
 
@@ -89,3 +92,10 @@ Enabling the repository feature does not merge PR #64. The controller enables na
 The Android workflows provision NDK **27.1.12297006** and CMake **3.31.6**. Their preview artifacts use the existing explicitly opted-in verification signing. No production upload keystore or Google account is needed for emulator verification. Existing VOTIC_UPLOAD_* production signing requirements are unchanged.
 
 A successful CI Android job must publish `android-verified-preview-<SHA>` after installing and exercising the actual bundled app. Diagnostic build artifacts alone do not prove smoke success. macOS runner acquisition failures are GitHub capacity issues: rerun the failed iOS job when capacity returns; do not remove or reduce iOS coverage.
+
+
+## Bootstrap constraint for this implementation PR
+
+The currently deployed main-branch review policy recognizes only Codex, and the new authenticated Claude/App verifier is part of this unmerged PR. A local Claude Code review is useful independent analysis but cannot create a trusted approval under the existing main policy. To merge this implementation without bypassing review, restore Codex review on the connected account and obtain its current-SHA approval. After the protected merge deploys the new verifier, run it on a test/current PR and bind the required Review readiness check to the dedicated automation App ID in branch protection. Do not execute the new privileged PR-branch verifier to self-certify its own implementation or manually fabricate a successful check.
+
+If organizational required workflows are available, additionally enforce Assurance from a trusted workflow source; status name plus the shared Actions App alone does not prevent a collaborator from supplying a different workflow. Keep existing native review and code-scanning protections enabled. This repository's connected App cannot administer these settings.

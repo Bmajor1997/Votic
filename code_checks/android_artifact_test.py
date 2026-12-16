@@ -36,7 +36,7 @@ class ArtifactTests(unittest.TestCase):
         env = {"EXPO_PUBLIC_VOTIC_API_URL": "https://api.example.com", "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "project-id", "EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY": "goog_fixture"}
         bundle = b"x" * 10001 + " ".join(env.values()).encode()
         self.assertEqual(self.check(False, "production", bundle, env, True)["version"], "1.0")
-        for url in ("http://api.example.com", "https://localhost", "https://10.0.2.2", "https://preview.exp.direct"):
+        for url in ("http://api.example.com", "https://localhost", "https://10.0.2.2", "https://preview.exp.direct", "https://127.1", "https://10.1", "https://0x7f.1", "https://api.invalid", "https://api.test", "https://exp.direct", "https://ngrok.io"):
             with self.assertRaises(ValueError):
                 self.check(False, "production", bundle + url.encode(), {**env, "EXPO_PUBLIC_VOTIC_API_URL": url})
         with self.assertRaises(ValueError):

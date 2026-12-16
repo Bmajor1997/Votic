@@ -48,12 +48,13 @@ def verify(path, profile, env):
         if profile == "production":
             url = urlparse(env.get("EXPO_PUBLIC_VOTIC_API_URL", ""))
             host = (url.hostname or "").rstrip(".").lower()
-            if url.scheme != "https" or url.username or url.password or not host or host == "localhost" or host.endswith((".local", ".internal", ".exp.direct", ".expo.direct", ".ngrok.io", ".ngrok-free.app")):
+            denied = r"(?:^|\.)(localhost|local|internal|test|invalid|exp\.direct|expo\.direct|ngrok\.io|ngrok-free\.app)$"
+            if url.scheme != "https" or url.username or url.password or not host or re.search(denied, host):
                 raise ValueError("Production backend is not public HTTPS")
             try:
                 address = ipaddress.ip_address(host)
             except ValueError:
-                if "." not in host:
+                if "." not in host or re.fullmatch(r"(?:0[xX][0-9a-fA-F]+|[0-9]+)(?:\.(?:0[xX][0-9a-fA-F]+|[0-9]+))*", host):
                     raise ValueError("Production backend has an invalid host")
             else:
                 if not address.is_global:

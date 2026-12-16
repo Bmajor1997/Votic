@@ -3,6 +3,7 @@ set -euo pipefail
 apk="${1:?Provide the bundled CI release APK}"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 collect_evidence() {
+  adb logcat -d -s AndroidRuntime:E ReactNativeJS:E libc:F DEBUG:F '*:S' > android-smoke-runtime.txt 2>/dev/null || true
   adb logcat -d -s AndroidRuntime:E ActivityManager:I ReactNativeJS:E '*:S' > android-smoke-diagnostics.txt 2>/dev/null || true
   adb shell dumpsys activity lastanr > android-smoke-anr.txt 2>/dev/null || true
   adb shell dumpsys activity activities > android-smoke-activities.txt 2>/dev/null || true

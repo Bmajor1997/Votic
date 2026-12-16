@@ -29,6 +29,7 @@ function enforce(results, independent, event = "pull_request") {
   for (const scope of scopes) if (!["true", "false"].includes(outputs?.[scope])) throw new Error(`Invalid change output: ${scope}`);
   if (independent) for (const scope of scopes) if (outputs[scope] !== String(independent[scope])) throw new Error(`Change output disagrees with independent classification: ${scope}`);
   const expected = { changes: true, security: true, mobile: outputs.mobile === "true", android: outputs.mobile === "true" || event === "push", ios: outputs.mobile === "true", browser: outputs.web === "true", motion: outputs.motion === "true" };
+  for (const job of Object.keys(results)) if (!Object.hasOwn(expected, job)) throw new Error(`Unclassified assurance job: ${job}`);
   for (const [job, required] of Object.entries(expected)) {
     const outcome = results[job]?.result;
     if (required ? outcome !== "success" : !["success", "skipped"].includes(outcome)) throw new Error(`Unverified ${job}: ${outcome}`);

@@ -18,17 +18,19 @@ on:
         type: string
 permissions:
   contents: read
-concurrency:
-  group: review-readiness-repository
-  cancel-in-progress: false
 jobs:
   review:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name != 'issue_comment' || github.event.issue.pull_request)
+    concurrency:
+      group: review-readiness-repository
+      cancel-in-progress: false
+    # Owner restricts this environment to main; PR workflows cannot read its private key.
+    environment: ci-automation
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && (github.event.comment.user.type == 'Bot' || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))))
     permissions:
       contents: read
       pull-requests: write
       issues: write
-      checks: write
+      checks: read
       actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,6 +45,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
+          permission-checks: write
       # No checkout: untrusted PR code never receives the check-writing token.
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
@@ -54,6 +57,7 @@ jobs:
           retries: 3
           script: |
             const automation = process.env.APP_TOKEN ? new github.constructor({ auth: process.env.APP_TOKEN }) : null;
+            if (!automation) throw new Error("Dedicated automation App credentials are required to publish authenticated review readiness");
             const BOT_ID = 199175422;
             function trusted(user, id) { return Number.isSafeInteger(id) && id > 0 && user?.id === id && user?.type === "Bot"; }
             function codex_state(comments) {
@@ -112,18 +116,33 @@ jobs:
               if (unresolved) reasons.push(`${unresolved} review conversation(s) still need resolution.`);
               return { completed, ready: completed && unresolved === 0, reasons, reviewed: completed ? head : state?.commit_sha || null, unresolved, reviewer, findings: Boolean(findings) };
             }
+            function claude_followup(reviews, head, claudeId) {
+              const history = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id);
+              const latest = history[0];
+              if (latest?.state === "CHANGES_REQUESTED") return latest.commit_id !== head;
+              return latest?.state === "APPROVED" && latest.commit_id === head && history.slice(1).some(item => item.state === "CHANGES_REQUESTED" && item.commit_id !== head);
+            }
+            function request_evidence(comments, head, automationId) {
+              const candidates = comments.filter(item => trusted(item.user, automationId) && item.body?.startsWith(`<!-- votic-review-request:v2 ${head} `));
+              if (candidates.some(item => item.authentic !== true)) throw new Error("Existing automation request could not be authenticated; refusing a duplicate request");
+              if (candidates.length > 1) throw new Error("Ambiguous automation request history");
+              return candidates[0];
+            }
             function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0 }) {
               const state = codex_state(comments);
               if (codex_unavailable({ head, comments, reviews })) return true;
               if (state?.commit_sha === head && summary_findings(state)) return false;
-              const claude = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id)[0];
-              const followup = claude?.state === "CHANGES_REQUESTED" && claude.commit_id !== head;
+              const followup = claude_followup(reviews, head, claudeId);
               if (followup && !reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && item.state === "CHANGES_REQUESTED")) return true;
               if (state?.commit_sha === head && state.status === "completed") return false;
               if (reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && !["PENDING", "DISMISSED"].includes(item.state))) return false;
               // Attempts are authenticated automation comments, never caller-supplied PR text.
               const requests = attempts.filter(item => item.head === head && Number.isFinite(item.time)).sort((a, b) => a.time - b.time);
               return requests.length >= 3 && requests.slice(1).every((item, index) => item.time - requests[index].time >= 20 * 60 * 1000) && now - requests.at(-1).time >= 20 * 60 * 1000;
+            }
+            function should_dispatch_claude(runs, number, head) {
+              const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);
+              return relevant.length < 3 && !relevant.some(run => run.status !== "completed" || run.conclusion === "success");
             }
             function required_checks(checks, required = ["Required assurance"]) {
               const latest = new Map();
@@ -144,17 +163,17 @@ jobs:
               do {
                 const page = await github.graphql(`query($owner:String!,$repo:String!,$number:Int!,$cursor:String) {
                   repository(owner:$owner,name:$repo) { pullRequest(number:$number) {
-                    comments(first:100,after:$cursor) { nodes { databaseId body author { login } editor { login } lastEditedAt } pageInfo { hasNextPage endCursor } }
+                    comments(first:100,after:$cursor) { nodes { id body author { ... on Bot { id } ... on User { id } } editor { ... on Bot { id } ... on User { id } } lastEditedAt } pageInfo { hasNextPage endCursor } }
                   } }
                 }`, { owner, repo, number, cursor });
                 const connection = page.repository.pullRequest.comments;
                 if (!Array.isArray(connection.nodes) || connection.pageInfo.hasNextPage && !connection.pageInfo.endCursor) throw new Error("Incomplete comment authentication");
-                for (const node of connection.nodes) evidence.set(node.databaseId, node);
+                for (const node of connection.nodes) evidence.set(node.id, node);
                 cursor = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
               } while (cursor);
               for (const comment of comments) {
-                const node = evidence.get(comment.id);
-                comment.authentic = Boolean(node && node.body === comment.body && node.author?.login === comment.user?.login && (!node.lastEditedAt || node.editor?.login === node.author?.login));
+                const node = evidence.get(comment.node_id);
+                comment.authentic = Boolean(node && typeof comment.node_id === "string" && node.body === comment.body && typeof node.author?.id === "string" && node.author.id === comment.user?.node_id && (!node.lastEditedAt || node.editor?.id === node.author.id));
               }
             }
 
@@ -168,7 +187,7 @@ jobs:
               if (pr.state !== "open" || pr.draft || pr.base.ref !== "main") continue;
               if (payload.workflow_run && payload.workflow_run.head_branch !== "main" && pr.head.sha !== payload.workflow_run.head_sha) continue;
               const head = pr.head.sha;
-              const check = await github.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
+              const check = await automation.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
               try {
                 const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
                 await authenticate_comments(github, owner, repo, pr.number, comments);
@@ -188,7 +207,7 @@ jobs:
                 } while (cursor);
                 const automationId = automation ? (await github.rest.users.getByUsername({ username: `${process.env.AUTOMATION_APP_SLUG}[bot]` })).data.id : 0;
                 const automated = item => item.user?.id === 41898282 && item.user?.type === "Bot" || automationId > 0 && item.user?.id === automationId && item.user?.type === "Bot";
-                const requestComment = comments.find(item => item.authentic && automated(item) && item.body?.startsWith(`<!-- votic-review-request:v2 ${head} `));
+                const requestComment = request_evidence(comments, head, automationId);
                 const attempts = requestComment ? JSON.parse(requestComment.body.match(/^<!-- votic-review-request:v2 [0-9a-f]{40} (\[[^\n]*\]) -->/)[1]).map(time => ({ head, time })) : [];
                 const now = Date.now();
                 const fallback = fallback_allowed({ head, comments, reviews, attempts, now, claudeId: Number(process.env.CLAUDE_BOT_ID) });
@@ -202,17 +221,15 @@ jobs:
                   else await automation.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
                 }
                 const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: head, per_page: 100 });
-                const fallbackMarker = `votic-claude-request:v1:${pr.number}:${head}`;
-                if (fallback && process.env.CLAUDE_ENABLED === "true" && Number(process.env.CLAUDE_BOT_ID) > 0 && !checks.some(item => item.app?.id === 15368 && item.external_id === fallbackMarker && item.status === "completed")) {
-                  // Dispatch the trusted, API-only fallback; no PR code receives reviewer credentials.
-                  await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: "claude-review.yml", ref: "main", inputs: { pr_number: String(pr.number), head } });
-                  await github.rest.checks.create({ owner, repo, name: "Claude fallback request", head_sha: head, external_id: fallbackMarker, status: "completed", conclusion: "neutral", output: { title: "Fallback dispatched", summary: "Independent fallback review was requested. This receipt is not an approval." } });
+                if (fallback && process.env.CLAUDE_ENABLED === "true" && Number(process.env.CLAUDE_BOT_ID) > 0) {
+                  const runs = await github.paginate(github.rest.actions.listWorkflowRuns, { owner, repo, workflow_id: "claude-review.yml", event: "workflow_dispatch", branch: "main", per_page: 100 });
+                  if (should_dispatch_claude(runs, pr.number, head)) await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: "claude-review.yml", ref: "main", inputs: { pr_number: String(pr.number), head } });
                 }
                 const assurance = required_checks(checks);
                 const latest = (await github.rest.pulls.get({ owner, repo, pull_number: pr.number })).data;
                 if (latest.head.sha !== head || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
                 const summary = [`Votic: ${result.reviewer || "Automated"} review ${result.ready ? "passed" : "has not passed"} for ${head}.`, ...result.reasons, `Required assurance: ${assurance ? "passed" : "pending or failed"}.`].join("\n\n");
-                await github.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: result.ready ? "success" : "failure", output: { title: result.ready ? "Latest commit explicitly approved" : "Review needs attention", summary } });
+                await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: result.ready ? "success" : "failure", output: { title: result.ready ? "Latest commit explicitly approved" : "Review needs attention", summary } });
                 let outcome = result.findings || result.unresolved ? "issues" : result.ready && assurance ? "passed" : fallback && last && now - last.time > 4 * 60 * 60 * 1000 ? "unavailable" : null;
                 const notify = async (category, value, message) => {
                   const marker = notification_key(`${owner}/${repo}`, pr.number, head, category, value);
@@ -228,12 +245,15 @@ jobs:
                 } else if (outcome) await notify("review", outcome, outcome === "issues" ? "Votic review identified unresolved findings or conversations. Automatic merging is blocked. See the review on this pull request for details." : outcome === "unavailable" ? "Neither automated reviewer has provided a verifiable approval for the latest Votic changes after retries. Automatic merging is blocked." : `${result.reviewer} approved the latest Votic changes and required assurance passed. This pull request is not currently eligible for automatic merging.`);
                 await core.summary.addHeading(`${owner}/${repo} PR #${pr.number}`).addRaw(summary).write();
               } catch (error) {
-                await github.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: "failure", output: { title: "Review could not be verified", summary: "The review verification failed. Inspect this workflow's logs and rerun it; a missing review must not count as approval." } });
+                await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: "failure", output: { title: "Review could not be verified", summary: "The review verification failed. Inspect this workflow's logs and rerun it; a missing review must not count as approval." } });
                 throw error;
               }
             }
   notify-assurance:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository
+    concurrency:
+      group: assurance-notice-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    if: github.event_name == 'workflow_run' && github.event.action == 'completed' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
