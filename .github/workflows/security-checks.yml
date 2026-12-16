@@ -106,6 +106,24 @@ jobs:
         if: always()
         run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.6.0@sha256:afd838850ac1a0fcc15ff4a041dc9ba11123c3f0d2666217a5f0fcf9222b55fa scan --config=/src/osv-scanner.toml -r /src
 
+      - name: Use the public Docker Hub image cache
+        if: always()
+        # Preserve runner configuration and use the documented Google-managed cache.
+        # Docker still verifies the immutable digest and falls back to Docker Hub on a cache miss.
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("/etc/docker/daemon.json")
+          config = json.loads(path.read_text()) if path.exists() else {}
+          mirrors = config.get("registry-mirrors", [])
+          config["registry-mirrors"] = ["https://mirror.gcr.io"] + [url for url in mirrors if url != "https://mirror.gcr.io"]
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(json.dumps(config) + "\n")
+          PY
+          sudo systemctl restart docker
       - name: Pull pinned Semgrep image with bounded retries
         if: always()
         shell: bash
