@@ -245,7 +245,7 @@ jobs:
                 const last = requests.sort((a, b) => b.time - a.time)[0];
                 if (should_request_codex({ completed: result.completed || result.reviewer === "Codex", findings: current_findings({ head, comments, reviews, claudeId: Number(process.env.CLAUDE_BOT_ID) }), fallback, claudeConfigured, attempts, now })) {
                   const body = `<!-- votic-review-request:v3 ${head} ${attempts.length + 1} -->\n@codex review the latest commit ${head}.`;
-                  await automation.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
+                  await automation.rest.issues.createComment({ owner, repo, issue_number: pr.number, body, request: { retries: 0 } });
                 }
                 const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: head, per_page: 100 });
                 if (fallback && claudeConfigured) {
@@ -256,21 +256,26 @@ jobs:
                 const latest = (await github.rest.pulls.get({ owner, repo, pull_number: pr.number })).data;
                 if (latest.head.sha !== head || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
                 const summary = [`Votic: ${result.reviewer || "Automated"} review ${result.ready ? "passed" : "has not passed"} for ${head}.`, ...result.reasons, `Required assurance: ${assurance ? "passed" : "pending or failed"}.`].join("\n\n");
+                try {
+                  let outcome = result.findings || result.unresolved ? "issues" : result.ready && assurance ? "passed" : fallback && !claudeConfigured ? "unavailable" : fallback && last && now - last.time > 4 * 60 * 60 * 1000 ? "unavailable" : null;
+                  const notify = async (category, value, message) => {
+                    const marker = notification_key(`${owner}/${repo}`, pr.number, head, category, value);
+                    if (!notification_sent(comments, automationId, marker)) await automation.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: `${marker}\n${message}\n\n${pr.html_url}` });
+                  };
+                  if (result.ready && assurance && latest.base.ref === "main" && latest.head.repo?.full_name === `${owner}/${repo}` && eligible_branch(latest.head.ref) && latest.mergeable === true) {
+                    const settings = (await github.rest.repos.get({ owner, repo })).data;
+                    let autoEnabled = Boolean(latest.auto_merge);
+                    if (automation && settings.allow_auto_merge && !latest.auto_merge && latest.mergeable_state !== "clean") {
+                      // Native auto-merge enforces protection again at merge time. No admin override or direct merge.
+                      await automation.graphql(`mutation($id:ID!) { enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}) { pullRequest { number } } }`, { id: latest.node_id });
+                    }
+                    if (outcome === "passed") await notify("review", "passed", `${result.reviewer} approved the latest Votic changes${comments.some(item => automated(item) && (item.body?.includes(":review:issues -->") || item.body?.includes(":checks:failed -->"))) ? "; previously reported review and check issues are resolved" : ""}. Required assurance passed. ${autoEnabled ? "Native automatic merging is enabled; GitHub will enforce repository rules before merging." : "Automatic merging has not been enabled; inspect workflow and repository configuration."}`);
+                  } else if (outcome && !(outcome === "passed" && latest.mergeable === null)) await notify("review", outcome === "passed" ? "passed-ineligible" : outcome, outcome === "issues" ? "Votic review identified unresolved findings or conversations. Automatic merging is blocked. See the review on this pull request for details." : outcome === "unavailable" ? "Neither automated reviewer has provided a verifiable approval for the latest Votic changes after retries. Automatic merging is blocked." : `${result.reviewer} approved the latest Votic changes and required assurance passed. This pull request is not currently eligible for automatic merging.`);
+                  await core.summary.addHeading(`${owner}/${repo} PR #${pr.number}`).addRaw(summary).write();
+                } catch (effectError) {
+                  failures.push(`PR #${pr.number} automation/notification: ${effectError.message}`);
+                }
                 await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: result.ready ? "success" : "failure", output: { title: result.ready ? "Latest commit explicitly approved" : "Review needs attention", summary } });
-                let outcome = result.findings || result.unresolved ? "issues" : result.ready && assurance ? "passed" : fallback && !claudeConfigured ? "unavailable" : fallback && last && now - last.time > 4 * 60 * 60 * 1000 ? "unavailable" : null;
-                const notify = async (category, value, message) => {
-                  const marker = notification_key(`${owner}/${repo}`, pr.number, head, category, value);
-                  if (!notification_sent(comments, automationId, marker)) await automation.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: `${marker}\n${message}\n\n${pr.html_url}` });
-                };
-                if (result.ready && assurance && latest.base.ref === "main" && latest.head.repo?.full_name === `${owner}/${repo}` && eligible_branch(latest.head.ref) && latest.mergeable === true) {
-                  const settings = (await github.rest.repos.get({ owner, repo })).data;
-                  if (automation && settings.allow_auto_merge && !latest.auto_merge) {
-                    // Native auto-merge enforces protection again at merge time. No admin override or direct merge.
-                    await automation.graphql(`mutation($id:ID!) { enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}) { pullRequest { number } } }`, { id: latest.node_id });
-                  }
-                  if (outcome === "passed") await notify("review", "passed", `${result.reviewer} approved the latest Votic changes${comments.some(item => automated(item) && (item.body?.includes(":review:issues -->") || item.body?.includes(":checks:failed -->"))) ? "; previously reported review and check issues are resolved" : ""}. Required assurance passed. ${settings.allow_auto_merge && (latest.auto_merge || automation) ? "Native automatic merging is enabled; GitHub will enforce repository rules before merging." : "Automatic merging is blocked until the repository owner configures native auto-merge and its GitHub App."}`);
-                } else if (outcome) await notify("review", outcome, outcome === "issues" ? "Votic review identified unresolved findings or conversations. Automatic merging is blocked. See the review on this pull request for details." : outcome === "unavailable" ? "Neither automated reviewer has provided a verifiable approval for the latest Votic changes after retries. Automatic merging is blocked." : `${result.reviewer} approved the latest Votic changes and required assurance passed. This pull request is not currently eligible for automatic merging.`);
-                await core.summary.addHeading(`${owner}/${repo} PR #${pr.number}`).addRaw(summary).write();
               } catch (error) {
                 failures.push(`PR #${pr.number}: ${error.message}`);
                 try {

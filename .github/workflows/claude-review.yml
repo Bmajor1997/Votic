@@ -42,7 +42,6 @@ jobs:
           CLAUDE_BOT_ID: ${{ vars.CLAUDE_REVIEW_BOT_ID }}
           REVIEW_APP_SLUG: ${{ steps.reviewer.outputs.app-slug }}
           REVIEW_TOKEN: ${{ steps.reviewer.outputs.token }}
-          AUTOMATION_APP_ID: ${{ vars.AUTOMATION_APP_ID }}
           AUTOMATION_APP_SLUG: ${{ vars.AUTOMATION_APP_SLUG }}
           AUTOMATION_BOT_ID: ${{ vars.AUTOMATION_BOT_ID }}
           PR_NUMBER: ${{ inputs.pr_number }}

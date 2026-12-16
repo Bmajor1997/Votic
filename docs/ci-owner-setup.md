@@ -56,7 +56,7 @@ gh variable set AUTOMATION_BOT_ID --repo Bmajor1997/Votic --body $automationBotI
 Get-Content -Raw -LiteralPath 'C:\path\to\votic-ci-private-key.pem' | gh secret set AUTOMATION_APP_PRIVATE_KEY --env ci-automation --repo Bmajor1997/Votic
 ```
 
-The private key stays out of shell arguments and committed files. The pinned token action automatically resolves the App's slug and authenticated bot ID. Set the repository variable `AUTOMATION_APP_SLUG` to this App's slug (the App settings URL ends with the slug). The Claude verifier resolves that public App and bot identity and checks it against `AUTOMATION_APP_ID`; shared github-actions[bot] comments cannot authorize fallback. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
+The private key stays out of shell arguments and committed files. The pinned token action outputs the App's slug; the controller resolves its bot through GitHub users.getByUsername. Set the repository variable `AUTOMATION_APP_SLUG` to this App's slug (the App settings URL ends with the slug). Set `AUTOMATION_BOT_ID` to the numeric ID returned by `users/<slug>[bot]`. The Claude verifier resolves that bot identity and checks it against `AUTOMATION_BOT_ID`; shared github-actions[bot] comments cannot authorize fallback. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
 
 ## 4. Optional independent Claude fallback
 
@@ -113,3 +113,5 @@ Claude fallback is opt-in AI review over untrusted diffs. Source can contain pro
 Primary retry evidence uses at most three new App-authored request comments per head, with immutable GitHub creation timestamps separated by at least 20 minutes. Editing a previous mention did not retrigger the live Codex integration. Missing or unauthenticated request/notice history fails closed, preventing self-triggering comment loops.
 
 Primary requests wait at least 21 minutes before posting a retry, leaving a one-minute runner-clock margin above the 20-minute authenticated server-history requirement. Main-push assurance concurrency is keyed by commit, so newer pending commits cannot evict another merged commit's APK build. Cancelled main runs do not emit a false APK-failure notice.
+
+Primary request POSTs disable automatic retries; after an ambiguous response the next serialized sweep reads authenticated GitHub state before deciding whether another request is needed. If legacy duplicate or unspaced App request markers exist, an owner must inspect them and remove only the duplicate/malformed request comment, then rerun the trusted main workflow. Never delete actual review findings or approvals to force readiness. Notification and auto-merge errors are reported without changing an independently verified review verdict.

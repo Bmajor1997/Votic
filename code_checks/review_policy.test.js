@@ -83,17 +83,17 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   const script = inline_script(source);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction("github", "context", "core", "process", script);
-  async function scenario({ moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false } = {}) {
-    const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable: true, html_url: "https://example.com/pr" };
+  async function scenario({ moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, mergeable = true } = {}) {
+    const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable, html_url: "https://example.com/pr" };
     const comments = [summary("new")], updates = [], cursors = [];
     let reads = 0, posts = 0;
     const listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
       pulls: { list: listPulls, get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
-      issues: { listComments, createComment: async ({ body }) => { posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
+      issues: { listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
       checks: { create: async ({ head_sha }) => { if (createError && head_sha === "broken") throw new Error("create unavailable"); return { data: { id: head_sha === "broken" ? 1 : 2 } }; }, update: async value => { updates.push(value); if (updateError && value.check_run_id === 1) throw new Error("update unavailable"); }, listForRef: listChecks },
-      repos: { get: async () => ({ data: { allow_auto_merge: false } }) },
+      repos: { get: async () => ({ data: { allow_auto_merge: mergeError } }) },
     }, paginate: async (method, options) => {
       assert.equal(options.per_page, 100);
       if (method === listPulls) return [{ ...pr, head: { ...pr.head, sha: "broken" } }, { ...pr, number: 2 }];
@@ -103,12 +103,13 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
       if (method === listChecks) return [{ id: 2, name: "Required assurance", app: { id: 15368 }, status: "completed", conclusion: "success" }];
       throw new Error("Unexpected API");
     }, graphql: async (_query, { cursor }) => {
+      if (_query.includes("enablePullRequestAutoMerge")) { assert.ok(!updates.some(item => item.conclusion === "success")); throw new Error("merge unavailable"); }
       if (_query.includes("comments(first:")) return { repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user?.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } };
       cursors.push(cursor); return { repository: { pullRequest: { reviewThreads: { nodes: cursor ? [{ isResolved: !unresolved }] : [], pageInfo: { hasNextPage: !cursor, endCursor: cursor ? null : "next" } } } } }; } };
     const context = { repo: { owner: "owner", repo: "repo" }, payload: multi ? {} : { pull_request: { number: 1 } }, serverUrl: "https://github.com", runId: 1 };
     const core = { summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} } };
     const invoke = () => run(github, context, core, { env: { APP_TOKEN: "mock-token", AUTOMATION_APP_SLUG: "votic-auto" } });
-    if (apiError || createError || updateError) await assert.rejects(invoke, /unavailable/);
+    if (apiError || createError || updateError || mergeError || notificationError) await assert.rejects(invoke, /unavailable/);
     else { await invoke(); if (repeat) await invoke(); assert.ok(cursors.includes("next")); }
     return { updates, posts };
   }
@@ -118,6 +119,8 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
     assert.equal(isolated.updates.at(-1).check_run_id, 2);
     assert.equal(isolated.updates.at(-1).conclusion, "success");
   }
+  for (const effects of [{ mergeError: true }, { notificationError: true }]) assert.equal((await scenario(effects)).updates.at(-1).conclusion, "success");
+  assert.equal((await scenario({ mergeable: null })).posts, 0);
   const success = await scenario({ repeat: true });
   assert.equal(success.updates.at(-1).conclusion, "success"); assert.equal(success.posts, 1);
   assert.match(source, /group: review-readiness-repository/);
