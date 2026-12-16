@@ -163,3 +163,12 @@ test("Claude API review is mocked end to end: approvals, malformed responses, ou
   for (const options of [{ malformed: true }, { moving: true }, { findings: true }]) assert.equal((await scenario(options)).published.length, 0);
   const outage = await scenario({ unavailable: true }); assert.equal(outage.calls, 3); assert.equal(outage.published.length, 0);
 });
+
+test("verified Codex quota failures permit fallback but never masquerade as approval or bypass findings", () => {
+  const failed = summary("new", true); failed.body = failed.body.replace('"status":"completed"', '"status":"failed"');
+  const quota = { user: bot, authentic: true, created_at: failed.updated_at, body: "You have reached your Codex usage limits for code reviews. See your dashboard." };
+  const data = { head: "new", comments: [failed, quota], reviews: [], threads: [], attempts: [], now: Date.now() };
+  assert.equal(policy.codex_unavailable(data), true); assert.equal(policy.fallback_allowed(data), true); assert.equal(policy.evaluate_review(data).ready, false);
+  assert.equal(policy.codex_unavailable({ ...data, reviews: [{ user: bot, commit_id: "new", state: "CHANGES_REQUESTED" }] }), false);
+  for (const change of [{ authentic: false }, { user: { id: 1, type: "Bot" } }, { created_at: "2026-01-01T00:00:00Z" }, { body: "The service is unavailable" }]) assert.equal(policy.codex_unavailable({ ...data, comments: [failed, { ...quota, ...change }] }), false);
+});

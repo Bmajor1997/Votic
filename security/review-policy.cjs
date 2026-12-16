@@ -8,6 +8,19 @@ function codex_state(comments) {
   if (!match) return null;
   try { return JSON.parse(match[1]).code_review || null; } catch { return null; }
 }
+function codex_unavailable({ head, comments, reviews }) {
+  const state = codex_state(comments);
+  if (state?.commit_sha !== head || state.status !== "failed") return false;
+  if (reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && !["PENDING", "DISMISSED"].includes(item.state))) return false;
+  const summary = comments.filter(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("<!-- codex-pull-request-review-summary -->"))
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)[0];
+  const at = Date.parse(summary?.updated_at);
+  // The live Codex integration marks a quota failure with has_any_findings=true, even though no review ran.
+  // Accept only its authenticated, contemporaneous explicit quota notice, never arbitrary failure text.
+  return Number.isFinite(at) && comments.some(item => trusted(item.user, BOT_ID) && item.authentic === true &&
+    item.body?.startsWith("You have reached your Codex usage limits for code reviews.") &&
+    Math.abs(Date.parse(item.created_at) - at) <= 120000);
+}
 function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false }) {
   if (!Array.isArray(comments) || !Array.isArray(reviews) || !Array.isArray(threads)) throw new Error("Incomplete review evidence");
   const state = codex_state(comments);
@@ -17,7 +30,8 @@ function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallb
   const codex = latest(BOT_ID), claude = latest(claudeId);
   const outstanding = id => reviews.filter(item => trusted(item.user, id)).sort((a, b) => b.id - a.id)[0]?.state === "CHANGES_REQUESTED";
   const unresolved = threads.filter(thread => thread.isResolved !== true).length;
-  const findings = (current && (state.has_any_findings === true && state.has_unresolved_findings !== false || state.has_unresolved_findings === true)) || outstanding(BOT_ID) || outstanding(claudeId);
+  const unavailable = codex_unavailable({ head, comments, reviews });
+  const findings = (current && !unavailable && (state.has_any_findings === true && state.has_unresolved_findings !== false || state.has_unresolved_findings === true)) || outstanding(BOT_ID) || outstanding(claudeId);
   const clean = current && state.status === "completed" && state.has_any_findings === false && state.has_unresolved_findings !== true;
   const codexApproved = clean || codex?.state === "APPROVED";
   const claudeApproved = fallback && claude?.state === "APPROVED";
@@ -30,6 +44,7 @@ function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallb
 }
 function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0 }) {
   const state = codex_state(comments);
+  if (codex_unavailable({ head, comments, reviews })) return true;
   if (state?.commit_sha === head && (state.has_any_findings === true && state.has_unresolved_findings !== false || state.has_unresolved_findings === true)) return false;
   const claude = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id)[0];
   const followup = claude?.state === "CHANGES_REQUESTED" && claude.commit_id !== head;
@@ -72,4 +87,4 @@ async function authenticate_comments(github, owner, repo, number, comments) {
     comment.authentic = Boolean(node && node.body === comment.body && node.author?.login === comment.user?.login && (!node.lastEditedAt || node.editor?.login === node.author?.login));
   }
 }
-module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments };
+module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable };
