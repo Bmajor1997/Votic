@@ -24,7 +24,7 @@ test("the trusted workflow runs the same policy covered by these tests", async (
   assert.doesNotMatch(workflow, /uses: actions\/checkout/);
   assert.doesNotMatch(workflow, /^  pull_request_target:/m);
   assert.match(workflow, /types: \[requested, completed\]/);
-  assert.match(workflow, /github.ref == format/);
+  assert.match(workflow, /github.ref == 'refs\/heads\/main'/);
 });
 
 test("explicit approvals are scoped to authorized bots and the latest commit; malformed summaries fail closed", () => {
@@ -91,7 +91,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
       pulls: { get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
-      issues: { listComments, createComment: async ({ body }) => { posts++; comments.push({ body, user: { id: 41898282, type: "Bot" } }); } },
+      issues: { listComments, createComment: async ({ body }) => { posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
       checks: { create: async () => ({ data: { id: 1 } }), update: async value => { updates.push(value); }, listForRef: listChecks },
       repos: { get: async () => ({ data: { allow_auto_merge: false } }) },
     }, paginate: async (method, options) => {
@@ -144,11 +144,11 @@ test("Claude API review is mocked end to end: approvals, malformed responses, ou
   const source = readFileSync(new URL("../.github/workflows/claude-review.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const execute = new AsyncFunction("github", "context", "process", "fetch", "setTimeout", inline_script(source));
-  async function scenario({ malformed = false, unavailable = false, moving = false, findings = false } = {}) {
+  async function scenario({ malformed = false, unavailable = false, moving = false, findings = false, fenced = false } = {}) {
     const head = "a".repeat(40), published = [];
     let calls = 0, reads = 0;
     const now = Date.now();
-    const comments = [{ id: 7, node_id: "COMMENT_7", user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" }, body: `<!-- votic-review-request:v2 ${head} ${JSON.stringify([now - 61 * 60000, now - 41 * 60000, now - 21 * 60000])} -->` }];
+    const comments = [now - 61 * 60000, now - 41 * 60000, now - 21 * 60000].map((time, index) => ({ id: index + 7, node_id: `COMMENT_${index + 7}`, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" }, created_at: new Date(time).toISOString(), body: `<!-- votic-review-request:v3 ${head} ${index + 1} -->\n@codex review the latest commit ${head}.` }));
     if (findings) comments.push(summary(head, true));
     const listComments = () => {}, listReviews = () => {}, listFiles = () => {};
     const github = { constructor: class { constructor() { this.rest = { pulls: { createReview: async review => { published.push(review); } } }; } },
@@ -157,14 +157,14 @@ test("Claude API review is mocked end to end: approvals, malformed responses, ou
       paginate: async method => method === listComments ? comments : method === listReviews ? [] : [{ filename: "app.js", status: "modified", patch: "@@ -1 +1 @@\n-old\n+new" }],
       graphql: async () => ({ repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } }),
     };
-    const fetch = async () => { calls++; return { ok: !unavailable, status: unavailable ? 503 : 200, json: async () => ({ stop_reason: malformed ? "max_tokens" : "end_turn", content: [{ type: "text", text: JSON.stringify({ head, result: "approved", findings: [] }) }] }) }; };
+    const fetch = async (_url, options) => { const request = JSON.parse(options.body); assert.equal(request.output_config.format.type, "json_schema"); assert.deepEqual(request.output_config.format.schema.required, ["head", "result", "findings"]); calls++; return { ok: !unavailable, status: unavailable ? 503 : 200, json: async () => ({ stop_reason: malformed ? "max_tokens" : "end_turn", content: [{ type: "text", text: fenced ? "```json\n{}\n```" : JSON.stringify({ head, result: "approved", findings: [] }) }] }) }; };
     const promise = execute(github, { repo: { owner: "owner", repo: "repo" } }, { env: { PR_NUMBER: "1", REVIEW_HEAD: head, CLAUDE_BOT_ID: "123", CLAUDE_MODEL: "mock-model", ANTHROPIC_API_KEY: "mock-key", REVIEW_APP_SLUG: "mock-reviewer", AUTOMATION_APP_ID: "789", AUTOMATION_APP_SLUG: "votic-auto", AUTOMATION_BOT_ID: "456" } }, fetch, callback => callback());
-    if (malformed || unavailable || moving || findings) await assert.rejects(promise);
+    if (malformed || unavailable || moving || findings || fenced) await assert.rejects(promise);
     else { await promise; assert.equal(published[0].event, "APPROVE"); assert.equal(published[0].commit_id, head); }
     return { calls, published };
   }
   assert.equal((await scenario()).published.length, 1);
-  for (const options of [{ malformed: true }, { moving: true }, { findings: true }]) assert.equal((await scenario(options)).published.length, 0);
+  for (const options of [{ malformed: true }, { moving: true }, { findings: true }, { fenced: true }]) assert.equal((await scenario(options)).published.length, 0);
   const outage = await scenario({ unavailable: true }); assert.equal(outage.calls, 3); assert.equal(outage.published.length, 0);
 });
 
@@ -178,14 +178,18 @@ test("verified Codex quota failures permit fallback but never masquerade as appr
 });
 
 
-test("only the dedicated automation bot can supply attempts, and unverifiable history blocks duplicate requests", () => {
-  const head = "a".repeat(40), body = `<!-- votic-review-request:v2 ${head} [0,1200000,2400000] -->`;
-  const own = { user: { id: 456, type: "Bot" }, authentic: true, body };
-  assert.equal(policy.request_evidence([own], head, 456), own);
-  assert.equal(policy.request_evidence([{ ...own, user: { id: 41898282, type: "Bot" } }], head, 456), undefined);
-  assert.equal(policy.request_evidence([own], head, 0), undefined);
-  assert.throws(() => policy.request_evidence([{ ...own, authentic: false }], head, 456), /refusing a duplicate/);
-  assert.throws(() => policy.request_evidence([own, own], head, 456), /Ambiguous/);
+test("only genuine spaced App-created requests authorize retry history", () => {
+  const head = "a".repeat(40);
+  const make = (number, time) => ({ user: { id: 456, type: "Bot" }, authentic: true, created_at: new Date(time).toISOString(), body: `<!-- votic-review-request:v3 ${head} ${number} -->\n@codex review the latest commit ${head}.` });
+  const own = make(1, 0);
+  assert.deepEqual(policy.request_attempts([own], head, 456), [{ head, number: 1, time: 0 }]);
+  assert.deepEqual(policy.request_attempts([{ ...own, user: { id: 41898282, type: "Bot" } }], head, 456), []);
+  assert.deepEqual(policy.request_attempts([own], head, 0), []);
+  assert.throws(() => policy.request_attempts([{ ...own, authentic: false }], head, 456), /refusing a duplicate/);
+  assert.throws(() => policy.request_attempts([own, own], head, 456), /Ambiguous/);
+  assert.throws(() => policy.request_attempts([own, make(2, 1000)], head, 456), /unspaced/);
+  assert.throws(() => policy.request_attempts([make(2, 1200000)], head, 456), /Ambiguous/);
+  assert.equal(policy.request_attempts([make(3, 2400000), own, make(2, 1200000)], head, 456).length, 3);
 });
 
 test("Claude follow-up approval remains authorized after superseding its own requested changes", () => {
@@ -243,4 +247,101 @@ test("review readiness is written only through the dedicated App, never the shar
   assert.match(source, /if \(!automation\) throw new Error/);
   assert.match(source, /automation.rest.checks.create/);
   assert.doesNotMatch(source, /github.rest.checks.(create|update)/);
+});
+
+
+test("quota unavailability does not stop bounded primary retries when Claude is unconfigured", () => {
+  const data = { completed: false, findings: false, fallback: true, claudeConfigured: false, attempts: [], now: 3600000 };
+  assert.equal(policy.should_request_codex(data), true);
+  assert.equal(policy.should_request_codex({ ...data, claudeConfigured: true }), false);
+  assert.equal(policy.should_request_codex({ ...data, attempts: [{ time: 3500000 }] }), false);
+  assert.equal(policy.should_request_codex({ ...data, attempts: [{ time: 0 }, { time: 1200000 }, { time: 2400000 }] }), false);
+  assert.equal(policy.should_request_codex({ ...data, findings: true }), false);
+});
+
+test("scheduled and formal-review reconciliation use trusted main and scan current PR state", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8");
+  assert.match(source, /github.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(source, /github.event.repository.default_branch/);
+  assert.doesNotMatch(source, /pr.head.sha !== payload.workflow_run.head_sha/);
+  assert.match(source, /workflows: \[Assurance, Review evidence changed, Claude fallback review\]/);
+  assert.doesNotMatch(source, /41898282/);
+  const signal = readFileSync(new URL("../.github/workflows/review-event-signal.yml", import.meta.url), "utf8");
+  assert.match(signal, /pull_request_review:/);
+  assert.match(signal, /pull_request_review_comment:/);
+  assert.doesNotMatch(signal, /uses: actions\/checkout|secrets\./);
+});
+
+
+test("outcome notices authenticate and deduplicate App markers without trusting shared Actions comments", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const notify = inline_script(source.slice(source.indexOf("  notify-assurance:")));
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const execute = new AsyncFunction("github", "context", "process", notify);
+  const marker = "<!-- votic-event:v1 owner/repo:64:new:checks:failed -->";
+  const comments = [{ id: 9, node_id: "COMMENT_9", user: { id: 41898282, node_id: "BOT_shared", type: "Bot" }, body: marker }];
+  let posts = 0;
+  const associated = () => {}, listComments = () => {};
+  const github = { constructor: class { constructor() { this.rest = github.rest; } },
+    rest: { users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) }, repos: { listPullRequestsAssociatedWithCommit: associated },
+      issues: { listComments, createComment: async ({ body }) => { posts++; comments.push({ id: 10, node_id: "COMMENT_10", user: { id: 456, node_id: "BOT_auto", type: "Bot" }, body }); } } },
+    paginate: async method => method === associated ? [{ number: 64, state: "open", head: { sha: "new" } }] : comments,
+    graphql: async () => ({ repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } }),
+  };
+  const context = { repo: { owner: "owner", repo: "repo" }, serverUrl: "https://github.com", payload: { workflow_run: { head_sha: "new", head_branch: "codex/fix", event: "pull_request", conclusion: "failure", html_url: "https://example.com/run" } } };
+  for (let i = 0; i < 2; i++) await execute(github, context, { env: { APP_TOKEN: "mock", APP_SLUG: "votic-auto" } });
+  assert.equal(posts, 1);
+});
+
+
+test("untrusted review signals are rejected before joining the privileged concurrency group", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const admission = source.slice(source.indexOf("  admit-review:"));
+  assert.doesNotMatch(admission, /concurrency:|environment:|secrets\./);
+  const execute = new (Object.getPrototypeOf(async function () {}).constructor)("github", "context", "core", "process", inline_script(admission));
+  async function check(actor, permission) {
+    let permitted;
+    const github = { rest: { repos: { getCollaboratorPermissionLevel: async () => ({ data: { permission } }) } } };
+    await execute(github, { repo: { owner: "owner", repo: "repo" }, payload: { workflow_run: { name: "Review evidence changed", actor } } }, { setOutput: (_key, value) => { permitted = value; } }, { env: { CLAUDE_BOT_ID: "123", AUTOMATION_BOT_ID: "456" } });
+    return permitted;
+  }
+  assert.equal(await check({ type: "User", login: "outsider" }, "read"), "false");
+  assert.equal(await check({ type: "User", login: "collaborator" }, "write"), "true");
+  assert.equal(await check({ type: "Bot", id: 999 }, "write"), "false");
+  assert.equal(await check({ type: "Bot", id: 123 }), "true");
+});
+
+
+test("unverifiable existing App notices cannot cause a self-triggering duplicate-notification loop", () => {
+  const marker = "<!-- event -->";
+  const notice = { user: { id: 456, type: "Bot" }, authentic: true, body: marker };
+  assert.equal(policy.notification_sent([notice], 456, marker), true);
+  assert.equal(policy.notification_sent([{ ...notice, user: { id: 41898282, type: "Bot" } }], 456, marker), false);
+  assert.throws(() => policy.notification_sent([{ ...notice, authentic: false }], 456, marker), /refusing a duplicate notice/);
+});
+
+
+test("old Codex requested changes block fallback and merge but permit primary re-review on a new head", () => {
+  const change = { id: 1, user: bot, state: "CHANGES_REQUESTED", commit_id: "old" };
+  const data = { head: "new", comments: [], reviews: [change, { ...change, id: 2, state: "COMMENTED", commit_id: "new" }], threads: [], attempts: [0, 20, 40].map(value => ({ head: "new", time: value * 60000 })), now: 60 * 60000 };
+  assert.equal(policy.evaluate_review(data).ready, false);
+  assert.equal(policy.fallback_allowed(data), false);
+  assert.equal(policy.current_findings(data), false);
+  assert.equal(policy.should_request_codex({ completed: false, findings: policy.current_findings(data), fallback: false, claudeConfigured: false, attempts: [], now: data.now }), true);
+  const current = { ...data, reviews: [{ ...change, commit_id: "new" }] };
+  assert.equal(policy.current_findings(current), true);
+  assert.equal(policy.evaluate_review({ ...data, comments: [summary("new")] }).ready, true);
+  assert.equal(policy.evaluate_review({ ...current, comments: [summary("new")] }).ready, false);
+});
+
+test("ordinary comments do not revoke an approval or clear a changes-requested review", () => {
+  const user = { id: 123, type: "Bot" };
+  const base = { head: "new", comments: [], threads: [], claudeId: 123, fallback: true };
+  const approved = { id: 1, user, state: "APPROVED", commit_id: "new" };
+  assert.equal(policy.evaluate_review({ ...base, reviews: [approved, { ...approved, id: 2, state: "COMMENTED" }] }).ready, true);
+  const changes = { ...approved, state: "CHANGES_REQUESTED", commit_id: "old" };
+  assert.equal(policy.evaluate_review({ ...base, reviews: [changes, { ...approved, id: 2, state: "COMMENTED" }] }).ready, false);
 });

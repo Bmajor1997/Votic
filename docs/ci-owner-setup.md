@@ -20,7 +20,7 @@ GitHub documentation: https://docs.github.com/en/actions/reference/security/secu
 
 ## 2. Restore independent Codex review
 
-The Codex App reported the account's code-review usage limit. Open https://chatgpt.com/codex/cloud/settings/usage and https://chatgpt.com/settings/code-review . Wait for the allowance to reset, or explicitly authorize additional review credits in that account. No purchase or paid API request was made by this implementation.
+The Codex App reported the account's code-review usage limit. Open https://chatgpt.com/codex/cloud/settings/usage and https://chatgpt.com/settings/code-review . Wait for the allowance to reset, or explicitly authorize additional review credits in that account. No credits were purchased. Owner-requested Claude Code reviews used the existing signed-in subscription; the optional Anthropic API workflow has not been executed.
 
 After final CI succeeds and the implementation is ready, mark the draft ready (the automation never converts drafts automatically) and request a new independent review of the latest SHA:
 
@@ -38,7 +38,7 @@ Create an owner-controlled App at https://github.com/settings/apps/new . Use a u
 
 Repository permissions: **Contents: Read and write**, **Pull requests: Read and write**, **Issues: Read and write**, **Checks: Read and write**. Metadata read is automatic. Do not grant Administration, bypass access or organization-wide repository access. Install it on **only Votic**. Generate/download its private key yourself; never paste it into chat, source code or workflow logs.
 
-In Votic **Settings → Environments**, create **ci-automation** and set **Deployment branches and tags → Selected branches and tags → main only**. Do not use the broader protected-branches option. No required-reviewer approval is needed for this environment. Store `AUTOMATION_APP_PRIVATE_KEY` as an **environment secret**, not as a repository-wide secret; remove any repository-wide copy. The trusted default-branch review/PR controllers select this environment. A PR workflow requesting it must be denied by the main-only deployment rule.
+In Votic **Settings → Environments**, create **ci-automation** and set **Deployment branches and tags → Selected branches and tags → Add rule → Branch → main**, with no tag rules. Do not use the broader protected-branches option. No required-reviewer approval is needed for this environment. Store `AUTOMATION_APP_PRIVATE_KEY` as an **environment secret**, not as a repository-wide secret; remove any repository-wide copy. The trusted default-branch review/PR controllers select this environment. A PR workflow requesting it must be denied by the main-only deployment rule.
 
 In **Settings → Secrets and variables → Actions**, create the nonsecret App ID/slug variables:
 
@@ -50,6 +50,9 @@ With an owner-authenticated GitHub CLI, equivalent commands are:
 
 ```powershell
 gh variable set AUTOMATION_APP_ID --repo Bmajor1997/Votic --body 'YOUR_NUMERIC_APP_ID'
+gh variable set AUTOMATION_APP_SLUG --repo Bmajor1997/Votic --body 'YOUR_APP_SLUG'
+$automationBotId = gh api 'users/YOUR_APP_SLUG[bot]' --jq .id
+gh variable set AUTOMATION_BOT_ID --repo Bmajor1997/Votic --body $automationBotId
 Get-Content -Raw -LiteralPath 'C:\path\to\votic-ci-private-key.pem' | gh secret set AUTOMATION_APP_PRIVATE_KEY --env ci-automation --repo Bmajor1997/Votic
 ```
 
@@ -65,10 +68,10 @@ Create these repository variables:
 
 - `CLAUDE_REVIEW_APP_ID`: this second App's numeric ID.
 - `CLAUDE_REVIEW_BOT_ID`: its numeric bot **user** ID. Obtain it with `gh api 'users/YOUR_APP_SLUG[bot]' --jq .id` after installing the App.
-- `CLAUDE_REVIEW_MODEL`: an exact Messages API model ID that your Anthropic API account can use.
+- `CLAUDE_REVIEW_MODEL`: an exact Messages API model ID that your Anthropic API account can use with structured JSON output (`output_config.format`).
 - `CLAUDE_FALLBACK_ENABLED`: `true`, only after the credentials and owner authorization are complete.
 
-Create environment **ci-reviewer** under **Settings → Environments**, restrict selected deployment branches/tags to **main only**, and store these **environment secrets** there. Remove repository-wide copies. No required-reviewer approval is needed for this environment:
+Create environment **ci-reviewer** under **Settings → Environments**, select **Selected branches and tags → Add rule → Branch → main**, with no tag rules, and store these **environment secrets** there. Remove repository-wide copies. No required-reviewer approval is needed for this environment:
 
 - `CLAUDE_REVIEW_APP_PRIVATE_KEY`: the second App's PEM key.
 - `ANTHROPIC_API_KEY`: the approved Anthropic API key. Enter it directly into GitHub's secret form or use `gh secret set ANTHROPIC_API_KEY --env ci-reviewer --repo Bmajor1997/Votic` and its secure interactive input. Never use EXPO_PUBLIC variables.
@@ -99,3 +102,12 @@ A successful CI Android job must publish `android-verified-preview-<SHA>` after 
 The currently deployed main-branch review policy recognizes only Codex, and the new authenticated Claude/App verifier is part of this unmerged PR. A local Claude Code review is useful independent analysis but cannot create a trusted approval under the existing main policy. To merge this implementation without bypassing review, restore Codex review on the connected account and obtain its current-SHA approval. After the protected merge deploys the new verifier, run it on a test/current PR and bind the required Review readiness check to the dedicated automation App ID in branch protection. Do not execute the new privileged PR-branch verifier to self-certify its own implementation or manually fabricate a successful check.
 
 If organizational required workflows are available, additionally enforce Assurance from a trusted workflow source; status name plus the shared Actions App alone does not prevent a collaborator from supplying a different workflow. Keep existing native review and code-scanning protections enabled. This repository's connected App cannot administer these settings.
+
+
+## Review-event and model boundaries
+
+The trusted main controller also wakes after the no-privilege Review evidence changed signal and after Claude fallback review completes. Workflow-run and scheduled wake-ups reconcile all current open PRs, so coalesced wake-ups do not strand a different PR. Thread resolution without a supported Actions event is reconciled by the scheduled sweep or manual main dispatch; native branch protection must continue requiring resolved conversations.
+
+Claude fallback is opt-in AI review over untrusted diffs. Source can contain prompt-injection attempts. The App authenticates the reviewer identity and exact-SHA result; it does not prove the model's semantic judgment correct. A valid independent Claude approval can enable native auto-merge after required assurance and repository rules pass. Enable fallback only when accepting that review model. API output is constrained to a JSON schema with no tool execution; malformed, refused or incomplete output remains blocked.
+
+Primary retry evidence uses at most three new App-authored request comments per head, with immutable GitHub creation timestamps separated by at least 20 minutes. Editing a previous mention did not retrigger the live Codex integration. Missing or unauthenticated request/notice history fails closed, preventing self-triggering comment loops.

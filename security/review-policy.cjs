@@ -35,17 +35,28 @@ function clean_summary(state, current) {
 function validate_review_evidence(comments, reviews, threads) {
   if (![comments, reviews, threads].every(Array.isArray)) throw new Error("Incomplete review evidence");
 }
+function decisive_review(reviews, id, head) {
+  return reviews.filter(item => trusted(item.user, id) && ["APPROVED", "CHANGES_REQUESTED"].includes(item.state) && (head === undefined || item.commit_id === head)).sort((a, b) => b.id - a.id)[0];
+}
+function codex_outstanding({ head, comments, reviews }) {
+  const review = decisive_review(reviews, BOT_ID);
+  const state = codex_state(comments);
+  const clean = clean_summary(state, state?.commit_sha === head);
+  return review?.state === "CHANGES_REQUESTED" && (review.commit_id === head || !clean);
+}
+function current_findings({ head, comments, reviews, claudeId = 0 }) {
+  const state = codex_state(comments);
+  const summary = state?.commit_sha === head && !codex_unavailable({ head, comments, reviews }) && summary_findings(state);
+  return Boolean(summary || [BOT_ID, claudeId].some(id => decisive_review(reviews, id, head)?.state === "CHANGES_REQUESTED"));
+}
 function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false }) {
   validate_review_evidence(comments, reviews, threads);
   const state = codex_state(comments);
   const current = state?.commit_sha === head;
-  const latest = id => reviews.filter(item => trusted(item.user, id) && item.commit_id === head)
-    .sort((a, b) => b.id - a.id)[0];
-  const codex = latest(BOT_ID), claude = latest(claudeId);
-  const outstanding = id => reviews.filter(item => trusted(item.user, id)).sort((a, b) => b.id - a.id)[0]?.state === "CHANGES_REQUESTED";
+  const codex = decisive_review(reviews, BOT_ID, head), claude = decisive_review(reviews, claudeId, head);
   const unresolved = threads.filter(thread => thread.isResolved !== true).length;
   const unavailable = codex_unavailable({ head, comments, reviews });
-  const findings = (current && !unavailable && summary_findings(state)) || outstanding(BOT_ID) || outstanding(claudeId);
+  const findings = (current && !unavailable && summary_findings(state)) || codex_outstanding({ head, comments, reviews }) || decisive_review(reviews, claudeId)?.state === "CHANGES_REQUESTED";
   const clean = clean_summary(state, current);
   const codexApproved = clean || codex?.state === "APPROVED";
   const claudeApproved = fallback && claude?.state === "APPROVED";
@@ -57,18 +68,25 @@ function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallb
   return { completed, ready: completed && unresolved === 0, reasons, reviewed: completed ? head : state?.commit_sha || null, unresolved, reviewer, findings: Boolean(findings) };
 }
 function claude_followup(reviews, head, claudeId) {
-  const history = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id);
+  const history = reviews.filter(item => trusted(item.user, claudeId) && ["APPROVED", "CHANGES_REQUESTED"].includes(item.state)).sort((a, b) => b.id - a.id);
   const latest = history[0];
   if (latest?.state === "CHANGES_REQUESTED") return latest.commit_id !== head;
   return latest?.state === "APPROVED" && latest.commit_id === head && history.slice(1).some(item => item.state === "CHANGES_REQUESTED" && item.commit_id !== head);
 }
-function request_evidence(comments, head, automationId) {
-  const candidates = comments.filter(item => trusted(item.user, automationId) && item.body?.startsWith(`<!-- votic-review-request:v2 ${head} `));
+function request_attempts(comments, head, automationId) {
+  const candidates = comments.filter(item => trusted(item.user, automationId) && item.body?.startsWith(`<!-- votic-review-request:v3 ${head} `));
   if (candidates.some(item => item.authentic !== true)) throw new Error("Existing automation request could not be authenticated; refusing a duplicate request");
-  if (candidates.length > 1) throw new Error("Ambiguous automation request history");
-  return candidates[0];
+  const attempts = candidates.map(item => {
+    const match = item.body.match(/^<!-- votic-review-request:v3 ([0-9a-f]{40}) ([123]) -->\n@codex review/);
+    const time = Date.parse(item.created_at);
+    if (!match || match[1] !== head || !Number.isFinite(time)) throw new Error("Malformed automation request history");
+    return { head, number: Number(match[2]), time };
+  }).sort((a, b) => a.number - b.number);
+  if (attempts.some((item, index) => item.number !== index + 1 || index > 0 && item.time - attempts[index - 1].time < 20 * 60 * 1000)) throw new Error("Ambiguous or unspaced automation request history");
+  return attempts;
 }
 function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0 }) {
+  if (codex_outstanding({ head, comments, reviews })) return false;
   const state = codex_state(comments);
   if (codex_unavailable({ head, comments, reviews })) return true;
   if (state?.commit_sha === head && summary_findings(state)) return false;
@@ -79,6 +97,10 @@ function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0
   // Attempts are authenticated automation comments, never caller-supplied PR text.
   const requests = attempts.filter(item => item.head === head && Number.isFinite(item.time)).sort((a, b) => a.time - b.time);
   return requests.length >= 3 && requests.slice(1).every((item, index) => item.time - requests[index].time >= 20 * 60 * 1000) && now - requests.at(-1).time >= 20 * 60 * 1000;
+}
+function should_request_codex({ completed, findings, fallback, claudeConfigured, attempts, now }) {
+  const last = [...attempts].sort((a, b) => b.time - a.time)[0];
+  return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 20 * 60 * 1000);
 }
 function should_dispatch_claude(runs, number, head) {
   const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);
@@ -96,6 +118,11 @@ function required_checks(checks, required = ["Required assurance"]) {
   });
 }
 function eligible_branch(branch) { return /^(codex|feature|fix|bugfix|chore)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) && !/(^|\/)(tmp|temp|release|dependabot|renovate|automation)(\/|$)/.test(branch); }
+function notification_sent(comments, automationId, marker) {
+  const own = comments.filter(item => trusted(item.user, automationId) && item.body?.startsWith(marker));
+  if (own.some(item => item.authentic !== true)) throw new Error("Existing App notification could not be authenticated; refusing a duplicate notice");
+  return own.length > 0;
+}
 function notification_key(repo, pr, head, category, outcome) { return `<!-- votic-event:v1 ${repo}:${pr}:${head}:${category}:${outcome} -->`; }
 async function authenticate_comments(github, owner, repo, number, comments) {
   const evidence = new Map();
@@ -116,4 +143,4 @@ async function authenticate_comments(github, owner, repo, number, comments) {
     comment.authentic = Boolean(node && typeof comment.node_id === "string" && node.body === comment.body && typeof node.author?.id === "string" && node.author.id === comment.user?.node_id && (!node.lastEditedAt || node.editor?.id === node.author.id));
   }
 }
-module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_evidence, should_dispatch_claude };
+module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_attempts, should_dispatch_claude, should_request_codex, notification_sent, current_findings };
