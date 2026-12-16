@@ -3,7 +3,6 @@ on:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- API-only controller; never checks out branch code or downloads artifacts.
     workflows: [Development branch pushed]
     types: [completed]
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

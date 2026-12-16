@@ -161,7 +161,7 @@ jobs:
             }
             function should_request_codex({ completed, findings, fallback, claudeConfigured, attempts, now }) {
               const last = [...attempts].sort((a, b) => b.time - a.time)[0];
-              return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 20 * 60 * 1000);
+              return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 21 * 60 * 1000);
             }
             function should_dispatch_claude(runs, number, head) {
               const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);
@@ -341,6 +341,7 @@ jobs:
             const head = run.head_sha;
             const pulls = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, { owner, repo, commit_sha: head, per_page: 100 });
             let category, outcome, message;
+            if (run.head_branch === 'main' && run.event === 'push' && run.conclusion === 'cancelled') return;
             if (run.head_branch === 'main' && run.event === 'push') {
               category = 'apk';
               const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, { owner, repo, run_id: run.id, per_page: 100 });

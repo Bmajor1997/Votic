@@ -152,7 +152,7 @@ jobs:
             }
             function should_request_codex({ completed, findings, fallback, claudeConfigured, attempts, now }) {
               const last = [...attempts].sort((a, b) => b.time - a.time)[0];
-              return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 20 * 60 * 1000);
+              return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 21 * 60 * 1000);
             }
             function should_dispatch_claude(runs, number, head) {
               const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);

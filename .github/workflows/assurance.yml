@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: assurance-${{ github.event.pull_request.number || github.ref }}
+  group: assurance-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:

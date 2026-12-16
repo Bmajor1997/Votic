@@ -351,3 +351,20 @@ test("ordinary comments do not revoke an approval or clear a changes-requested r
   const changes = { ...approved, state: "CHANGES_REQUESTED", commit_id: "old" };
   assert.equal(policy.evaluate_review({ ...base, reviews: [changes, { ...approved, id: 2, state: "COMMENTED" }] }).ready, false);
 });
+
+test("primary retries leave a one-minute margin over authenticated server spacing", () => {
+  const data = { completed: false, findings: false, fallback: false, claudeConfigured: false, attempts: [{ time: 0 }] };
+  assert.equal(policy.should_request_codex({ ...data, now: 20 * 60000 }), false);
+  assert.equal(policy.should_request_codex({ ...data, now: 21 * 60000 - 1 }), false);
+  assert.equal(policy.should_request_codex({ ...data, now: 21 * 60000 }), true);
+});
+test("main push assurance runs cannot evict another commit's pending artifact build", async () => {
+  const { readFileSync } = await import("node:fs");
+  const workflow = readFileSync(new URL("../.github/workflows/assurance.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("(github.event_name == 'push' && github.sha)"));
+  const group = ({ number, event, sha, ref }) => number || (event === "push" && sha) || ref;
+  assert.notEqual(group({ event: "push", sha: "a", ref: "main" }), group({ event: "push", sha: "b", ref: "main" }));
+  assert.equal(group({ number: 64, event: "pull_request", sha: "a" }), group({ number: 64, event: "pull_request", sha: "b" }));
+  const review = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8");
+  assert.ok(review.includes("run.event === 'push' && run.conclusion === 'cancelled') return"));
+});
