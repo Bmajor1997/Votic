@@ -66,7 +66,26 @@ function harden_podfile(source) {
   return replace_once(source, hook, hardened, "Podfile post_install hook");
 }
 
-module.exports = { harden_android, harden_ios, harden_podfile, replace_once };
+function pin_android_cmake(source) {
+  const block = `
+// Votic CMake toolchain: use the same modern generator for the app and native dependencies.
+subprojects { nativeProject ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        nativeProject.plugins.withId(pluginId) {
+            nativeProject.android.externalNativeBuild.cmake.version = '3.31.6'
+        }
+    }
+}
+`;
+  if (source.includes("// Votic CMake toolchain") && !source.includes(block))
+    throw new Error("Native CMake hardening needs review");
+  const clean = source.replace(block, "");
+  const anchor = 'apply plugin: "expo-root-project"';
+  if (clean.split(anchor).length !== 2) throw new Error("Native CMake template needs review");
+  // Expo's root plugin can evaluate app/dependency projects immediately. Register before it runs.
+  return clean.replace(anchor, block + anchor);
+}
+module.exports = { pin_android_cmake, harden_android, harden_ios, harden_podfile, replace_once };
 
 if (require.main === module) {
   const [, , platform, root] = process.argv;

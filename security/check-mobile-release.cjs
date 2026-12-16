@@ -1,3 +1,7 @@
+function private_ipv4(host) {
+  const [a, b] = host.split(".").map(Number);
+  return [0, 10, 127].includes(a) || a >= 224 || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127);
+}
 const { isIP } = require("node:net");
 
 function public_https(value) {
@@ -7,8 +11,7 @@ function public_https(value) {
     if (url.protocol !== "https:" || url.username || url.password || !host || (!host.includes(".") && !isIP(host)) || /(^|\.)(localhost|local|internal|test|invalid|exp.direct|expo.direct|ngrok.io|ngrok-free.app)$/.test(host)) return false;
     if (isIP(host) === 6 && !/^[23][0-9a-f]{3}:/.test(host)) return false;
     if (isIP(host) === 4) {
-      const [a, b] = host.split(".").map(Number);
-      if ([0, 10, 127].includes(a) || a >= 224 || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127)) return false;
+      if (private_ipv4(host)) return false;
     }
     return true;
   } catch { return false; }

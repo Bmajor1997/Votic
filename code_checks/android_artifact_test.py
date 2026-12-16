@@ -2,6 +2,8 @@
 import importlib.util
 import json
 import tempfile
+import subprocess
+import sys
 import unittest
 import zipfile
 from pathlib import Path
@@ -45,6 +47,26 @@ class ArtifactTests(unittest.TestCase):
             self.check(True, "preview", b"x" * 10001 + b"-----BEGIN PRIVATE KEY-----")
         with self.assertRaises(ValueError):
             self.check(True, "preview", b"x" * 10001 + b"a-private-secret-value", {"UPLOAD_KEY_PASSWORD": "a-private-secret-value"})
+
+    def test_secret_patterns_reject_real_keys_without_matching_icon_names(self):
+        for prefix in (b"sk-", b"sk-proj-", b"sk_ant_", b"sk_"):
+            with self.assertRaises(ValueError):
+                self.check(True, "preview", b"x" * 10001 + b'"' + prefix + b"A" * 40 + b'"')
+        self.check(True, "preview", b"x" * 10001 + b'"flask-' + b"A" * 40 + b'"')
+
+    def test_compiled_hermes_preserves_key_detection_and_string_boundaries(self):
+        platform = "win64-bin/hermesc.exe" if sys.platform == "win32" else "osx-bin/hermesc" if sys.platform == "darwin" else "linux64-bin/hermesc"
+        compiler = ROOT / "apps/mobile/node_modules/hermes-compiler/hermesc" / platform
+        with tempfile.TemporaryDirectory() as directory:
+            source, binary = Path(directory) / "input.js", Path(directory) / "output.hbc"
+            for value, expected in [("flask-" + "A" * 50, False), ("sk-proj-" + "A" * 50, True)]:
+                source.write_text("print(" + json.dumps(value) + ");", encoding="utf-8")
+                subprocess.run([str(compiler), "-emit-binary", "-out", str(binary), str(source)], check=True, capture_output=True)
+                self.assertEqual(apk.contains_private_credential(binary.read_bytes()), expected)
+
+    def test_hermes_string_decode_failures_are_not_accepted(self):
+        with self.assertRaises(Exception):
+            apk.credential_strings(bytes.fromhex("c61fbc03c103191f") + b"invalid")
 
 
 if __name__ == "__main__":

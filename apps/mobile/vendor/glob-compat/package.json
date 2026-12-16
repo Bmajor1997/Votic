@@ -1,0 +1,11 @@
+{
+  "name": "@votic/glob-compat",
+  "version": "14.0.9-votic.1",
+  "private": true,
+  "description": "Legacy callable glob API delegated to patched upstream glob",
+  "main": "index.cjs",
+  "license": "MIT",
+  "dependencies": {
+    "glob-modern": "npm:glob@14.0.9"
+  }
+}

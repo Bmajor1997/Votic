@@ -1,3 +1,14 @@
+function private_ipv4(host: string) {
+  const [a, b] = host.split(".").map(Number);
+  return (
+    [0, 10, 127].includes(a) ||
+    a >= 224 ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 100 && b >= 64 && b <= 127)
+  );
+}
 const DEVELOPMENT_PORT = 4173;
 export const MISSING_API_URL_MESSAGE = "This version of Votic isn't connected to a Votic server yet.";
 export const TUNNEL_API_URL_MESSAGE =
@@ -48,16 +59,7 @@ export function public_backend_url(value: string) {
       return false;
     if (host.includes(":")) return /^[23][0-9a-f]{3}:/.test(host);
     if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-      const [a, b] = host.split(".").map(Number);
-      if (
-        [0, 10, 127].includes(a) ||
-        a >= 224 ||
-        (a === 192 && b === 168) ||
-        (a === 169 && b === 254) ||
-        (a === 172 && b >= 16 && b <= 31) ||
-        (a === 100 && b >= 64 && b <= 127)
-      )
-        return false;
+      if (private_ipv4(host)) return false;
     }
     return true;
   } catch {

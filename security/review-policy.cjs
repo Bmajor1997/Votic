@@ -21,8 +21,22 @@ function codex_unavailable({ head, comments, reviews }) {
     item.body?.startsWith("You have reached your Codex usage limits for code reviews.") &&
     Math.abs(Date.parse(item.created_at) - at) <= 120000);
 }
+function summary_findings(state) {
+  return state.has_any_findings === true && state.has_unresolved_findings !== false || state.has_unresolved_findings === true;
+}
+function approved_reviewer(codexApproved, claudeApproved) {
+  if (codexApproved) return "Codex";
+  if (claudeApproved) return "Claude";
+  return null;
+}
+function clean_summary(state, current) {
+  return current && state.status === "completed" && state.has_any_findings === false && state.has_unresolved_findings !== true;
+}
+function validate_review_evidence(comments, reviews, threads) {
+  if (![comments, reviews, threads].every(Array.isArray)) throw new Error("Incomplete review evidence");
+}
 function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false }) {
-  if (!Array.isArray(comments) || !Array.isArray(reviews) || !Array.isArray(threads)) throw new Error("Incomplete review evidence");
+  validate_review_evidence(comments, reviews, threads);
   const state = codex_state(comments);
   const current = state?.commit_sha === head;
   const latest = id => reviews.filter(item => trusted(item.user, id) && item.commit_id === head)
@@ -31,11 +45,11 @@ function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallb
   const outstanding = id => reviews.filter(item => trusted(item.user, id)).sort((a, b) => b.id - a.id)[0]?.state === "CHANGES_REQUESTED";
   const unresolved = threads.filter(thread => thread.isResolved !== true).length;
   const unavailable = codex_unavailable({ head, comments, reviews });
-  const findings = (current && !unavailable && (state.has_any_findings === true && state.has_unresolved_findings !== false || state.has_unresolved_findings === true)) || outstanding(BOT_ID) || outstanding(claudeId);
-  const clean = current && state.status === "completed" && state.has_any_findings === false && state.has_unresolved_findings !== true;
+  const findings = (current && !unavailable && summary_findings(state)) || outstanding(BOT_ID) || outstanding(claudeId);
+  const clean = clean_summary(state, current);
   const codexApproved = clean || codex?.state === "APPROVED";
   const claudeApproved = fallback && claude?.state === "APPROVED";
-  const reviewer = codexApproved ? "Codex" : claudeApproved ? "Claude" : null;
+  const reviewer = approved_reviewer(codexApproved, claudeApproved);
   const completed = Boolean(reviewer) && !findings;
   const reasons = [];
   if (!completed) reasons.push("An authorized reviewer must explicitly approve this exact commit without unresolved findings.");
@@ -45,7 +59,7 @@ function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallb
 function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0 }) {
   const state = codex_state(comments);
   if (codex_unavailable({ head, comments, reviews })) return true;
-  if (state?.commit_sha === head && (state.has_any_findings === true && state.has_unresolved_findings !== false || state.has_unresolved_findings === true)) return false;
+  if (state?.commit_sha === head && summary_findings(state)) return false;
   const claude = reviews.filter(item => trusted(item.user, claudeId)).sort((a, b) => b.id - a.id)[0];
   const followup = claude?.state === "CHANGES_REQUESTED" && claude.commit_id !== head;
   if (followup && !reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && item.state === "CHANGES_REQUESTED")) return true;

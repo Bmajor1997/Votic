@@ -9,7 +9,8 @@ module.exports = {
   coverageDirectory: "coverage/components",
   coverageReporters: ["text", "json-summary", "lcov"],
   coverageThreshold: { global: { lines: 80, statements: 80, functions: 80, branches: 70 } },
-  testMatch: ["<rootDir>/tests/**/*.test.{ts,tsx}"],
+  // Jest roots already limit discovery to this app; avoid mixed Windows separators in rootDir.
+  testMatch: ["**/tests/**/*.test.{ts,tsx}"],
   // jest-expo's list, plus the ES-module-only packages expo-router's real (unmocked) router needs, so navigation
   // tests can follow actual history instead of a mocked router.
   transformIgnorePatterns: [

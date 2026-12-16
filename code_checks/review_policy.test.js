@@ -22,6 +22,9 @@ test("the trusted workflow runs the same policy covered by these tests", async (
   const inline = workflow.split("          script: |\n")[1].split("\n").map(line => line.slice(12)).join("\n");
   assert.ok(inline.includes(source));
   assert.doesNotMatch(workflow, /uses: actions\/checkout/);
+  assert.doesNotMatch(workflow, /^  pull_request_target:/m);
+  assert.match(workflow, /types: \[requested, completed\]/);
+  assert.match(workflow, /github.ref == format/);
 });
 
 test("explicit approvals are scoped to authorized bots and the latest commit; malformed summaries fail closed", () => {

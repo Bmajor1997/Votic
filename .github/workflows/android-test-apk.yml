@@ -60,6 +60,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install and validate Android NDK
         run: bash ../../security/install-android-ndk.sh
+      - name: Install pinned CMake generator
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.31.6"'
       - name: Configure Maven Central mirror for Android builds
         run: install -Dm644 ../../security/maven-central-mirror.init.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/votic-maven-central.gradle"
       - name: Generate native Android project

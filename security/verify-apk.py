@@ -7,8 +7,34 @@ import json
 import os
 import re
 import sys
+import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
+
+
+def credential_strings(bundle):
+    # Hermes packs overlapping and unrelated strings into one storage buffer.
+    # Decode its actual string entries instead of treating that buffer as JS text.
+    if not bundle.startswith(bytes.fromhex("c61fbc03c103191f")):
+        return [bundle]
+    platform = "win64-bin/hermesc.exe" if sys.platform == "win32" else "osx-bin/hermesc" if sys.platform == "darwin" else "linux64-bin/hermesc"
+    compiler = Path(__file__).resolve().parents[1] / "apps/mobile/node_modules/hermes-compiler/hermesc" / platform
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory) / "bundle.hbc"
+        source.write_bytes(bundle)
+        result = subprocess.run([str(compiler), "-b", "-dump-bytecode", str(source)], capture_output=True, check=True)
+    count = re.search(rb"String count: (\d+)", result.stdout)
+    table = result.stdout.split(b"Global String Table:\n", 1)[-1].split(b"\nLiteral Value Buffer:", 1)[0]
+    strings = re.findall(rb"^[is]\d+\[[^\n]*?\](?: #[0-9A-Fa-f]+)?: (.*)$", table, re.MULTILINE)
+    if not count or len(strings) != int(count[1]):
+        raise ValueError("Cannot completely decode packaged Hermes strings")
+    return strings
+
+
+def contains_private_credential(bundle):
+    pattern = rb'-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|(?<![A-Za-z0-9_-])sk-(?:proj-)?[A-Za-z0-9_-]{30,}|(?<![A-Za-z0-9_-])sk_ant_[A-Za-z0-9_-]{30,}|(?<![A-Za-z0-9_-])sk_[A-Za-z0-9]{24,}|"type"\s*:\s*"service_account"'
+    return any(re.search(pattern, value) for value in credential_strings(bundle))
 
 
 def verify(path, profile, env):
@@ -40,7 +66,7 @@ def verify(path, profile, env):
                     raise ValueError("Required public configuration missing from bundle: " + name)
         elif preview is not True:
             raise ValueError("Functional smoke testing requires a marked preview artifact")
-        if re.search(rb"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|sk-(?:proj-)?[A-Za-z0-9_-]{30,}|sk_ant_[A-Za-z0-9_-]{30,}|sk_[A-Za-z0-9]{24,}|\"type\"\s*:\s*\"service_account\"", bundle):
+        if contains_private_credential(bundle):
             raise ValueError("Private credential pattern in packaged JavaScript")
         for name, value in env.items():
             if value and len(value) >= 16 and re.search(r"SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ACCOUNT|UPLOAD_KEY", name) and value.encode() in bundle:
