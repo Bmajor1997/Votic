@@ -17,6 +17,8 @@ jobs:
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      EAS_BUILD_PROFILE: preview
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -38,7 +40,9 @@ jobs:
       - name: Test native dependency hardening and launcher resources
         run: node --test ../../code_checks/native_dependency_hardening.test.js ../../code_checks/android_launcher_resources.test.js
       - name: Test Android emulator recovery
-        run: python3 ../../code_checks/android_smoke_test.py
+        run: |
+          python3 ../../code_checks/android_smoke_test.py
+          python3 ../../code_checks/android_artifact_test.py
       - name: Install and validate Android NDK
         run: bash ../../security/install-android-ndk.sh
       - name: Configure Maven Central mirror for Android builds
@@ -79,9 +83,14 @@ jobs:
           upload: false
       - name: Gate native analysis findings
         run: node ../../security/check-sarif.cjs ../../native-sarif
+      - name: Verify packaged JavaScript and preview isolation
+        working-directory: .
+        run: python3 security/verify-apk.py apps/mobile/android/app/build/outputs/apk/release/app-release.apk
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
-      - name: Install and launch the bundled release app
+      - name: Install and exercise the bundled preview app
+        env:
+          VOTIC_SMOKE_FUNCTIONAL: "1"
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
@@ -99,8 +108,20 @@ jobs:
             apps/mobile/android/app/build/outputs/bundle/release/*.aab
             android-smoke-*.txt
             android-smoke-*.png
+            android-smoke-*.xml
+            android-build-metadata.json
             native-sarif/
             apps/mobile/android/app/build/reports/lint-results-*
             apps/mobile/modules/*/android/build/reports/
             apps/mobile/modules/*/android/build/test-results/
           retention-days: 90
+      - name: Publish verified preview APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-verified-preview-${{ github.sha }}
+          path: |
+            apps/mobile/android/app/build/outputs/apk/release/*.apk
+            android-build-metadata.json
+            android-smoke-functional-result.txt
+          if-no-files-found: error
+          retention-days: 30

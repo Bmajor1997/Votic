@@ -101,7 +101,11 @@ export function create_credit_wallet(env, { now = Date.now } = {}) {
       if (!Number.isSafeInteger(credits) || credits <= 0) throw new Error("Invalid credit cost.");
       db.exec("BEGIN IMMEDIATE");
       try {
-        if (db.prepare("SELECT 1 FROM credit_spends WHERE request_id=?").get(requestId)) { db.exec("COMMIT"); return true; }
+        const existing = db.prepare("SELECT uid,credits FROM credit_spends WHERE request_id=?").get(requestId);
+        if (existing) {
+          if (existing.uid !== uid || existing.credits !== credits) throw new Error("Credit request belongs to another account or cost.");
+          db.exec("COMMIT"); return true;
+        }
         if (balance(uid) < credits) { db.exec("COMMIT"); return false; }
         db.prepare("INSERT INTO credit_spends(request_id,uid,credits,created_at) VALUES(?,?,?,?)")
           .run(requestId, uid, credits, new Date(now()).toISOString());

@@ -40,7 +40,10 @@ for attempt in $(seq 1 20); do
   esac
   sleep 2
 done
-adb logcat -d -s AndroidRuntime:E > android-smoke-runtime.txt
+if test "${VOTIC_SMOKE_FUNCTIONAL:-0}" = 1; then
+  python3 "$script_dir/android-functional-smoke.py"
+fi
+adb logcat -d -s AndroidRuntime:E ReactNativeJS:E libc:F DEBUG:F '*:S' > android-smoke-runtime.txt
 if test "$ready" != true; then
   echo "Votic's welcome screen did not appear within the smoke-test deadline." >&2
   exit 1
@@ -49,4 +52,4 @@ adb shell pidof com.votic.app
 adb shell dumpsys package com.votic.app > android-smoke-package.txt
 rg 'com.votic.widgets.ContinueWidgetProvider' android-smoke-package.txt
 rg 'com.votic.widgets.WeekWidgetProvider' android-smoke-package.txt
-if rg 'FATAL EXCEPTION' android-smoke-runtime.txt; then exit 1; fi
+if rg 'FATAL EXCEPTION|Fatal signal|Abort message:|JavascriptException|ReactNativeJS.*(Error:|Invariant Violation)|Unable to load script|Could not connect to development server' android-smoke-runtime.txt; then exit 1; fi

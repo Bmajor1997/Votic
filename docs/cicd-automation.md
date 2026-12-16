@@ -1,0 +1,63 @@
+# Votic CI/CD automation
+
+Baseline: `7f060d2e25c1b5822c4652148d96eeed28ced72a` (fetched from origin/main on 2026-12-16). No AGENTS.md was present in this checkout or its applicable workspace parents. Existing edits in the separate Votic-redesign checkout were preserved.
+
+## Gates and trusted execution
+
+`Required assurance` recomputes the changed paths independently in the final job, validates all three boolean outputs, compares them with change detection, and requires every applicable job to succeed. Missing references, outputs and job outcomes fail closed. Git uses NUL-delimited paths and disables rename folding so both sides of moves are classified. Unknown application directories, packages, root configuration and tooling run the broad suites. Clearly isolated application changes retain path-based coverage. Android runs for every main push, including documentation changes, using the existing reusable assurance build. The iOS workflow and its mobile applicability condition are unchanged.
+
+`Review readiness` is written only by the trusted main-branch workflow with the ordinary GitHub Actions token, preserving the required check's existing App association. There is no PR checkout in any privileged controller. Policies are mirrored inline to avoid executing PR code with write credentials; regression tests assert the inline code matches the tested source.
+
+Codex is primary. An authenticated, current, completed no-findings Codex state or an authorized formal APPROVED review can count. Completion alone, COMMENTED reviews, arbitrary reactions and owner-written receipts cannot approve. REST author IDs are verified; GraphQL authenticates summary bodies and their editors, so edits by a different identity cannot create approval. Latest-commit approval and outstanding findings are separate requirements. Unresolved conversations and the latest outstanding changes-requested review from either authorized bot block merging, including across subsequent commits. Review verification rereads the PR head after API reads.
+
+Primary review requests use one persistent authenticated comment per commit. Retries edit that comment at intervals of at least 20 minutes, up to three requests. The final request must also wait 20 minutes before fallback becomes eligible. This bounds missing-response unavailability; a completed review or reported Codex findings is not unavailability. Codex integration behavior on edited request comments requires live confirmation; if an integration ignores edits, the gate stays blocked rather than inventing a response.
+
+Claude fallback uses the Anthropic Messages API without tools, checkout, shell access or execution of PR content. A separate GitHub App posts its formal review. It verifies the head and Codex state before and after the API request, bounds diff size, refuses missing/truncated file patches, retries transient API responses three times, and rejects malformed/incomplete responses. A fresh Claude review may also clear that reviewer's own earlier fallback findings; it cannot clear outstanding Codex findings. Oversized/binary diffs remain blocked for independent review. API credentials and model access are not inferred from a personal subscription. No paid request was made during implementation.
+
+## Owner configuration required
+
+The following settings are prerequisites, not implemented secrets:
+
+1. Create/install an automation GitHub App on **Votic only**. Give it Contents read/write, Pull requests read/write and Issues read/write; do not grant Administration or bypass privileges. Set repository variable `AUTOMATION_APP_ID` and secret `AUTOMATION_APP_PRIVATE_KEY`. Its token creates PRs and primary review requests and enables native auto-merge, so resulting events can start CI. Its App slug output resolves the authenticated bot ID automatically.
+2. For optional Claude API fallback, create a **different** GitHub App with Pull requests read/write only. Set `CLAUDE_REVIEW_APP_ID`, `CLAUDE_REVIEW_BOT_ID` (numeric GitHub user ID of that App's bot), `CLAUDE_REVIEW_MODEL`, and secrets `CLAUDE_REVIEW_APP_PRIVATE_KEY` and `ANTHROPIC_API_KEY`. Set `CLAUDE_FALLBACK_ENABLED=true` only after the owner authorizes that API account's usage and verifies its model access. The dispatch workflow runs only from the default branch. Keeping it disabled or missing authentication never grants approval.
+3. Enable **Settings → General → Pull Requests → Allow auto-merge**. It was **false** during inspection. The connector cannot modify repository settings. An authorized owner can also run `gh api --method PATCH repos/Bmajor1997/Votic -F allow_auto_merge=true`.
+4. Retain required checks **Required assurance** and **Review readiness**, both associated with GitHub Actions App ID 15368. The branch API confirmed both requirements. Full branch-protection reads returned 403 for the connected integration; rulesets returned an empty list. An owner must verify main's protection also requires conversation resolution, applies to administrators, disallows bypass/force pushes, and evaluates fresh checks on new commits. Do not weaken or remove protections to activate automation.
+5. Confirm Codex automatic code review is enabled for Votic and that the authorized bot ID remains 199175422. Confirm the automation App's generated PR actually starts Assurance and the trusted review controller after these workflows land on main. There were no unnecessary test PRs or cross-repository credential transfers.
+
+GitHub documentation on workflow-generated events: https://docs.github.com/en/actions/concepts/security/github_token . API-only Claude integration uses https://platform.claude.com/docs/en/api/messages . Credentials must be repository secrets, never EXPO_PUBLIC variables.
+
+## Branch and merge lifecycle
+
+Eligible prefixes are codex/, feature/, fix/, bugfix/ and chore/. Main, release, temporary and automation branches are excluded. A minimal unprivileged push signal wakes an API-only main-branch controller. It serializes PR creation, reuses any existing open main-targeted PR, checks for actual changes and creates a draft using the latest commit's subject. It never marks drafts ready. Mark a completed implementation ready to enter automatic review/merge eligibility.
+
+The review controller checks the current GitHub Actions Required assurance result, superseding old runs by check ID. It enables GitHub native auto-merge only after authorized approval, conversation resolution, current assurance success and PR eligibility. It never directly merges, forces a push, overrides rules, dismisses reviews or resolves conversations. Native protection is reevaluated at merge time, including when new commits arrive between verification and the native auto-merge request. API verification failures produce a failed check; transient GitHub requests use three bounded retries.
+
+## Android artifacts
+
+The existing assurance Android job builds a standalone, explicitly marked, debug-signed preview with bundled JavaScript, native analysis, native unit tests and emulator smoke checks. APK ZIP inspection checks the bundle and generated Expo configuration; functional smoke exercises the existing prepared onboarding answer, preview entry, system file picker, local UTF-8 text import, reader and return navigation. It does not use real accounts, backend credentials, paid AI or production data. UI readiness/timeouts detect blank or unresponsive screens; native/JS fatal logs fail the run. The one-time Quickstep launcher recovery remains unchanged. Diagnostics are retained on failure.
+
+Only a successful verification publishes `android-verified-preview-<commit>` with commit, version, SHA-256 and profile metadata. The separate always-uploaded CI evidence artifact is diagnostic and does **not** imply verification. Main builds are not cancelled by a later main push. No identical second post-merge APK build was added. The manual phone APK workflow remains available. The production AAB workflow validates the actual bundled public configuration and preview isolation without adding another compilation. Private production signing remains required; unmarked native release builds must explicitly use the production profile. Nothing uploads to Google Play.
+
+## Notifications and limitations
+
+Trusted workflow results generate concise GitHub-native PR comments for review outcomes, unresolved findings, check failures/recovery, exhausted reviewer availability and verified/failed post-merge APK delivery. Successful APK notices link the actual verified artifact. They do not imply that email delivery is guaranteed. Notification markers include repository, PR, commit, category and meaningful outcome. Repository-wide review concurrency serializes deduplication; reruns reuse persisted authenticated markers. Multiple findings/check failures are grouped. Notification failure cannot turn a failed review into approval. GitHub API requests retry transient errors; another scheduled reconciliation can retry an absent marker.
+
+GitHub can independently notify about new PRs, the initial review request, external Codex reviews, workflow failures, edited mentions and native merges. Workflows cannot guarantee exactly two emails, suppress users' subscriptions, or guarantee delivery. GitHub controls delivery according to each recipient's settings. Repeated request attempts edit one comment rather than emitting a new comment for every retry. A passed review/check notice and a verified APK notice are the intended normal outcome comments.
+
+## Relish comparison
+
+Bmajor1997/Relish redirects to Bmajor1997/Revel. Inspected commit: `c70462244157a9e0c12bfe0893db65da956133c4`. Scheduled Final commit review run 49840795224 succeeded; a recent pull_request_target run 49806809584 had startup_failure, so scheduled success does not establish all triggers are operational. Its fallback accepted an OWNER-authored Claude receipt without independently authenticating Claude execution or Codex unavailability. That receipt rule was not reused. Its existing Android workflows were inspected; this implementation reuses Votic's already integrated assurance build instead of assuming Relish's build/signing configuration is transferable.
+
+## Local validation on Windows
+
+- Focused assurance/review/configuration policy regressions passed, including real git rename/delete comparisons and independent gate recomputation.
+- All 754 mobile component/integration tests passed in 87 suites using an explicit Windows-compatible testMatch override. The default Jest command discovered no tests because its rootDir pattern contains Windows separators.
+- Mobile Vitest: 576 passed, 1 failed in unmodified patternDependencies.test.ts because a dependency returns backslashes on Windows. Focused API/configuration/RevenueCat/entitlement/usage rerun: 53 passed.
+- Final broad backend run: 352 passed, 2 failed, 5 skipped (359 tests). The two remaining failures match the baseline environment failures. Additional final focused policy regressions also passed.
+- Four original backend failures reproduced on a clean baseline archive. The two date-dependent audit fixtures were corrected to inject a fixed pre-expiry clock; a new expiry regression proves the actual expired exceptions still block. Deployment-shell execution and snapshot ACL tests are Windows/sandbox limitations.
+- Six native playback unit tests passed. Android release compilation was attempted and failed in Reanimated's CMake/Ninja regeneration (`build.ninja` still dirty after 100 tries); no new APK was produced locally, so final APK and functional emulator behavior remain unverified.
+- Packaged-artifact regression tests passed. Existing screen classifier tests passed, but POSIX fake-adb shell scenarios could not run in this sandbox: Git Bash fails to initialize an MSYS named object (access denied). Their Linux CI execution remains mandatory.
+- Actionlint and offline Zizmor passed. Root ESLint/HTML/CSS checks passed; mobile typecheck and ESLint passed. Changed mobile source files passed Prettier. Whole-directory formatting encountered generated native files/Gradle lock files; these build outputs are not committed.
+- The unchanged mobile production vulnerability gate currently blocks cross-spawn, minimatch and ws. Existing vulnerability exceptions expired on 2026-12-15. No exception was extended and no vulnerability gate was bypassed.
+
+Independent live review, App credentials, native auto-merge activation, Linux Android compilation/emulator validation, notification delivery and a post-merge artifact still require live verification. This implementation must not self-certify those stages or merge while required checks are missing or failed.

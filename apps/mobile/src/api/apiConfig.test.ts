@@ -62,3 +62,19 @@ describe("Votic client key", () => {
     expect(client_headers(" ")).toEqual({});
   });
 });
+
+it("rejects malformed, local, credentialed and preview backend addresses in releases", () => {
+  for (const configuredUrl of [
+    "https://",
+    "https://localhost",
+    "https://127.1",
+    "https://10.0.2.2",
+    "https://192.168.1.2",
+    "https://[::1]",
+    "https://user:pass@api.example.com",
+    "https://demo.exp.direct",
+    "https://demo.ngrok-free.app",
+  ]) {
+    expect(() => resolve_api_url({ isDevelopment: false, configuredUrl })).toThrow(INSECURE_API_URL_MESSAGE);
+  }
+});

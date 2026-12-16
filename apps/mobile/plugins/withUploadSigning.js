@@ -10,6 +10,9 @@ def voticSigningNames = ['VOTIC_UPLOAD_STORE_FILE', 'VOTIC_UPLOAD_STORE_PASSWORD
 def voticHasUploadSigning = voticSigningNames.every { System.getenv(it)?.trim() }
 // Inspect the resolved graph, so aggregate tasks such as 'build', 'assemble' and 'bundle' cannot bypass this.
 gradle.taskGraph.whenReady { graph ->
+    if (!voticLocalDebug && voticProfile != 'production' && graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+        throw new GradleException('Non-preview release builds require EAS_BUILD_PROFILE=production so backend and preview isolation checks execute.')
+    }
     if (!voticLocalDebug && !voticHasUploadSigning && graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
         throw new GradleException('Private upload signing is required for Play release builds. Configure VOTIC_UPLOAD_* secrets; local preview builds may explicitly opt into debug signing.')
     }

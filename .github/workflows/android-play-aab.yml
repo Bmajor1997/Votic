@@ -116,6 +116,9 @@ jobs:
           VOTIC_UPLOAD_STORE_PASSWORD: ${{ secrets.VOTIC_UPLOAD_STORE_PASSWORD }}
           VOTIC_UPLOAD_KEY_ALIAS: ${{ secrets.VOTIC_UPLOAD_KEY_ALIAS }}
           VOTIC_UPLOAD_KEY_PASSWORD: ${{ secrets.VOTIC_UPLOAD_KEY_PASSWORD }}
+      - name: Verify production bundle configuration and preview isolation
+        working-directory: .
+        run: python3 security/verify-apk.py apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
       - name: Show the upload certificate fingerprints (public)
         working-directory: apps/mobile/android
         run: keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -E "Owner|SHA1|SHA256"
