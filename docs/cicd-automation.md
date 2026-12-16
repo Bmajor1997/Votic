@@ -48,7 +48,7 @@ GitHub can independently notify about new PRs, the initial review request, exter
 
 Bmajor1997/Relish redirects to Bmajor1997/Revel. Inspected commit: `c70462244157a9e0c12bfe0893db65da956133c4`. Scheduled Final commit review run 49840795224 succeeded; a recent pull_request_target run 49806809584 had startup_failure, so scheduled success does not establish all triggers are operational. Its fallback accepted an OWNER-authored Claude receipt without independently authenticating Claude execution or Codex unavailability. That receipt rule was not reused. Its existing Android workflows were inspected; this implementation reuses Votic's already integrated assurance build instead of assuming Relish's build/signing configuration is transferable.
 
-## Local validation on Windows
+## Initial validation on Windows (superseded by the follow-up below)
 
 - Focused assurance/review/configuration policy regressions passed, including real git rename/delete comparisons and independent gate recomputation.
 - All 754 mobile component/integration tests passed in 87 suites using an explicit Windows-compatible testMatch override. The default Jest command discovered no tests because its rootDir pattern contains Windows separators.
@@ -72,3 +72,14 @@ Live Linux CI on the initial implementation passed all 361 backend tests, the br
 
 
 Owner setup and remaining external prerequisites are documented in [ci-owner-setup.md](ci-owner-setup.md). The follow-up replaces the restricted pull_request_target trigger with trusted Assurance workflow_run events, pins Android CMake 3.31.6 before Expo project evaluation, and upgrades vulnerable dependencies with compatibility adapters while retaining the seven-day cooldown.
+
+
+## CI failure follow-up
+
+The follow-up patches the dependency findings without extending exceptions, upgrades six eligible Expo patch versions, retains supported Reanimated/worklets versions, and removes three complexity regressions without changing thresholds. Fresh Linux CI passed all 87 component suites, the Expo compatibility check, and the complexity guard. OSV reports no issues; the React Native production audit passed with zero vulnerabilities. The remaining formatting failure came from CRLF introduced by publishing one file; it is normalized to LF.
+
+Linux Android compilation in the prior run succeeded, but raw Hermes string storage caused false private-key matches across concatenated icon names. The verifier now scans the complete decoded string table and fails closed on decoder errors. Tests compile a real-looking fixture key into Hermes and confirm rejection. A local release APK compiled successfully and passed the corrected verifier; functional emulator success still requires CI evidence.
+
+The fresh web security job passed OSV but Docker Hub returned HTTP 429 before Semgrep could start. Pinned image pulls now retry three times with bounded delays; scan failures are never retried or ignored. GitHub refuses a failed-job rerun while its containing run is still active.
+
+The authenticated review startup error is the public-repository pull_request_target policy restriction. The replacement trigger becomes active only after protected merge; use manual dispatch of the existing main workflow meanwhile. See [owner setup](ci-owner-setup.md) for exact credentials and settings. These observations do not claim all CI, independent review, or artifact smoke verification has passed.

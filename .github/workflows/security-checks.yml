@@ -106,6 +106,17 @@ jobs:
         if: always()
         run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.6.0@sha256:afd838850ac1a0fcc15ff4a041dc9ba11123c3f0d2666217a5f0fcf9222b55fa scan --config=/src/osv-scanner.toml -r /src
 
+      - name: Pull pinned Semgrep image with bounded retries
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='semgrep/semgrep:1.140.0@sha256:4372a1de903521f9f10f877b6caf15d150d17e1ca592582682c8d02b77cbd4f6'
+          for attempt in 1 2 3; do
+            if docker pull "$image"; then exit 0; fi
+            if test "$attempt" = 3; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
       - name: Scan Votic source code with Semgrep
         if: always()
         # The official image bundles compatible Python dependencies; pin its content as well as its version.
