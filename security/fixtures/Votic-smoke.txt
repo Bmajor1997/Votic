@@ -1,0 +1,2 @@
+The Votic smoke fixture verifies local document importing.
+This deterministic document is read on the device without a backend or paid AI.

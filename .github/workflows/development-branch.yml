@@ -1,0 +1,12 @@
+name: Development branch pushed
+on:
+  push:
+    branches: ['codex/**', 'feature/**', 'fix/**', 'bugfix/**', 'chore/**']
+permissions:
+  contents: read
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo 'Development branch received. The trusted main-branch controller evaluates eligibility.'

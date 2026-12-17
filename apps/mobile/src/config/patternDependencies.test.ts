@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
@@ -11,7 +11,7 @@ const modern = require("minimatch-modern");
 
 describe("patched pattern dependencies", () => {
   it("keeps legacy callable matching, defaults and classes backed by patched upstream code", () => {
-    expect(require("minimatch-modern/package.json").version).toBe("11.0.3");
+    expect(require("minimatch-modern/package.json").version).toBe("11.0.12");
     expect(legacy("src/example.ts", "src/**/*.ts")).toBe(true);
     expect(legacy("src/example.js", "src/**/*.ts")).toBe(false);
     expect(legacy(".env", "*")).toBe(false);
@@ -43,7 +43,7 @@ describe("patched pattern dependencies", () => {
     expect(output.trim()).toBe("ok");
   });
 
-  it("keeps both Jest's legacy glob and Expo's patched glob walking the same fixture", async () => {
+  it("keeps both Jest's callback glob and Expo's Promise glob walking the same fixture", async () => {
     const folder = mkdtempSync(join(tmpdir(), "votic-patterns-"));
     try {
       mkdirSync(join(folder, "src"));
@@ -52,18 +52,23 @@ describe("patched pattern dependencies", () => {
       const jestRequire = createRequire(require.resolve("jest-config"));
       const oldGlob = jestRequire("glob");
       const newGlob = require("glob");
-      expect(jestRequire("glob/package.json").version).toBe("7.2.3");
-      expect(require("glob/package.json").version).toBe("14.0.3");
-      const oldGlobRequire = createRequire(jestRequire.resolve("glob"));
-      expect(oldGlobRequire.resolve("minimatch")).toBe(require.resolve("minimatch"));
+      expect(jestRequire.resolve("glob")).toBe(require.resolve("glob"));
+      expect(require("glob-modern/package.json").version).toBe("14.0.9");
+
       const options = { cwd: folder, nodir: true };
-      expect(oldGlob.sync("src/*.ts", options)).toEqual(["src/a.ts"]);
-      expect(await newGlob.glob("src/*.ts", options)).toEqual(["src/a.ts"]);
+      expect(oldGlob.sync("src/*.ts", options).map((path: string) => path.replaceAll("\\", "/"))).toEqual([
+        "src/a.ts",
+      ]);
+      expect(
+        (await newGlob.glob("src/*.ts", options)).map((path: string) => path.replaceAll("\\", "/")),
+      ).toEqual(["src/a.ts"]);
       const controller = new AbortController();
       controller.abort();
       await expect(newGlob.glob("**/*", { ...options, signal: controller.signal })).rejects.toThrow();
-      // The older glob is outside the affected >=9 range; its matcher must still resolve to the adapter.
-      expect(dirname(oldGlobRequire.resolve("minimatch"))).toContain("minimatch-compat");
+      const { promisify } = await import("node:util");
+      expect(
+        (await promisify(oldGlob)("src/*.ts", options)).map((path: string) => path.replaceAll("\\", "/")),
+      ).toEqual(["src/a.ts"]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
@@ -76,4 +81,20 @@ it("documents makeRe's test-only contract without claiming RegExp compatibility"
   expect(pattern.exec).toBeUndefined();
   expect(pattern.test("src/a.ts")).toBe(true);
   expect(pattern.test("src/a.js")).toBe(false);
+});
+
+it("keeps absolute ignore exclusions effective under a brace-containing root", async () => {
+  const root = mkdtempSync(join(tmpdir(), "votic-{private,public}-"));
+  try {
+    writeFileSync(join(root, "keep.txt"), "public fixture");
+    writeFileSync(join(root, "skip.log"), "excluded fixture");
+    const glob = require("glob");
+    for (const windowsPathsNoEscape of [false, true]) {
+      const options = { cwd: root, root, ignore: ["/skip.log"], windowsPathsNoEscape, nodir: true };
+      expect(glob.sync("*", options)).toEqual(["keep.txt"]);
+      expect(await glob("*", options)).toEqual(["keep.txt"]);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

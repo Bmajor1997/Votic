@@ -18,6 +18,9 @@ test("RevenueCat top-up grants once, spends once and survives restart", () => {
     assert.equal(wallet.spend("firebase-uid", "req-1", 200), true);
     assert.equal(wallet.spend("firebase-uid", "req-1", 200), true);
     assert.equal(wallet.balance("firebase-uid"), 300);
+    assert.throws(() => wallet.spend("other-account", "req-1", 200), /another account or cost/);
+    assert.throws(() => wallet.spend("firebase-uid", "req-1", 201), /another account or cost/);
+    assert.equal(wallet.balance("firebase-uid"), 300);
     assert.equal(wallet.spend("firebase-uid", "req-2", 301), false);
     wallet.close();
     wallet = create_credit_wallet(env);
