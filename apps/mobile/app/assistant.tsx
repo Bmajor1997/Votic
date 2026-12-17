@@ -1,3 +1,4 @@
+import { can_submit_question } from "../src/voice/questionSubmission";
 import { UsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -243,7 +244,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     const retry = typeof retryQuestion === "string";
     const clean = (retryQuestion ?? spoken ?? question).trim();
     // A spoken question arrives as the microphone finishes, before its "done" has reached this screen.
-    if (!clean || sending || launching || (voiceBusy && spoken === undefined)) return;
+    if (!can_submit_question(clean, sending || launching, voiceBusy, spoken)) return;
     Keyboard.dismiss();
     const askContext = context;
     const askGeneration = generation.current;

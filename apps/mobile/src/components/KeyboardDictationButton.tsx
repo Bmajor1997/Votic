@@ -404,6 +404,22 @@ export function KeyboardDictationButton({
     return text;
   }
 
+  function transcription_failed(error: unknown, current: () => boolean) {
+    if (current()) {
+      const message = error instanceof Error ? error.message : "Votic could not transcribe that recording.";
+      change_phase(savedAudio.current ? "error" : "idle");
+      report_error(message);
+    }
+  }
+  function refocus_after_voice(current: () => boolean) {
+    // Restore the question field before focusing it (a sent question needs no focus).
+    if (current() && (!on_send || phaseRef.current !== "idle" || errorShownFor.current !== null))
+      focusFrame.current = requestAnimationFrame(() => {
+        focusFrame.current = null;
+        if (current()) onFocus();
+      });
+  }
+
   async function stop_and_transcribe() {
     if (!["recording", "error"].includes(phaseRef.current)) return;
     const retry = phaseRef.current === "error";
@@ -450,22 +466,52 @@ export function KeyboardDictationButton({
         return;
       }
     } catch (error) {
-      if (current()) {
-        const message = error instanceof Error ? error.message : "Votic could not transcribe that recording.";
-        change_phase(savedAudio.current ? "error" : "idle");
-        report_error(message);
-      }
+      transcription_failed(error, current);
     } finally {
       if (!current()) return;
       chunks.current = [];
       await release_microphone();
-      // Restore the question field before focusing it (a sent question needs no focus).
-      if (current() && (!on_send || phaseRef.current !== "idle" || errorShownFor.current !== null))
-        focusFrame.current = requestAnimationFrame(() => {
-          focusFrame.current = null;
-          if (current()) onFocus();
-        });
+      refocus_after_voice(current);
     }
+  }
+
+  async function microphone_permission(current: () => boolean) {
+    const existing = await getRecordingPermissionsAsync().catch(() => null);
+    if (!current()) return false;
+    if (!existing?.granted) {
+      if (existing && !existing.canAskAgain) {
+        explain_microphone_denied();
+        change_phase("idle");
+        return false;
+      }
+      // Android asks with a bare system prompt, so Votic says why first.
+      if (Platform.OS === "android" && !(await explain_microphone())) {
+        if (current()) change_phase("idle");
+        return false;
+      }
+      if (!current()) return false;
+      const permission = await requestRecordingPermissionsAsync();
+      if (!current()) return false;
+      if (!permission.granted) {
+        explain_microphone_denied();
+        change_phase("idle");
+        return false;
+      }
+    }
+    return true;
+  }
+  function reset_capture_state() {
+    chunks.current = [];
+    savedAudio.current = null;
+    capturedBytes.current = 0;
+    captureError.current = "";
+    baseText.current = value;
+    lastLevelAt.current = -1;
+    heardSpeech.current = false;
+    countdownStopped.current = false;
+    reset_countdown();
+    on_level_change?.(0);
+    Keyboard.dismiss();
   }
 
   async function start_recording() {
@@ -485,44 +531,13 @@ export function KeyboardDictationButton({
       await check_voice_question_availability(requestController.current.signal);
       if (!current()) return;
       await require_ai_consent(requestController.current.signal);
-      const existing = await getRecordingPermissionsAsync().catch(() => null);
-      if (!current()) return;
-      if (!existing?.granted) {
-        if (existing && !existing.canAskAgain) {
-          explain_microphone_denied();
-          change_phase("idle");
-          return;
-        }
-        // Android asks with a bare system prompt, so Votic says why first.
-        if (Platform.OS === "android" && !(await explain_microphone())) {
-          if (current()) change_phase("idle");
-          return;
-        }
-        if (!current()) return;
-        const permission = await requestRecordingPermissionsAsync();
-        if (!current()) return;
-        if (!permission.granted) {
-          explain_microphone_denied();
-          change_phase("idle");
-          return;
-        }
-      }
+      if (!(await microphone_permission(current))) return;
       // The app went to the background while starting and has not come back: never open the mic there.
       if (leftWhileStarting.current) {
         cancelAction.current();
         return;
       }
-      chunks.current = [];
-      savedAudio.current = null;
-      capturedBytes.current = 0;
-      captureError.current = "";
-      baseText.current = value;
-      lastLevelAt.current = -1;
-      heardSpeech.current = false;
-      countdownStopped.current = false;
-      reset_countdown();
-      on_level_change?.(0);
-      Keyboard.dismiss();
+      reset_capture_state();
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       if (!current()) {
         await setAudioModeAsync({ allowsRecording: false });
@@ -599,8 +614,7 @@ export function KeyboardDictationButton({
       </View>
     );
 
-  if (recording || busy)
-    // Listening: the check sends what you said (its ring fills before a hands-free send).
+  function recording_controls() {
     return (
       <View style={s.controls}>
         <Pressable
@@ -639,6 +653,8 @@ export function KeyboardDictationButton({
         </Pressable>
       </View>
     );
+  }
+  if (recording || busy) return recording_controls();
 
   const micDisabled = disabled || showSend;
   return (

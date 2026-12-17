@@ -77,3 +77,11 @@ test("CocoaPods hardening runs after installation, once, and stops on failure", 
   assert.throws(() => hardening.harden_podfile("changed template"), /needs review/);
   assert.throws(() => hardening.harden_podfile(source + source), /needs review/);
 });
+
+test("CMake selection precedes Expo project evaluation and repeated prebuild is stable", () => {
+  const source = 'buildscript {}\napply plugin: "expo-root-project"\napply plugin: "com.facebook.react.rootproject"\n';
+  const pinned = hardening.pin_android_cmake(source);
+  assert.ok(pinned.indexOf("cmake.version = '3.31.6'") < pinned.indexOf('apply plugin: "expo-root-project"'));
+  assert.equal(hardening.pin_android_cmake(pinned), pinned);
+  assert.throws(() => hardening.pin_android_cmake("changed template"), /needs review/);
+});

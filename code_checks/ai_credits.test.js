@@ -381,3 +381,47 @@ test("upgrading and returning to Free keeps usage and the Free month-end reset",
   const next = credits.period("u", {}, 100, { free: true });
   assert.equal(credits.summary("u", next).remaining, 100);
 });
+
+test("parallel workers contend for the final credits without overspending or cross-account reuse", async () => {
+  const { Worker } = await import("node:worker_threads");
+  const dir = mkdtempSync(join(tmpdir(), "votic-credit-race-"));
+  const path = join(dir, "ledger.sqlite");
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA busy_timeout=10000");
+  const credits = create_credit_ledger(db);
+  const period = credits.period("u", {}, 4, { free: true });
+  const { SharedArrayBuffer, Atomics } = globalThis;
+  const gate = new SharedArrayBuffer(4);
+  const source = `
+    const { parentPort, workerData } = require("node:worker_threads");
+    (async () => {
+      const { DatabaseSync } = await import("node:sqlite");
+      const { create_credit_ledger } = await import(workerData.module);
+      const db = new DatabaseSync(workerData.path); db.exec("PRAGMA busy_timeout=10000");
+      const credits = create_credit_ledger(db);
+      parentPort.postMessage("ready");
+      Atomics.wait(new Int32Array(workerData.gate), 0, 0);
+      try { credits.reserve({ uid: "u", request_id: workerData.id, feature: "help", credits: 2, period: workerData.period }); parentPort.postMessage("reserved"); }
+      catch (error) { if (error.code === "AI_CREDITS_EXHAUSTED") parentPort.postMessage("exhausted"); else throw error; }
+      finally { db.close(); }
+    })().catch(error => { throw error; });`;
+  const workers = [];
+  try {
+    let ready = 0;
+    const outcomes = await Promise.all(Array.from({ length: 4 }, (_, index) => new Promise((resolve, reject) => {
+      const worker = new Worker(source, { eval: true, workerData: { path, period, gate, id: `race-${index}`, module: new URL("../app_parts/ai_credits.js", import.meta.url).href } });
+      workers.push(worker);
+      worker.on("error", reject);
+      worker.on("message", value => {
+        if (value !== "ready") return resolve(value);
+        if (++ready === 4) { Atomics.store(new Int32Array(gate), 0, 1); Atomics.notify(new Int32Array(gate), 0); }
+      });
+    })));
+    assert.equal(outcomes.filter(value => value === "reserved").length, 2);
+    assert.equal(outcomes.filter(value => value === "exhausted").length, 2);
+    assert.equal(credits.summary("u", period).remaining, 0);
+    credits.release("race-0"); // A failed request releases only its own reservation, if it won.
+    assert.ok(credits.summary("u", period).remaining <= 2);
+    assert.throws(() => credits.reserve({ uid: "another", request_id: outcomes[0] === "reserved" ? "race-0" : outcomes[1] === "reserved" ? "race-1" : "race-2", feature: "help", credits: 2, period }), /another account/);
+  } finally { await Promise.all(workers.map(worker => worker.terminate())); db.close(); rmSync(dir, { recursive: true, force: true }); }
+});

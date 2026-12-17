@@ -63,12 +63,7 @@ function selected_section(section?: Section): Section | null {
 
 export default function Statistics() {
   const { theme } = useVoticTheme();
-  const params = useLocalSearchParams<{ section?: Section; kind?: PeriodKind; offset?: string }>();
-  const section = selected_section(params.section);
-  const [kind, setKind] = useState<PeriodKind>(
-    params.kind && KINDS.some((item) => item.value === params.kind) ? params.kind : "week",
-  );
-  const [offset, setOffset] = useState(Number(params.offset) || 0);
+  const { section, kind, setKind, offset, setOffset } = useStatisticsSelection();
   const { log, sampleData, set_sample_data, hydrated, loadError, retry_load } = useActivity();
   const { documents } = useDocumentLibrary();
   const now = new Date();
@@ -81,9 +76,39 @@ export default function Statistics() {
 
   if (!hydrated) return <ActivityLoadState error={loadError} retry={retry_load} />;
   // A period with nothing in it gets one calm empty state instead of a wall of zeros.
-  const periodSummary = summarize(log, period.start, period.end);
-  const has_activity = periodSummary.total > 0 || ask_summary(log, period.start, period.end).questions > 0;
+  const has_activity = period_has_activity();
+  function period_has_activity() {
+    return (
+      summarize(log, period.start, period.end).total > 0 ||
+      ask_summary(log, period.start, period.end).questions > 0
+    );
+  }
 
+  function period_controls() {
+    return (
+      <View style={s.periodRow}>
+        {kind !== "all" ? (
+          <PeriodArrow
+            icon="chevron-back"
+            label={`Previous ${kind}`}
+            disabled={!canGoBack}
+            on_press={() => setOffset(offset + 1)}
+          />
+        ) : null}
+        <Text accessibilityRole="header" style={[s.periodLabel, { color: theme.text }]}>
+          {period.label}
+        </Text>
+        {kind !== "all" ? (
+          <PeriodArrow
+            icon="chevron-forward"
+            label={`Next ${kind}`}
+            disabled={offset === 0}
+            on_press={() => setOffset(Math.max(0, offset - 1))}
+          />
+        ) : null}
+      </View>
+    );
+  }
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[s.safe, { backgroundColor: theme.background }]}>
       <FadingScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
@@ -113,27 +138,7 @@ export default function Statistics() {
             );
           })}
         </View>
-        <View style={s.periodRow}>
-          {kind !== "all" ? (
-            <PeriodArrow
-              icon="chevron-back"
-              label={`Previous ${kind}`}
-              disabled={!canGoBack}
-              on_press={() => setOffset(offset + 1)}
-            />
-          ) : null}
-          <Text accessibilityRole="header" style={[s.periodLabel, { color: theme.text }]}>
-            {period.label}
-          </Text>
-          {kind !== "all" ? (
-            <PeriodArrow
-              icon="chevron-forward"
-              label={`Next ${kind}`}
-              disabled={offset === 0}
-              on_press={() => setOffset(Math.max(0, offset - 1))}
-            />
-          ) : null}
-        </View>
+        {period_controls()}
         {sampleData ? (
           <Notice
             icon="flask-outline"
@@ -997,3 +1002,13 @@ const s = StyleSheet.create({
   },
   devText: { fontSize: 14, flex: 1 },
 });
+
+function useStatisticsSelection() {
+  const params = useLocalSearchParams<{ section?: Section; kind?: PeriodKind; offset?: string }>();
+  const section = selected_section(params.section);
+  const [kind, setKind] = useState<PeriodKind>(
+    params.kind && KINDS.some((item) => item.value === params.kind) ? params.kind : "week",
+  );
+  const [offset, setOffset] = useState(Number(params.offset) || 0);
+  return { section, kind, setKind, offset, setOffset };
+}

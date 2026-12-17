@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { StyleProp, ViewStyle } from "react-native";
 import { FileTypeIcon } from "../../src/components/FileTypeIcon";
 import { useAccessibilityPreferences } from "../../src/accessibility/AccessibilityProvider";
 import { HomeDocumentArtwork } from "../../src/home/HomeCardArtwork";
@@ -233,6 +234,26 @@ export default function Documents() {
     </View>
   );
 
+  function document_accessibility(document: VoticDocument, title: string, selected: boolean) {
+    return selection.selecting
+      ? {
+          accessibilityRole: "checkbox" as const,
+          accessibilityLabel: `Select ${title}`,
+          accessibilityState: { checked: selected },
+          onPress: () => selection.toggle(document.id),
+        }
+      : {
+          accessibilityRole: "button" as const,
+          accessibilityLabel: `Open ${title}`,
+          accessibilityHint: `${document_type_label(document)}. ${progress_label(document)}. Choose Read or Listen.`,
+          onPress: () => setOpeningDocument(document),
+        };
+  }
+  function document_card_style(): StyleProp<ViewStyle> {
+    return listView
+      ? [s.listRow, { borderColor: theme.border, backgroundColor: theme.surface }]
+      : [s.row, { width: width < 360 || fontScale > 1.3 ? "100%" : "47.5%" }];
+  }
   return (
     <Screen title="Documents" titleAction={actions} floatingAction={floatingAction}>
       {documents.length ? (
@@ -422,26 +443,10 @@ export default function Documents() {
                       }}
                       collapsable={false}
                       testID={listView ? "document-list-row" : "document-grid-card"}
-                      style={
-                        listView
-                          ? [s.listRow, { borderColor: theme.border, backgroundColor: theme.surface }]
-                          : [s.row, { width: width < 360 || fontScale > 1.3 ? "100%" : "47.5%" }]
-                      }
+                      style={document_card_style()}
                     >
                       <Pressable
-                        {...(selection.selecting
-                          ? {
-                              accessibilityRole: "checkbox" as const,
-                              accessibilityLabel: `Select ${title}`,
-                              accessibilityState: { checked: selected },
-                              onPress: () => selection.toggle(document.id),
-                            }
-                          : {
-                              accessibilityRole: "button" as const,
-                              accessibilityLabel: `Open ${title}`,
-                              accessibilityHint: `${document_type_label(document)}. ${progress_label(document)}. Choose Read or Listen.`,
-                              onPress: () => setOpeningDocument(document),
-                            })}
+                        {...document_accessibility(document, title, selected)}
                         style={({ pressed }) => [
                           listView ? s.listMain : s.rowMain,
                           { opacity: pressed ? 0.7 : 1 },

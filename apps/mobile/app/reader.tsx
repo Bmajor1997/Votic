@@ -1,3 +1,4 @@
+import { can_submit_question } from "../src/voice/questionSubmission";
 import { DocumentCover } from "../src/components/DocumentCover";
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { useReaderMotion } from "../src/motion/useReaderMotion";
@@ -246,12 +247,19 @@ function ReaderContent() {
   // 0 is the Reader alone, 1 is the panel fully up; opening and closing are the same animation reversed.
   const [askProgress] = useState(() => new Animated.Value(0));
   const [askQuestion, setAskQuestion] = useState("");
-  const [askVoiceReveal, setAskVoiceReveal] = useState<TextRevealFrame | null>(null);
-  const [askVoicePhase, setAskVoicePhase] = useState<VoiceInputPhase>("idle");
-  const [askVoiceLevel, setAskVoiceLevel] = useState({ value: 0, at: 0 });
-  const [askVoiceError, setAskVoiceError] = useState("");
-  const askVoiceBusy = !["idle", "error"].includes(askVoicePhase);
-  const [askVoiceCounting, setAskVoiceCounting] = useState(false);
+  const {
+    askVoiceReveal,
+    setAskVoiceReveal,
+    askVoicePhase,
+    setAskVoicePhase,
+    askVoiceLevel,
+    setAskVoiceLevel,
+    askVoiceError,
+    setAskVoiceError,
+    askVoiceBusy,
+    askVoiceCounting,
+    setAskVoiceCounting,
+  } = useAskVoicePresentation();
   const askDictation = useRef<DictationControls | null>(null);
   /** Narration that was playing when the person started speaking; it picks up from the same spot afterwards. */
   const pausedForVoice = useRef(false);
@@ -586,7 +594,7 @@ function ReaderContent() {
   async function submit_ask_question(spoken?: string) {
     const clean = (spoken ?? askQuestion).trim();
     // A spoken question arrives as the microphone finishes, before its "done" has reached this screen.
-    if (!clean || askSending || summarizing || (askVoiceBusy && spoken === undefined) || !activeDocument)
+    if (!can_submit_question(clean, askSending || summarizing, askVoiceBusy, spoken) || !activeDocument)
       return;
     Keyboard.dismiss();
     const generation = askGeneration.current;
@@ -2221,3 +2229,25 @@ const s = StyleSheet.create({
   rateText: { fontSize: 11, fontWeight: "700" },
   toolRow: { borderTopWidth: 1, flexDirection: "row", padding: 2 },
 });
+
+function useAskVoicePresentation() {
+  const [askVoiceReveal, setAskVoiceReveal] = useState<TextRevealFrame | null>(null);
+  const [askVoicePhase, setAskVoicePhase] = useState<VoiceInputPhase>("idle");
+  const [askVoiceLevel, setAskVoiceLevel] = useState({ value: 0, at: 0 });
+  const [askVoiceError, setAskVoiceError] = useState("");
+  const askVoiceBusy = !["idle", "error"].includes(askVoicePhase);
+  const [askVoiceCounting, setAskVoiceCounting] = useState(false);
+  return {
+    askVoiceReveal,
+    setAskVoiceReveal,
+    askVoicePhase,
+    setAskVoicePhase,
+    askVoiceLevel,
+    setAskVoiceLevel,
+    askVoiceError,
+    setAskVoiceError,
+    askVoiceBusy,
+    askVoiceCounting,
+    setAskVoiceCounting,
+  };
+}

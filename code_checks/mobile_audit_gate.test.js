@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import checker from "../security/check-mobile-audit.cjs";
-const { blocking_mobile_findings } = checker;
+const before_expiry = { now: new Date("2026-12-01T00:00:00Z") };
+const blocking_mobile_findings = (audit) => checker.blocking_mobile_findings(audit, before_expiry);
 const advisory = (severity, id) => ({ severity, url: `https://github.com/advisories/${id}` });
 const report = (via) => ({ vulnerabilities: { parent: { severity: "high", via } } });
 
@@ -33,4 +34,9 @@ test("mobile audit fails closed for missing reports or incomplete high severity 
 
 test("the patched node-forge advisory is no longer exempted", () => {
   assert.equal(blocking_mobile_findings(report([advisory("high", "GHSA-86w9-cpqp-85rv")])).length, 1);
+});
+
+test("expired vulnerability exceptions block without extending repository security policy", () => {
+  const audit = report([advisory("high", "GHSA-vfj7-8cjw-p6xm")]);
+  assert.equal(checker.blocking_mobile_findings(audit, { now: new Date("2026-12-16T00:00:00Z") }).length, 1);
 });

@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,28 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(screen.classify_screen(WELCOME.replace("Sign in", "Loading")), "wait")
         for malformed in ("", "not XML", "<hierarchy>"):
             self.assertEqual(screen.classify_screen(malformed), "wait")
+
+
+class FunctionalTests(unittest.TestCase):
+    def test_first_run_explore_dialog_is_dismissed_before_document_actions(self):
+        spec = importlib.util.spec_from_file_location("functional", ROOT / "security/android-functional-smoke.py")
+        functional = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(functional)
+        def tree(label, bounds):
+            return list(functional.ET.fromstring(f'<hierarchy><node package="com.votic.app" text="{label}" enabled="true" bounds="{bounds}"/></hierarchy>').iter("node"))
+        overlay = tree("I'll explore on my own", "[10,10][50,50]")
+        document = tree("Add document", "[100,100][120,120]")
+        with patch.object(functional, "nodes", side_effect=[overlay, document]), patch.object(functional, "adb") as adb, patch.object(functional.time, "sleep"):
+            functional.find("Add document", tap=True)
+        self.assertEqual([call.args for call in adb.call_args_list], [("shell", "input", "tap", "30", "30"), ("shell", "input", "tap", "110", "110")])
+
+    def test_missing_document_action_still_fails_the_functional_check(self):
+        spec = importlib.util.spec_from_file_location("functional", ROOT / "security/android-functional-smoke.py")
+        functional = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(functional)
+        with patch.object(functional, "nodes", return_value=[]), patch.object(functional, "adb"), patch.object(functional.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "Add document"):
+                functional.find("Add document", tap=True)
 
 
 class ShellTests(unittest.TestCase):
@@ -83,7 +106,7 @@ elif args[:1] == ["logcat"] and "-d" in args and scenario == "fatal":
             )
             commands = (root / "commands.txt").read_text()
             # Failure evidence must survive every outcome, including an early blocked-dialog exit.
-            for name in ("android-smoke-screen.png", "android-smoke-diagnostics.txt", "android-smoke-anr.txt"):
+            for name in ("android-smoke-screen.png", "android-smoke-diagnostics.txt", "android-smoke-anr.txt", "android-smoke-runtime.txt"):
                 self.assertTrue((root / name).exists(), name)
             return result, commands
 

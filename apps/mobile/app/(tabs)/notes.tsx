@@ -219,6 +219,59 @@ export default function Notes() {
     setTagFilter(null);
   }
 
+  function empty_notebooks_view() {
+    return !notebook && !selecting && browsing && emptyNotebooks.length ? (
+      <View style={[s.emptyGroup, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Documents without notes, ${emptyNotebooks.length}`}
+          accessibilityState={{ expanded: showEmptyNotebooks }}
+          onPress={() => setShowEmptyNotebooks((open) => !open)}
+          style={s.emptyGroupHeader}
+        >
+          <Text style={[s.emptyGroupTitle, { color: theme.text }]}>
+            Documents without notes ({emptyNotebooks.length})
+          </Text>
+          <Ionicons
+            name={showEmptyNotebooks ? "chevron-up" : "chevron-down"}
+            size={20}
+            color={theme.mutedText}
+            accessible={false}
+          />
+        </Pressable>
+        {showEmptyNotebooks ? (
+          <>
+            <Text style={[s.emptyGroupHint, { color: theme.mutedText }]}>
+              Save a passage or add a note while reading to start a notebook.
+            </Text>
+            {emptyNotebooks.map((document) => (
+              <Pressable
+                key={document.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${readable_title(document.title)} notebook`}
+                onPress={() => setNotebookId(document.id)}
+                style={[s.emptyGroupRow, { borderTopColor: theme.border }]}
+              >
+                <Text numberOfLines={2} style={[s.emptyGroupRowText, { color: theme.text }]}>
+                  {readable_title(document.title)}
+                </Text>
+                <Ionicons name="chevron-forward" size={18} color={theme.mutedText} accessible={false} />
+              </Pressable>
+            ))}
+          </>
+        ) : null}
+      </View>
+    ) : null;
+  }
+  function viewed_note() {
+    return viewing && !editing && !menuItem
+      ? (() => {
+          const document = documents.find((document) => document.id === viewing.document.id);
+          const passage = document?.savedPassages?.find((passage) => passage.id === viewing.passage.id);
+          return document && passage ? { document, passage } : null;
+        })()
+      : null;
+  }
   return (
     <Screen
       title="Notes"
@@ -428,58 +481,9 @@ export default function Notes() {
           </Text>
         </View>
       )}
-      {!notebook && !selecting && browsing && emptyNotebooks.length ? (
-        <View style={[s.emptyGroup, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Documents without notes, ${emptyNotebooks.length}`}
-            accessibilityState={{ expanded: showEmptyNotebooks }}
-            onPress={() => setShowEmptyNotebooks((open) => !open)}
-            style={s.emptyGroupHeader}
-          >
-            <Text style={[s.emptyGroupTitle, { color: theme.text }]}>
-              Documents without notes ({emptyNotebooks.length})
-            </Text>
-            <Ionicons
-              name={showEmptyNotebooks ? "chevron-up" : "chevron-down"}
-              size={20}
-              color={theme.mutedText}
-              accessible={false}
-            />
-          </Pressable>
-          {showEmptyNotebooks ? (
-            <>
-              <Text style={[s.emptyGroupHint, { color: theme.mutedText }]}>
-                Save a passage or add a note while reading to start a notebook.
-              </Text>
-              {emptyNotebooks.map((document) => (
-                <Pressable
-                  key={document.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${readable_title(document.title)} notebook`}
-                  onPress={() => setNotebookId(document.id)}
-                  style={[s.emptyGroupRow, { borderTopColor: theme.border }]}
-                >
-                  <Text numberOfLines={2} style={[s.emptyGroupRowText, { color: theme.text }]}>
-                    {readable_title(document.title)}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={18} color={theme.mutedText} accessible={false} />
-                </Pressable>
-              ))}
-            </>
-          ) : null}
-        </View>
-      ) : null}
+      {empty_notebooks_view()}
       <NoteViewer
-        item={
-          viewing && !editing && !menuItem
-            ? (() => {
-                const document = documents.find((document) => document.id === viewing.document.id);
-                const passage = document?.savedPassages?.find((passage) => passage.id === viewing.passage.id);
-                return document && passage ? { document, passage } : null;
-              })()
-            : null
-        }
+        item={viewed_note()}
         on_close={requested.close_viewer}
         on_edit={setEditing}
         on_more={setMenuItem}

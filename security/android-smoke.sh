@@ -3,6 +3,7 @@ set -euo pipefail
 apk="${1:?Provide the bundled CI release APK}"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 collect_evidence() {
+  adb logcat -d -s AndroidRuntime:E ReactNativeJS:E libc:F DEBUG:F '*:S' > android-smoke-runtime.txt 2>/dev/null || true
   adb logcat -d -s AndroidRuntime:E ActivityManager:I ReactNativeJS:E '*:S' > android-smoke-diagnostics.txt 2>/dev/null || true
   adb shell dumpsys activity lastanr > android-smoke-anr.txt 2>/dev/null || true
   adb shell dumpsys activity activities > android-smoke-activities.txt 2>/dev/null || true
@@ -40,7 +41,10 @@ for attempt in $(seq 1 20); do
   esac
   sleep 2
 done
-adb logcat -d -s AndroidRuntime:E > android-smoke-runtime.txt
+if test "${VOTIC_SMOKE_FUNCTIONAL:-0}" = 1; then
+  python3 "$script_dir/android-functional-smoke.py"
+fi
+adb logcat -d -s AndroidRuntime:E ReactNativeJS:E libc:F DEBUG:F '*:S' > android-smoke-runtime.txt
 if test "$ready" != true; then
   echo "Votic's welcome screen did not appear within the smoke-test deadline." >&2
   exit 1
@@ -49,4 +53,4 @@ adb shell pidof com.votic.app
 adb shell dumpsys package com.votic.app > android-smoke-package.txt
 rg 'com.votic.widgets.ContinueWidgetProvider' android-smoke-package.txt
 rg 'com.votic.widgets.WeekWidgetProvider' android-smoke-package.txt
-if rg 'FATAL EXCEPTION' android-smoke-runtime.txt; then exit 1; fi
+if rg 'FATAL EXCEPTION|Fatal signal|Abort message:|JavascriptException|ReactNativeJS.*(Error:|Invariant Violation)|Unable to load script|Could not connect to development server' android-smoke-runtime.txt; then exit 1; fi
