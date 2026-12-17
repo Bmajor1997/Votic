@@ -261,7 +261,7 @@ function ReaderContent() {
     setAskVoiceCounting,
   } = useAskVoicePresentation();
   const askDictation = useRef<DictationControls | null>(null);
-  /** Narration that was playing when the person started speaking; it picks up from the same spot afterwards. */
+  /** Whether narration should resume after the next voice question in this Ask session. */
   const pausedForVoice = useRef(false);
   const [voicePausedNote, setVoicePausedNote] = useState(false);
   const answerListening = useAnswerListening(
@@ -549,6 +549,7 @@ function ReaderContent() {
   function open_ask_votic() {
     if (askPhase === "opening" || askPhase === "open") return;
     onboarding.mark_tip_seen("reader-ask");
+    pausedForVoice.current = playing;
     void stop();
     if (accessibility.reduceMotion) {
       askProgress.stopAnimation();
@@ -571,6 +572,8 @@ function ReaderContent() {
     setAskPhase("closing");
   }
   function finish_ask_close() {
+    pausedForVoice.current = false;
+    setVoicePausedNote(false);
     askProgress.stopAnimation();
     askProgress.setValue(0);
     setAskPhase("closed");
@@ -1940,8 +1943,8 @@ function ReaderContent() {
                         on_phase_change={(phase) => {
                           if (phase === "starting") {
                             // Reading pauses while the person speaks and resumes from the same spot afterwards.
-                            pausedForVoice.current = playing;
-                            setVoicePausedNote(playing);
+                            pausedForVoice.current ||= playing;
+                            setVoicePausedNote(pausedForVoice.current);
                             void answerListening.stop();
                             void stop();
                           }
