@@ -421,7 +421,7 @@ test("parallel workers contend for the final credits without overspending or cro
     assert.equal(outcomes.filter(value => value === "exhausted").length, 2);
     assert.equal(credits.summary("u", period).remaining, 0);
     credits.release("race-0"); // A failed request releases only its own reservation, if it won.
-    assert.ok(credits.summary("u", period).remaining <= 2);
+    assert.equal(credits.summary("u", period).remaining, outcomes[0] === "reserved" ? 2 : 0);
     assert.throws(() => credits.reserve({ uid: "another", request_id: outcomes[0] === "reserved" ? "race-0" : outcomes[1] === "reserved" ? "race-1" : "race-2", feature: "help", credits: 2, period }), /another account/);
   } finally { await Promise.all(workers.map(worker => worker.terminate())); db.close(); rmSync(dir, { recursive: true, force: true }); }
 });

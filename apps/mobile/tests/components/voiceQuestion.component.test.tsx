@@ -19,7 +19,10 @@ import {
 } from "../../src/api/voticApi";
 import { searchParams } from "../mocks/expoRouter";
 import { VoiceRecordingArea, WAVEFORM_BARS } from "../../src/components/VoiceRecordingArea";
-import { KeyboardDictationButton } from "../../src/components/KeyboardDictationButton";
+import {
+  KeyboardDictationButton,
+  type DictationControls,
+} from "../../src/components/KeyboardDictationButton";
 import { AppProviders, render_with_providers, test_document } from "../renderWithProviders";
 
 jest.mock("expo-speech", () => ({
@@ -604,6 +607,35 @@ describe("Ask Votic recording composer", () => {
       finish({ granted: true } as Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>),
     );
     expect(stream.start).not.toHaveBeenCalled();
+  });
+
+  it("does not enable recording when cancelled as permission checking completes", async () => {
+    const controls: { current: DictationControls | null } = { current: null };
+    let finish!: (permission: Awaited<ReturnType<typeof getRecordingPermissionsAsync>>) => void;
+    jest.mocked(getRecordingPermissionsAsync).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await render_with_providers(
+      <KeyboardDictationButton value="" onChangeText={() => {}} onFocus={() => {}} controls={controls} />,
+      { reduceMotion: true },
+    );
+    await start();
+    const cancel = () => controls.current!.cancel();
+    const previousCalls = jest.mocked(setAudioModeAsync).mock.calls.length;
+    await act(async () => {
+      finish({ granted: true } as Awaited<ReturnType<typeof getRecordingPermissionsAsync>>);
+      void Promise.resolve().then(() => Promise.resolve().then(() => cancel()));
+    });
+    expect(stream.start).not.toHaveBeenCalled();
+    expect(
+      jest
+        .mocked(setAudioModeAsync)
+        .mock.calls.slice(previousCalls)
+        .some(([mode]) => mode.allowsRecording),
+    ).toBe(false);
   });
 
   it("tells a guest to sign in before asking for the microphone", async () => {

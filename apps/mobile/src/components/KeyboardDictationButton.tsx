@@ -531,7 +531,7 @@ export function KeyboardDictationButton({
       await check_voice_question_availability(requestController.current.signal);
       if (!current()) return;
       await require_ai_consent(requestController.current.signal);
-      if (!(await microphone_permission(current))) return;
+      if (!(await microphone_permission(current)) || !current()) return;
       // The app went to the background while starting and has not come back: never open the mic there.
       if (leftWhileStarting.current) {
         cancelAction.current();
