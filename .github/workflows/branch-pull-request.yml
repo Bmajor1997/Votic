@@ -1,0 +1,41 @@
+name: Open development pull request
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- API-only controller; never checks out branch code or downloads artifacts.
+    workflows: [Development branch pushed]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: automatic-pull-request
+  cancel-in-progress: false
+jobs:
+  open:
+    # Owner restricts this environment to main; PR workflows cannot read its private key.
+    environment: ci-automation
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # No checkout, downloaded artifacts or execution of branch code in this privileged context.
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        id: app
+        with:
+          app-id: ${{ vars.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          retries: 3
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            function eligible_branch(branch) { return /^(codex|feature|fix|bugfix|chore)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) && !/(^|\/)(tmp|temp|release|dependabot|renovate|automation)(\/|$)/.test(branch); }
+            const { owner, repo } = context.repo;
+            const branch = context.payload.workflow_run.head_branch;
+            if (!eligible_branch(branch)) return;
+            const open = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: 'main', head: `${owner}:${branch}`, per_page: 100 });
+            if (open.length) return; // Never change an existing draft or description.
+            const comparison = (await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `main...${branch}` })).data;
+            if (!comparison.ahead_by || comparison.files?.length === 0) return;
+            const title = comparison.commits.at(-1)?.commit.message.split('\n')[0].slice(0, 150) || `Update ${branch}`;
+            await github.rest.pulls.create({ owner, repo, base: 'main', head: branch, draft: true, title, body: 'Development changes targeting main.\n\nRequired assurance and an independent review of the latest commit must pass before merging. Mark this draft ready when implementation is complete.' });
