@@ -1,22 +1,85 @@
 import { require_ai_consent } from "../api/aiConsent";
 import { Ionicons } from "@expo/vector-icons";
 import {
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioStream,
   type AudioStreamBuffer,
 } from "expo-audio";
-import { useCallback, useEffect, useRef, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useFocusEffect } from "expo-router";
-import { ActivityIndicator, Alert, AppState, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  AppState,
+  Easing,
+  Keyboard,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { check_voice_question_availability, transcribe_voice_question } from "../api/voticApi";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { reveal_completed_text, type TextRevealFrame } from "./textReveal";
 import { pcm16_to_wav } from "../voice/pcmWav";
+import { SendArrow } from "./SendArrow";
 
 export type VoiceInputPhase = "idle" | "starting" | "recording" | "transcribing" | "reviewing" | "error";
 const MAX_RECORDING_MS = 60_000;
+/** Shown inside the question box when a recording had no words in it. */
+export const NO_SPEECH_MESSAGE = "Didn't catch that, try again";
+/** With hands-free sending on, this much quiet after speaking sends the question. */
+export const SILENCE_SEND_MS = 1500;
+/** Measured levels (0–1) above this count as speech; below the lower one, as quiet. */
+const SPEECH_LEVEL = 0.22;
+const QUIET_LEVEL = 0.1;
+const SWAP_MS = 160;
+
+/** What the composer around the button can ask of it: the X in the voice bar uses these. */
+export type DictationControls = {
+  /** Throws the recording away; nothing is sent. */
+  cancel: () => void;
+  /** Stops a hands-free countdown and keeps listening. */
+  stop_countdown: () => void;
+};
+
+/** A light tap at the start and end of listening; silently skipped where haptics aren't available. */
+function tap() {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}
+
+/** Before Android's own microphone prompt: why Votic asks. Resolves true to go ahead. */
+function explain_microphone() {
+  return new Promise<boolean>((resolve) => {
+    Alert.alert(
+      "Ask with your voice",
+      "Votic uses the microphone only while you ask a question. Your recording is turned into text and isn't kept.",
+      [
+        { text: "Not now", style: "cancel", onPress: () => resolve(false) },
+        { text: "Continue", onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
+/** After the microphone was refused: how to turn it back on. */
+function explain_microphone_denied() {
+  Alert.alert(
+    "Microphone is off for Votic",
+    "To ask with your voice, allow microphone access for Votic in your device's settings. You can still type your question.",
+    [
+      { text: "Not now", style: "cancel" },
+      { text: "Open settings", onPress: () => void Linking.openSettings().catch(() => {}) },
+    ],
+  );
+}
 
 export function KeyboardDictationButton({
   value,
@@ -28,6 +91,11 @@ export function KeyboardDictationButton({
   on_error_change,
   active = true,
   disabled = false,
+  on_send,
+  sending = false,
+  hands_free = false,
+  on_countdown_change,
+  controls,
 }: {
   value: string;
   onChangeText: (text: string) => void;
@@ -38,6 +106,19 @@ export function KeyboardDictationButton({
   on_error_change?: (message: string) => void;
   active?: boolean;
   disabled?: boolean;
+  /**
+   * Sends the question. With it, this one button is the composer's only action: the mic while the box is empty,
+   * the send arrow once there's text. After a recording, the check sends the transcript through it too.
+   */
+  on_send?: (text?: string) => void;
+  /** A question is on its way; the send arrow shows it. */
+  sending?: boolean;
+  /** Send by itself after a short quiet once the person has spoken. */
+  hands_free?: boolean;
+  /** Whether a hands-free countdown is running, so the composer's X can offer to stop it. */
+  on_countdown_change?: (running: boolean) => void;
+  /** Filled in with this button's controls, for the X in the voice bar. */
+  controls?: RefObject<DictationControls | null>;
 }) {
   const { theme } = useVoticTheme();
   const { reduceMotion } = useAccessibilityPreferences();
@@ -61,6 +142,12 @@ export function KeyboardDictationButton({
   const startingOperation = useRef(false);
   const leftWhileStarting = useRef(false);
   const audioRelease = useRef<Promise<void>>(Promise.resolve());
+  const heardSpeech = useRef(false);
+  const countdownRunning = useRef(false);
+  const countdownStopped = useRef(false);
+  const [countdown] = useState(() => new Animated.Value(0));
+  const [counting, setCounting] = useState(false);
+  const handsFree = useRef(hands_free);
   /** The question text when a voice message was last shown, so typing afterwards can clear it. */
   const errorShownFor = useRef<string | null>(null);
   const streamResult = useAudioStream({
@@ -99,15 +186,76 @@ export function KeyboardDictationButton({
         sum += amplitude * amplitude;
         count += 1;
       }
-      on_level_change?.(Math.min(1, Math.sqrt(sum / Math.max(1, count)) * 7));
+      const level = Math.min(1, Math.sqrt(sum / Math.max(1, count)) * 7);
+      on_level_change?.(level);
+      track_quiet(level);
     },
   });
   const stream = useRef(streamResult.stream);
   const cancelAction = useRef(cancel_recording);
+  const finishAction = useRef(stop_and_transcribe);
   useEffect(() => {
     stream.current = streamResult.stream;
     cancelAction.current = cancel_recording;
+    finishAction.current = stop_and_transcribe;
+    handsFree.current = hands_free;
   });
+  useEffect(() => {
+    if (!controls) return;
+    controls.current = {
+      cancel: () => cancelAction.current(),
+      stop_countdown: () => {
+        countdownStopped.current = true;
+        reset_countdown();
+      },
+    };
+    return () => {
+      controls.current = null;
+    };
+    // The controls only read refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controls]);
+
+  /**
+   * Hands-free sending: once the person has spoken, a short quiet fills the ring around the check, and a full ring
+   * sends. Speaking again empties the ring; the X stops the countdown for the rest of this recording.
+   */
+  function track_quiet(level: number) {
+    if (!handsFree.current || phaseRef.current !== "recording" || countdownStopped.current) return;
+    if (level >= SPEECH_LEVEL) {
+      heardSpeech.current = true;
+      if (countdownRunning.current) reset_countdown();
+      return;
+    }
+    if (!heardSpeech.current || level > QUIET_LEVEL || countdownRunning.current) return;
+    countdownRunning.current = true;
+    set_counting(true);
+    countdown.setValue(0);
+    Animated.timing(countdown, {
+      toValue: 1,
+      duration: SILENCE_SEND_MS,
+      easing: Easing.linear,
+      useNativeDriver: false,
+      isInteraction: false,
+    }).start(({ finished }) => {
+      if (!finished || !countdownRunning.current) return;
+      countdownRunning.current = false;
+      set_counting(false);
+      if (phaseRef.current === "recording") void finishAction.current();
+    });
+  }
+
+  function reset_countdown() {
+    countdownRunning.current = false;
+    countdown.stopAnimation();
+    countdown.setValue(0);
+    set_counting(false);
+  }
+
+  function set_counting(next: boolean) {
+    if (mounted.current) setCounting(next);
+    on_countdown_change?.(next);
+  }
 
   /**
    * Shows a voice problem once, where it happened. Screens that show it beside the question box get it there;
@@ -160,6 +308,8 @@ export function KeyboardDictationButton({
 
   function cancel_recording() {
     if (phaseRef.current === "idle" && !startingOperation.current) return;
+    if (phaseRef.current === "recording") tap();
+    reset_countdown();
     session.current += 1;
     clear_timer();
     requestController.current?.abort();
@@ -229,7 +379,7 @@ export function KeyboardDictationButton({
       );
     if (reduceMotion) {
       onChangeText(text);
-      return;
+      return text;
     }
     pendingTranscript.current = text;
     change_phase("reviewing");
@@ -251,6 +401,7 @@ export function KeyboardDictationButton({
     revealCancel.current = null;
     pendingTranscript.current = null;
     if (mounted.current) on_reveal_change?.(null);
+    return text;
   }
 
   async function stop_and_transcribe() {
@@ -261,6 +412,8 @@ export function KeyboardDictationButton({
     const currentSession = session.current;
     const current = () => mounted.current && currentSession === session.current;
     clear_timer();
+    reset_countdown();
+    if (!retry) tap();
     change_phase("transcribing");
     clear_error();
     try {
@@ -272,8 +425,7 @@ export function KeyboardDictationButton({
         await setAudioModeAsync({ allowsRecording: false });
         if (!current()) return;
         if (captureError.current) throw new Error(captureError.current);
-        if (!chunks.current.length)
-          throw new Error("No audio was captured. Please try again or type your question.");
+        if (!chunks.current.length) throw new Error(NO_SPEECH_MESSAGE);
         savedAudio.current = pcm16_to_wav(chunks.current, format.current.sampleRate, format.current.channels);
         chunks.current = [];
       }
@@ -283,12 +435,20 @@ export function KeyboardDictationButton({
         requestController.current.signal,
       );
       if (!current()) return;
-      if (!transcript.trim())
-        throw new Error("No words were detected. Please try again or type your question.");
-      await reveal_transcript(transcript);
+      if (!transcript.trim()) {
+        // Sending the same silence again can't help, so this one isn't kept for a retry.
+        savedAudio.current = null;
+        throw new Error(NO_SPEECH_MESSAGE);
+      }
+      const text = await reveal_transcript(transcript);
       if (!current()) return;
       savedAudio.current = null;
       change_phase("idle");
+      // The check means "send": the words appear in the box for a moment, then go.
+      if (on_send && text !== undefined) {
+        on_send(text);
+        return;
+      }
     } catch (error) {
       if (current()) {
         const message = error instanceof Error ? error.message : "Votic could not transcribe that recording.";
@@ -299,8 +459,8 @@ export function KeyboardDictationButton({
       if (!current()) return;
       chunks.current = [];
       await release_microphone();
-      // Restore the question field before focusing it.
-      if (current())
+      // Restore the question field before focusing it (a sent question needs no focus).
+      if (current() && (!on_send || phaseRef.current !== "idle" || errorShownFor.current !== null))
         focusFrame.current = requestAnimationFrame(() => {
           focusFrame.current = null;
           if (current()) onFocus();
@@ -325,15 +485,27 @@ export function KeyboardDictationButton({
       await check_voice_question_availability(requestController.current.signal);
       if (!current()) return;
       await require_ai_consent(requestController.current.signal);
-      const permission = await requestRecordingPermissionsAsync();
+      const existing = await getRecordingPermissionsAsync().catch(() => null);
       if (!current()) return;
-      if (!permission.granted) {
-        Alert.alert(
-          "Microphone permission needed",
-          "Allow microphone access to ask Votic a question with your voice. You can still type instead.",
-        );
-        change_phase("idle");
-        return;
+      if (!existing?.granted) {
+        if (existing && !existing.canAskAgain) {
+          explain_microphone_denied();
+          change_phase("idle");
+          return;
+        }
+        // Android asks with a bare system prompt, so Votic says why first.
+        if (Platform.OS === "android" && !(await explain_microphone())) {
+          if (current()) change_phase("idle");
+          return;
+        }
+        if (!current()) return;
+        const permission = await requestRecordingPermissionsAsync();
+        if (!current()) return;
+        if (!permission.granted) {
+          explain_microphone_denied();
+          change_phase("idle");
+          return;
+        }
       }
       // The app went to the background while starting and has not come back: never open the mic there.
       if (leftWhileStarting.current) {
@@ -346,6 +518,9 @@ export function KeyboardDictationButton({
       captureError.current = "";
       baseText.current = value;
       lastLevelAt.current = -1;
+      heardSpeech.current = false;
+      countdownStopped.current = false;
+      reset_countdown();
       on_level_change?.(0);
       Keyboard.dismiss();
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -361,6 +536,7 @@ export function KeyboardDictationButton({
         return;
       }
       change_phase("recording");
+      tap();
       stopTimer.current = setTimeout(() => void stop_and_transcribe(), MAX_RECORDING_MS);
     } catch (error) {
       await release_microphone();
@@ -379,74 +555,234 @@ export function KeyboardDictationButton({
   const recording = phase === "recording";
   const failed = phase === "error";
   const busy = !["idle", "error", "recording"].includes(phase);
-  // While recording or transcribing, discarding sits just before Stop. After a failed transcription, Retry
-  // comes first and discarding follows.
-  const discard =
-    phase !== "idle" ? (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Discard voice recording"
-        onPress={cancel_recording}
-        style={({ pressed }) => [s.button, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        <Ionicons name="trash-outline" size={20} color={theme.mutedText} />
-      </Pressable>
-    ) : null;
-  return (
-    <View style={s.controls}>
-      {failed ? null : discard}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          failed
-            ? "Retry voice transcription"
-            : recording
-              ? "Stop voice input"
+  const hasText = value.trim().length > 0;
+  // One slot: the mic while the box is empty, the send arrow once there's something to send.
+  const showSend = Boolean(on_send) && phase === "idle" && (hasText || sending);
+  const [swap] = useState(() => new Animated.Value(showSend ? 1 : 0));
+  useEffect(() => {
+    if (reduceMotion) {
+      swap.setValue(showSend ? 1 : 0);
+      return;
+    }
+    const motion = Animated.timing(swap, {
+      toValue: showSend ? 1 : 0,
+      duration: SWAP_MS,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    });
+    motion.start();
+    return () => motion.stop();
+  }, [showSend, reduceMotion, swap]);
+
+  if (failed)
+    // A failed transcription keeps its audio: retry it, or throw it away.
+    return (
+      <View style={s.controls}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Retry voice transcription"
+          accessibilityHint="Sends the same recording for transcription again. Your typed text is kept."
+          disabled={disabled}
+          onPress={() => void stop_and_transcribe()}
+          style={({ pressed }) => [s.button, { opacity: disabled ? 0.4 : pressed ? 0.72 : 1 }]}
+        >
+          <Ionicons name="refresh" size={22} color={theme.accentText} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Discard voice recording"
+          onPress={cancel_recording}
+          style={({ pressed }) => [s.button, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="trash-outline" size={20} color={theme.mutedText} />
+        </Pressable>
+      </View>
+    );
+
+  if (recording || busy)
+    // Listening: the check sends what you said (its ring fills before a hands-free send).
+    return (
+      <View style={s.controls}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            recording
+              ? "Send voice question"
               : phase === "starting"
                 ? "Starting microphone"
                 : phase === "reviewing"
-                  ? "Revealing voice transcript"
-                  : busy
-                    ? "Transcribing voice question"
-                    : "Start voice input"
-        }
-        accessibilityHint={
-          failed
-            ? "Sends the same recording for transcription again. Your typed text is kept."
-            : recording
-              ? "Stops recording and transcribes your words. Review them before sending."
-              : "Records a voice question. Tap Stop when finished, then review and send."
-        }
-        accessibilityState={{ disabled: disabled || busy, selected: recording, busy }}
-        disabled={disabled || busy}
-        onPress={() => void (recording || failed ? stop_and_transcribe() : start_recording())}
-        style={({ pressed }) => [
-          s.button,
-          recording && s.stop,
-          {
-            backgroundColor: recording ? theme.accent : "transparent",
-            opacity: disabled ? 0.4 : pressed ? 0.72 : 1,
-          },
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator color={theme.accentText} />
-        ) : (
-          <Ionicons
-            name={failed ? "refresh" : recording ? "stop" : "mic-outline"}
-            size={recording ? 17 : 22}
-            color={recording ? "#FFF" : theme.accentText}
+                  ? "Showing your words"
+                  : "Transcribing voice question"
+          }
+          accessibilityHint={
+            recording
+              ? counting
+                ? "Sends automatically when the ring fills. Use Stop automatic sending to keep talking."
+                : "Stops listening and sends your question."
+              : undefined
+          }
+          accessibilityState={{ disabled: !recording, busy }}
+          disabled={!recording}
+          onPress={() => void stop_and_transcribe()}
+          style={({ pressed }) => [s.button, { opacity: pressed ? 0.72 : 1 }]}
+        >
+          <View style={[s.check, { backgroundColor: theme.accent }]}>
+            {busy ? (
+              <ActivityIndicator color={theme.onAccent} />
+            ) : (
+              <Ionicons name="checkmark" size={22} color={theme.onAccent} />
+            )}
+          </View>
+          {recording && counting ? (
+            <ProgressRing progress={countdown} size={48} width={3} color={theme.accentText} />
+          ) : null}
+        </Pressable>
+      </View>
+    );
+
+  const micDisabled = disabled || showSend;
+  return (
+    <View style={s.controls}>
+      <View style={s.slot}>
+        <Animated.View
+          pointerEvents={showSend ? "none" : "auto"}
+          importantForAccessibility={showSend ? "no-hide-descendants" : "auto"}
+          accessibilityElementsHidden={showSend}
+          style={[s.layer, { opacity: swap.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={phase === "starting" ? "Starting microphone" : "Ask by voice"}
+            accessibilityHint="Listens for your question, then sends it."
+            accessibilityState={{ disabled: micDisabled }}
+            disabled={micDisabled}
+            onPress={() => void start_recording()}
+            style={({ pressed }) => [
+              s.mic,
+              { backgroundColor: theme.brandTint, opacity: disabled ? 0.4 : pressed ? 0.72 : 1 },
+            ]}
+          >
+            <Ionicons name="mic" size={22} color={theme.accentText} />
+          </Pressable>
+        </Animated.View>
+        {on_send ? (
+          <Animated.View
+            pointerEvents={showSend ? "auto" : "none"}
+            importantForAccessibility={showSend ? "auto" : "no-hide-descendants"}
+            accessibilityElementsHidden={!showSend}
+            style={[
+              s.layer,
+              {
+                opacity: swap,
+                transform: [{ scale: swap.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send question"
+              accessibilityState={{ busy: sending, disabled: !showSend || sending }}
+              disabled={!showSend || sending}
+              onPress={() => on_send()}
+              style={({ pressed }) => [s.button, { opacity: pressed ? 0.72 : 1 }]}
+            >
+              <View style={[s.check, { backgroundColor: theme.accent }]}>
+                <SendArrow busy={sending} color={theme.onAccent} />
+              </View>
+            </Pressable>
+          </Animated.View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A ring that fills clockwise from the top as `progress` goes from 0 to 1, drawn with two clipped half circles
+ * (no SVG needed).
+ */
+export function ProgressRing({
+  progress,
+  size,
+  width,
+  color,
+}: {
+  progress: Animated.Value;
+  size: number;
+  width: number;
+  color: string;
+}) {
+  const half = size / 2;
+  const right = progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["0deg", "180deg", "180deg"] });
+  const left = progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["0deg", "0deg", "180deg"] });
+  return (
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      testID="voice-send-countdown"
+      style={[StyleSheet.absoluteFill, { width: size, height: size }]}
+    >
+      <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
+        <Animated.View
+          style={{
+            position: "absolute",
+            left: -half,
+            width: size,
+            height: size,
+            transform: [{ rotate: right }],
+          }}
+        >
+          <View
+            style={{
+              width: half,
+              height: size,
+              borderTopLeftRadius: half,
+              borderBottomLeftRadius: half,
+              borderWidth: width,
+              borderRightWidth: 0,
+              borderColor: color,
+            }}
           />
-        )}
-      </Pressable>
-      {failed ? discard : null}
+        </Animated.View>
+      </View>
+      <View style={{ position: "absolute", left: 0, width: half, height: size, overflow: "hidden" }}>
+        <Animated.View
+          style={{ position: "absolute", left: 0, width: size, height: size, transform: [{ rotate: left }] }}
+        >
+          <View
+            style={{
+              marginLeft: half,
+              width: half,
+              height: size,
+              borderTopRightRadius: half,
+              borderBottomRightRadius: half,
+              borderWidth: width,
+              borderLeftWidth: 0,
+              borderColor: color,
+            }}
+          />
+        </Animated.View>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   controls: { flexDirection: "row", flexShrink: 0, alignItems: "center" },
-  button: { width: 48, minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  // Stop matches the size of the send button it stands in for, so the bar doesn't change height.
-  stop: { width: 40, minHeight: 40, height: 40, borderRadius: 20, marginHorizontal: 4 },
+  button: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  // The mic: a 48dp circle with a light accent tint and a solid accent icon.
+  mic: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  // Send and the check: a solid accent circle inside the same 48dp target.
+  check: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  slot: { width: 48, height: 48 },
+  layer: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

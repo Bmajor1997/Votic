@@ -49,14 +49,14 @@ describe("Home note links", () => {
     const card = (name: RegExp) => screen.getByRole("button", { name });
     const activeBefore = screen.getByTestId("active").props.children;
 
-    expect(card(/^Groceries\./).props.accessibilityHint).toBe("Opens this note");
-    await fireEvent.press(card(/^Groceries\./));
+    expect(card(/^Groceries body\./).props.accessibilityHint).toBe("Opens this note");
+    await fireEvent.press(card(/^Groceries body\./));
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: "/notes",
       params: { note: "q-groceries", notebook: "quick", from: "home" },
     });
 
-    await fireEvent.press(card(/^Call the dentist\./));
+    await fireEvent.press(card(/^Call the dentist body\./));
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: "/notes",
       params: { note: "q-call", notebook: "quick", from: "home" },
@@ -65,8 +65,8 @@ describe("Home note links", () => {
     expect(router.push).not.toHaveBeenCalledWith("/reader");
     expect(screen.getByTestId("active").props.children).toBe(activeBefore);
 
-    expect(card(/^Third idea\./).props.accessibilityHint).toBe("Opens the document at this passage");
-    await fireEvent.press(card(/^Third idea\./));
+    expect(card(/^Third idea body\./).props.accessibilityHint).toBe("Opens the document at this passage");
+    await fireEvent.press(card(/^Third idea body\./));
     expect(router.push).toHaveBeenLastCalledWith("/reader");
     expect(screen.getByTestId("active").props.children).toBe("book@2");
   });
@@ -77,10 +77,13 @@ describe("Home note links", () => {
   ])("Notes opens just the %s note it was given", async (id, shown, hidden) => {
     searchParams.current = { note: id, notebook: "quick" };
     await render_with_providers(<Notes />, { documents: [quickNotes, book] });
-    expect(await screen.findByText(shown)).toBeTruthy();
+    // The note's text also shows in the Recent notes shelf behind the viewer.
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
     expect(router.setParams).toHaveBeenCalledWith({ note: undefined, notebook: undefined, from: undefined });
-    // The viewer shows one note; the other Quick Note isn't opened alongside it.
-    expect(screen.queryAllByText(hidden).length).toBeLessThanOrEqual(1);
+    // The viewer shows one note; the other Quick Note isn't opened alongside it. (It can still appear behind the
+    // viewer, once in the Recent notes shelf and once as the Quick Notes notebook's latest-note snippet.)
+    expect(screen.queryAllByText(hidden).length).toBeLessThanOrEqual(2);
+    expect(screen.queryAllByText(shown).length).toBeGreaterThan(screen.queryAllByText(hidden).length - 1);
     expect(screen.getByRole("button", { name: "Close note" })).toBeTruthy();
   });
 

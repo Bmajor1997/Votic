@@ -18,9 +18,12 @@ import { useAccessibilityPreferences } from "../../src/accessibility/Accessibili
 import { HomeDocumentArtwork } from "../../src/home/HomeCardArtwork";
 import { DocumentsEmptyAnimation } from "../../src/components/EmptyStateIllustrations";
 import { Screen } from "../../src/components/Screen";
+import { EmptyState } from "../../src/components/EmptyState";
 import { DocumentSelectButton, DocumentSelectionBar } from "../../src/documents/DocumentSelectionControls";
+import { FilterChip } from "../../src/components/FilterChip";
+import { useLibraryView } from "../../src/documents/useLibraryView";
 import { useDocumentSelection } from "../../src/documents/useDocumentSelection";
-import { controlSizes, radii, spacing, typography } from "../../src/design/tokens";
+import { card, controlSizes, radii, spacing, type, typography } from "../../src/design/tokens";
 import { DocumentOpenSheet } from "../../src/documents/DocumentOpenSheet";
 import { DocumentActionsSheet } from "../../src/documents/DocumentActionsSheet";
 import {
@@ -32,6 +35,7 @@ import {
   type_filter_noun,
   collection_summary,
   Sort,
+  document_meta_line,
   document_type_label,
   progress_label,
   readable_title,
@@ -50,18 +54,16 @@ import { sheetStyles } from "../../src/reader/components/sheetStyles";
 import { is_finished } from "../../src/reader/finish";
 import { useVoticTheme } from "../../src/theme/ThemeProvider";
 
-/** File type chips in the person's accent: filled when chosen, a light tint of the same color otherwise. */
+/** File type chips: a neutral outline until chosen, then a solid accent fill. */
 function DocumentTypeFilters({
   hasDocuments,
   selected,
   on_select,
-  theme,
   scrollRef,
 }: {
   hasDocuments: boolean;
   selected: DocumentTypeFilter;
   on_select: (filter: DocumentTypeFilter) => void;
-  theme: ReturnType<typeof useVoticTheme>["theme"];
   scrollRef: RefObject<ScrollView | null>;
 }) {
   if (!hasDocuments) return null;
@@ -71,26 +73,18 @@ function DocumentTypeFilters({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="radiogroup"
+      accessibilityLabel="File type"
+      style={s.typeFiltersScroll}
       contentContainerStyle={s.typeFilters}
     >
       {DOCUMENT_TYPE_FILTERS.map((item) => (
-        <Pressable
+        <FilterChip
           key={item.value}
-          accessibilityRole="radio"
+          label={item.label}
           accessibilityLabel={`${item.label} filter`}
-          accessibilityState={{ checked: selected === item.value }}
-          onPress={() => on_select(item.value)}
-          style={[
-            s.typeFilter,
-            { backgroundColor: selected === item.value ? theme.accent : theme.brandTint },
-          ]}
-        >
-          <Text
-            style={[s.typeFilterText, { color: selected === item.value ? theme.onAccent : theme.accentText }]}
-          >
-            {item.label}
-          </Text>
-        </Pressable>
+          selected={selected === item.value}
+          on_press={() => on_select(item.value)}
+        />
       ))}
     </ScrollView>
   );
@@ -127,6 +121,8 @@ export default function Documents() {
   const [collectionName, setCollectionName] = useState("");
   const [openingDocument, setOpeningDocument] = useState<VoticDocument | null>(null);
   const [menuDocument, setMenuDocument] = useState<VoticDocument | null>(null);
+  const [view, setView] = useLibraryView();
+  const listView = view === "list";
   const walkthrough = useWalkthrough();
   const uploadTarget = useWalkthroughTarget("documents.upload");
   const searchTarget = useWalkthroughTarget("documents.search");
@@ -197,17 +193,20 @@ export default function Documents() {
   }
 
   const actions = (
-    <View style={s.titleActions}>
-      <Pressable
-        ref={newCollectionTarget}
-        accessibilityRole="button"
-        accessibilityLabel="New collection"
-        onPress={() => setCreateOpen(true)}
-        style={({ pressed }) => [s.iconButton, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        <Ionicons name="folder-open-outline" size={22} color={theme.text} />
-      </Pressable>
-    </View>
+    <Pressable
+      ref={newCollectionTarget}
+      accessibilityRole="button"
+      accessibilityLabel="New collection"
+      accessibilityHint="Creates a collection to group your documents"
+      onPress={() => setCreateOpen(true)}
+      style={({ pressed }) => [
+        s.headerAction,
+        { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+      ]}
+    >
+      <Ionicons name="folder-outline" size={19} color={theme.text} accessible={false} />
+      <Text style={[s.headerActionText, { color: theme.text }]}>Collection</Text>
+    </Pressable>
   );
 
   const floatingAction = (
@@ -240,7 +239,7 @@ export default function Documents() {
         <View
           ref={searchTarget}
           collapsable={false}
-          style={[s.search, { backgroundColor: theme.surfaceMuted }]}
+          style={[s.search, { backgroundColor: theme.surface, borderColor: theme.border }]}
         >
           <Ionicons name="search" size={19} color={theme.mutedText} />
           <TextInput
@@ -283,7 +282,6 @@ export default function Documents() {
         hasDocuments={documents.length > 0}
         selected={typeFilter}
         on_select={setTypeFilter}
-        theme={theme}
         scrollRef={typeFiltersRef}
       />
 
@@ -342,15 +340,24 @@ export default function Documents() {
         <>
           <View style={s.summaryRow}>
             <Text style={[s.summary, { color: theme.mutedText }]}>
-              {summary_line({
-                count: visible.length,
-                finishedOnly,
-                collection,
-                collectionLabel,
-                typeFilter,
-                sort,
-              })}
+              {summary_line({ count: visible.length, finishedOnly, collection, collectionLabel, typeFilter })}
             </Text>
+            <DocumentSelectButton selection={selection} count={visible.length} />
+          </View>
+          <View style={s.sortRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Sort: ${SORTS.find((item) => item.value === sort)?.label}`}
+              accessibilityHint="Opens sort, grouping and collection options"
+              onPress={() => setFiltersOpen(true)}
+              style={s.sortButton}
+            >
+              <Ionicons name="swap-vertical" size={17} color={theme.accentText} accessible={false} />
+              <Text style={[s.sortText, { color: theme.accentText }]}>
+                {SORTS.find((item) => item.value === sort)?.label}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={theme.accentText} accessible={false} />
+            </Pressable>
             {filterCount ? (
               <Pressable
                 accessibilityRole="button"
@@ -365,16 +372,42 @@ export default function Documents() {
                 <Text style={[s.textButtonLabel, { color: theme.accentText }]}>Reset</Text>
               </Pressable>
             ) : null}
-            <DocumentSelectButton selection={selection} count={visible.length} />
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Layout"
+              style={[s.viewToggle, { borderColor: theme.border }]}
+            >
+              {(["grid", "list"] as const).map((option) => (
+                <Pressable
+                  key={option}
+                  accessibilityRole="radio"
+                  accessibilityLabel={option === "grid" ? "Grid view" : "List view"}
+                  accessibilityState={{ checked: view === option }}
+                  onPress={() => setView(option)}
+                  style={[s.viewOption, view === option && { backgroundColor: theme.surfaceMuted }]}
+                >
+                  <Ionicons
+                    name={option === "grid" ? "grid-outline" : "list-outline"}
+                    size={19}
+                    color={view === option ? theme.text : theme.mutedText}
+                    accessible={false}
+                  />
+                </Pressable>
+              ))}
+            </View>
           </View>
-          <View ref={selection.selecting ? selectTarget : undefined} collapsable={false}>
-            <DocumentSelectionBar selection={selection} total={visibleIds.length} />
-          </View>
+          {/* Only while selecting: an empty wrapper would still take a layout gap above the list. */}
+          {selection.selecting ? (
+            <View ref={selectTarget} collapsable={false}>
+              <DocumentSelectionBar selection={selection} total={visibleIds.length} />
+            </View>
+          ) : null}
           {visible.length ? (
-            <View style={s.libraryCards}>
+            <View style={listView ? s.libraryList : s.libraryCards}>
               {visible.map((document, index) => {
                 const title = readable_title(document.title);
-                const percent = Math.round(document.progress * 100);
+                const meta = document_meta_line(document);
+                const selected = selection.selectedIds.includes(document.id);
                 return (
                   <Fragment key={document.id}>
                     <FileGroupHeading
@@ -388,14 +421,19 @@ export default function Documents() {
                         if (index === 0) documentTarget(node);
                       }}
                       collapsable={false}
-                      style={[s.row, { width: width < 360 || fontScale > 1.3 ? "100%" : "48%" }]}
+                      testID={listView ? "document-list-row" : "document-grid-card"}
+                      style={
+                        listView
+                          ? [s.listRow, { borderColor: theme.border, backgroundColor: theme.surface }]
+                          : [s.row, { width: width < 360 || fontScale > 1.3 ? "100%" : "47.5%" }]
+                      }
                     >
                       <Pressable
                         {...(selection.selecting
                           ? {
                               accessibilityRole: "checkbox" as const,
                               accessibilityLabel: `Select ${title}`,
-                              accessibilityState: { checked: selection.selectedIds.includes(document.id) },
+                              accessibilityState: { checked: selected },
                               onPress: () => selection.toggle(document.id),
                             }
                           : {
@@ -404,70 +442,49 @@ export default function Documents() {
                               accessibilityHint: `${document_type_label(document)}. ${progress_label(document)}. Choose Read or Listen.`,
                               onPress: () => setOpeningDocument(document),
                             })}
-                        style={({ pressed }) => [s.rowMain, { opacity: pressed ? 0.7 : 1 }]}
+                        style={({ pressed }) => [
+                          listView ? s.listMain : s.rowMain,
+                          { opacity: pressed ? 0.7 : 1 },
+                        ]}
                       >
                         {selection.selecting ? (
                           <Ionicons
-                            name={
-                              selection.selectedIds.includes(document.id)
-                                ? "checkmark-circle"
-                                : "ellipse-outline"
-                            }
+                            name={selected ? "checkmark-circle" : "ellipse-outline"}
                             size={26}
-                            color={
-                              selection.selectedIds.includes(document.id) ? theme.accentText : theme.mutedText
-                            }
+                            color={selected ? theme.accentText : theme.mutedText}
                           />
                         ) : null}
-                        <View style={s.documentPreview}>
-                          <HomeDocumentArtwork document={document} />
-                        </View>
-                        <View style={s.rowCopy}>
+                        {listView ? (
+                          <View style={[s.listIcon, { backgroundColor: theme.surfaceMuted }]}>
+                            <Ionicons
+                              name="document-text-outline"
+                              size={22}
+                              color={theme.text}
+                              accessible={false}
+                            />
+                          </View>
+                        ) : (
+                          <View style={s.documentPreview}>
+                            <HomeDocumentArtwork document={document} />
+                          </View>
+                        )}
+                        <View style={listView ? s.listCopy : s.rowCopy}>
                           {sort === "recent" && index === 0 && document.lastOpenedAt ? (
-                            <Text style={[s.recentLabel, { color: theme.accentText }]}>RECENTLY OPENED</Text>
+                            <Text style={[s.recentLabel, { color: theme.mutedText }]}>RECENTLY OPENED</Text>
                           ) : null}
                           <Text
                             ref={(node) => {
                               titleRefs.current[document.id] = node;
                             }}
-                            numberOfLines={2}
+                            numberOfLines={fontScale > 1.3 ? undefined : 2}
                             style={[s.rowTitle, { color: theme.text }]}
                           >
                             {title}
                           </Text>
-                          <Text numberOfLines={1} style={[s.rowMeta, { color: theme.mutedText }]}>
-                            {document_type_label(document)}
+                          <Text style={[s.rowMeta, { color: theme.mutedText }]}>
+                            {meta}
                             {document.collection ? ` · ${document.collection}` : ""}
                           </Text>
-                          {document.progress >= 1 ? (
-                            <View style={s.finished}>
-                              <Ionicons name="checkmark-circle" size={15} color={theme.accentText} />
-                              <Text style={[s.rowMeta, { color: theme.mutedText }]}>Finished</Text>
-                            </View>
-                          ) : document.progress > 0 ? (
-                            <View style={s.progressRow}>
-                              <View
-                                accessible
-                                accessibilityRole="progressbar"
-                                accessibilityLabel={`${title} progress`}
-                                accessibilityValue={{ min: 0, max: 100, now: percent }}
-                                style={[s.track, { backgroundColor: theme.border }]}
-                              >
-                                <View
-                                  style={[
-                                    s.fill,
-                                    {
-                                      backgroundColor: theme.accent,
-                                      width: `${Math.max(0, Math.min(100, percent))}%`,
-                                    },
-                                  ]}
-                                />
-                              </View>
-                              <Text style={[s.percent, { color: theme.mutedText }]}>{percent}%</Text>
-                            </View>
-                          ) : (
-                            <Text style={[s.rowMeta, { color: theme.mutedText }]}>Not started</Text>
-                          )}
                         </View>
                       </Pressable>
                       {selection.selecting ? null : (
@@ -476,7 +493,7 @@ export default function Documents() {
                           accessibilityRole="button"
                           accessibilityLabel={`More options for ${title}`}
                           onPress={() => setMenuDocument(document)}
-                          style={s.more}
+                          style={listView ? s.listMore : s.more}
                         >
                           <Ionicons name="ellipsis-horizontal" size={21} color={theme.mutedText} />
                         </Pressable>
@@ -509,15 +526,11 @@ export default function Documents() {
           )}
         </>
       ) : (
-        <View style={s.empty}>
-          <DocumentsEmptyAnimation />
-          <Text accessibilityRole="header" style={[s.emptyTitle, { color: theme.text }]}>
-            Your Documents page is empty
-          </Text>
-          <Text style={[s.emptyCopy, { color: theme.mutedText }]}>
-            Add a file from your device or a connected cloud storage provider to read and listen.
-          </Text>
-        </View>
+        <EmptyState
+          art={<DocumentsEmptyAnimation />}
+          title="No documents yet"
+          message="Tap + to add a file, scan pages, or import a webpage to read and listen."
+        />
       )}
 
       <DocumentActionsSheet
@@ -841,25 +854,23 @@ function Choice({ label, selected, on_press }: { label: string; selected: boolea
   );
 }
 
-/** "2 PDFs in Work · File type · Newest first": what the list below shows and how it's ordered. */
+/** "2 PDFs in Work": what the list below shows. How it's ordered is the sort control beside it. */
 function summary_line({
   count,
   finishedOnly,
   collection,
   collectionLabel,
   typeFilter,
-  sort,
 }: {
   count: number;
   finishedOnly: boolean;
   collection: string;
   collectionLabel: string;
   typeFilter: DocumentTypeFilter;
-  sort: Sort;
 }) {
   const noun = type_filter_noun(typeFilter, count);
   const place = collection !== "all" ? ` in ${collectionLabel}` : "";
-  return `${count} ${finishedOnly ? "finished " : ""}${noun}${place} · ${SORTS.find((item) => item.value === sort)?.label}`;
+  return `${count} ${finishedOnly ? "finished " : ""}${noun}${place}`;
 }
 
 function FileGroupHeading({
@@ -875,7 +886,10 @@ function FileGroupHeading({
   const label = document_type_label(document);
   if (!enabled || (previous && document_type_label(previous) === label)) return null;
   return (
-    <Text accessibilityRole="header" style={[s.groupTitle, { color: theme.text }]}>
+    <Text
+      accessibilityRole="header"
+      style={[s.groupTitle, !previous && s.firstGroupTitle, { color: theme.text }]}
+    >
       {label}
     </Text>
   );
@@ -889,6 +903,7 @@ const s = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
+  firstGroupTitle: { marginTop: 0 },
   titleActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   iconButton: {
     width: controlSizes.minimumTouch,
@@ -905,12 +920,69 @@ const s = StyleSheet.create({
     elevation: 4,
   },
   floatingAction: { position: "absolute", right: 20, bottom: 20 },
-  typeFilters: { gap: spacing.sm, alignItems: "center" },
-  typeFilter: { minHeight: 48, borderRadius: 24, paddingHorizontal: spacing.md, justifyContent: "center" },
-  typeFilterText: { fontSize: 14, fontWeight: "700" },
+  typeFiltersScroll: { marginHorizontal: -spacing.screen },
+  typeFilters: { gap: spacing.sm, alignItems: "center", paddingHorizontal: spacing.screen },
+  headerAction: {
+    minHeight: controlSizes.minimumTouch,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  headerActionText: { ...type.label, fontSize: 14 },
+  sortRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: -spacing.md,
+  },
+  sortButton: {
+    minHeight: controlSizes.minimumTouch,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+  },
+  sortText: { ...type.label, fontSize: 14, flexShrink: 1 },
+  viewToggle: {
+    marginLeft: "auto",
+    flexDirection: "row",
+    borderWidth: 1,
+    borderRadius: radii.md,
+    overflow: "hidden",
+  },
+  viewOption: {
+    width: controlSizes.minimumTouch,
+    height: controlSizes.minimumTouch - 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  libraryList: { gap: spacing.sm },
+  listRow: { ...card, padding: 0, flexDirection: "row", alignItems: "center" },
+  listMain: {
+    flex: 1,
+    minHeight: 72,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.md,
+  },
+  listIcon: { width: 44, height: 44, borderRadius: radii.sm, alignItems: "center", justifyContent: "center" },
+  listCopy: { flex: 1, minWidth: 0, gap: 2 },
+  listMore: {
+    width: controlSizes.minimumTouch,
+    minHeight: controlSizes.minimumTouch,
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   uploadText: { color: "#FFF", fontSize: 15, fontWeight: "800" },
   search: {
-    minHeight: 50,
+    borderWidth: 1,
+    minHeight: 52,
     borderRadius: radii.md,
     paddingLeft: spacing.md,
     paddingRight: 4,
@@ -948,15 +1020,21 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: spacing.sm,
   },
-  summary: { fontSize: 14, flexShrink: 1 },
-  libraryCards: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: spacing.md },
+  summary: { ...type.meta, fontSize: 14, flexShrink: 1 },
+  libraryCards: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    rowGap: spacing.lg,
+  },
   recentLabel: { ...typography.eyebrow, fontSize: 10 },
   row: { position: "relative" },
   rowMain: { gap: spacing.sm },
-  documentPreview: { height: 218, width: "100%" },
-  rowCopy: { minWidth: 0, gap: 4, paddingRight: 34 },
-  rowTitle: { fontSize: 15, lineHeight: 21, fontWeight: "700", letterSpacing: -0.2 },
-  rowMeta: { fontSize: 13, lineHeight: 19 },
+  documentPreview: { height: 200, width: "100%" },
+  rowCopy: { minWidth: 0, gap: 4, paddingRight: 40 },
+  rowTitle: { ...type.cardTitle, fontSize: 17, lineHeight: 22 },
+  rowMeta: { ...type.meta },
   rowExcerpt: { fontSize: 14, lineHeight: 21, marginVertical: 3 },
   finished: { flexDirection: "row", alignItems: "center", gap: 4 },
   progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
@@ -965,7 +1043,7 @@ const s = StyleSheet.create({
   percent: { fontSize: 12, fontWeight: "600" },
   more: {
     position: "absolute",
-    top: 222,
+    top: 200 + spacing.xs,
     right: -8,
     width: controlSizes.minimumTouch,
     height: controlSizes.minimumTouch,

@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import * as Speech from "expo-speech";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, AlertButton, Share, StyleSheet } from "react-native";
@@ -50,7 +50,7 @@ describe("Notes", () => {
     await render_with_providers(<Notes />, { documents });
     expect(screen.getByRole("button", { name: "Open Psychology notebook" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open Biology notebook" })).toBeTruthy();
-    expect(screen.getByText("1 note · 1 saved passage")).toBeTruthy();
+    expect(screen.getByText(/^1 note · 1 saved passage/)).toBeTruthy();
   });
 
   it("names each notebook by its document title and file, never a generic format label", async () => {
@@ -85,8 +85,10 @@ describe("Notes", () => {
     ]) {
       const card = screen.getByRole("button", { name: `Open ${title} notebook` });
       expect(card.props.accessibilityHint).toMatch(new RegExp(`^From ${file.replace(".", "\\.")}\\.`));
-      expect(screen.getByText(file)).toBeTruthy();
     }
+    // Only the renamed document shows its file name too; the others' titles already say it.
+    expect(screen.getByText("lecture_03_final.docx")).toBeTruthy();
+    expect(screen.queryByText("Introduction to Psychology.pdf")).toBeNull();
     expect(screen.queryByText("DOCUMENT")).toBeNull();
     expect(screen.queryByText(/^(PDF|EPUB) Document$/)).toBeNull();
   });
@@ -277,7 +279,7 @@ describe("Quick Notes", () => {
   it("offers Quick Note as soon as a document exists, even before any notes", async () => {
     await render_with_providers(<Notes />, { documents: [test_document("empty-doc", "My Document")] });
     expect(screen.getByRole("button", { name: "Quick Note" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Open My Document notebook" }));
+    await open_empty_notebook("My Document");
     // Inside an empty notebook: about this notebook, not the app-wide welcome or a "No matching notes" count.
     expect(screen.getByRole("header", { name: "No notes in this notebook yet" })).toBeTruthy();
     expect(screen.queryByRole("header", { name: "Your notes will appear here" })).toBeNull();
@@ -297,7 +299,10 @@ describe("Quick Notes", () => {
     await fireEvent.changeText(screen.getByLabelText("Note tags"), "work, meeting");
     await fireEvent.press(screen.getByRole("button", { name: "Save note" }));
     expect(screen.getByRole("button", { name: "Open Quick Notes notebook" })).toBeTruthy();
-    expect(screen.queryByText("Remember the meeting questions.")).toBeNull();
+    // It shows up straight away among Recent notes at the top.
+    expect(
+      within(screen.getByTestId("notes-recent-shelf")).getByText("Remember the meeting questions."),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Quick Notes notebook" }));
     expect(screen.queryByRole("button", { name: /Ask Votic/ })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Quick Note" }));
@@ -311,13 +316,13 @@ describe("Quick Notes", () => {
     const quick = saved.find((document) => document.notebookKind === "quick-notes");
     expect(quick?.savedPassages).toHaveLength(2);
     expect(quick?.plainText).toContain("A second independent thought.");
-    expect(screen.getByText("Remember the meeting questions.")).toBeTruthy();
+    expect(screen.getAllByText("Remember the meeting questions.").length).toBeGreaterThan(0);
   });
   it("adds a note to an empty notebook when notes already exist elsewhere", async () => {
     await render_with_providers(<Notes />, {
       documents: [test_document("empty-doc", "My Document"), documents[0]],
     });
-    await fireEvent.press(screen.getByRole("button", { name: "Open My Document notebook" }));
+    await open_empty_notebook("My Document");
     await fireEvent.press(screen.getByRole("button", { name: "Quick Note" }));
     await fireEvent.changeText(screen.getByLabelText("Note text"), "My own observation.");
     await fireEvent.press(screen.getByRole("button", { name: "Save note" }));
@@ -325,6 +330,13 @@ describe("Quick Notes", () => {
     expect(screen.queryByRole("button", { name: /Ask Votic/ })).toBeNull();
   });
 });
+
+/** Documents without notes sit in one collapsed row; this opens it and then the named notebook. */
+async function open_empty_notebook(title: string) {
+  const row = screen.queryByRole("button", { name: /^Documents without notes, / });
+  if (row && !row.props.accessibilityState?.expanded) await fireEvent.press(row);
+  await fireEvent.press(screen.getByRole("button", { name: `Open ${title} notebook` }));
+}
 
 describe("Note Workspace", () => {
   async function open_note() {
@@ -406,9 +418,22 @@ describe("Note Workspace", () => {
   });
 });
 
-it("previews real notebook contents and identifies their note type", async () => {
+it("previews each notebook's latest note as a short snippet, without the old filler footers", async () => {
   await render_with_providers(<Notes />, { documents });
-  expect(screen.getAllByTestId("note-content-preview", { includeHiddenElements: true })).toHaveLength(2);
-  expect(screen.getByText("Mitosis has phases.", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByText("KEY POINT", { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getAllByTestId("notebook-card")).toHaveLength(2);
+  expect(screen.getAllByText("Mitosis has phases.").length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Ready for ideas/)).toBeNull();
+});
+
+it("collapses documents without notes into one row and keeps the count honest", async () => {
+  await render_with_providers(<Notes />, {
+    documents: [...documents, test_document("e1", "Empty one"), test_document("e2", "Empty two")],
+  });
+  // Only notebooks that hold notes are counted and shown as cards.
+  expect(screen.getAllByTestId("notebook-card")).toHaveLength(2);
+  const row = screen.getByRole("button", { name: "Documents without notes, 2" });
+  expect(screen.queryByRole("button", { name: "Open Empty one notebook" })).toBeNull();
+  await fireEvent.press(row);
+  expect(screen.getByRole("button", { name: "Open Empty one notebook" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open Empty two notebook" })).toBeTruthy();
 });

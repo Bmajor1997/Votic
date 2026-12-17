@@ -17,21 +17,28 @@ describe("Settings categories", () => {
     expect(screen.queryAllByRole("radio")).toEqual([]);
     expect(screen.queryAllByRole("switch")).toEqual([]);
     expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
-    const rows = screen.getAllByRole("button");
+    // The profile header opens Account & Membership and, through its credits line, AI usage.
+    expect(
+      screen.getByRole("button", { name: /^Account & Membership\. reader@example\.com\./ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("header", { name: "AI CREDITS & USAGE" })).toBeNull();
+    expect(screen.getByRole("header", { name: "HELP & FEEDBACK" })).toBeTruthy();
+    const rows = screen.getAllByTestId("settings-row");
     expect(rows.map((row) => row.props.accessibilityLabel)).toEqual([
-      "Account & Membership",
       "Appearance",
       "Reading & Listening",
       "Accessibility",
       "Personalization",
       "Library tools",
       "Storage management",
-      "AI Credits & Usage",
       "Help",
       "Contact support",
       "Feedback",
       "Privacy & Legal",
     ]);
+    // Sign out and the app version close the page.
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(screen.getByTestId("settings-version")).toBeTruthy();
     for (const row of rows) {
       expect(row.props.accessibilityHint).toMatch(/^Opens/);
       expect(row.props.accessibilityValue.text).toBeTruthy();
@@ -43,7 +50,10 @@ describe("Settings categories", () => {
     "opens the %s category through its accessible row",
     async (category, title) => {
       const rendered = await render_with_providers(<Settings />);
-      await fireEvent.press(screen.getByRole("button", { name: title }));
+      // Account & Membership is reached through the profile header at the top.
+      await fireEvent.press(
+        screen.getByRole("button", { name: category === "account" ? /^Account & Membership\./ : title }),
+      );
       expect(router.push).toHaveBeenCalledWith({ pathname: "/settings/[category]", params: { category } });
       searchParams.current = { category };
       await rendered.rerender(
@@ -57,11 +67,9 @@ describe("Settings categories", () => {
     },
   );
 
-  it("opens AI Usage as its own page, separate from Reading Statistics", async () => {
+  it("opens AI Usage from the profile header, separate from Reading Statistics", async () => {
     await render_with_providers(<Settings />);
-    expect(screen.getByRole("header", { name: "AI CREDITS & USAGE" })).toBeTruthy();
-    const row = screen.getByRole("button", { name: "AI Credits & Usage" });
-    expect(row.props.accessibilityValue.text).toBe("Monthly allowance, additional credits, and renewal date");
+    const row = screen.getByTestId("settings-profile-credits");
     await fireEvent.press(row);
     expect(router.push).toHaveBeenCalledWith("/ai-usage");
     expect(router.push).not.toHaveBeenCalledWith("/statistics");
@@ -86,7 +94,9 @@ describe("Settings categories", () => {
   it("preserves the account entry when signed out, without store actions for a missing account", async () => {
     fakeAuth.reset(null);
     const rendered = await render_with_providers(<Settings />);
-    expect(screen.getByRole("button", { name: "Account & Membership" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Account & Membership\. Not signed in\./ })).toBeTruthy();
+    // Nobody to sign out.
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
     await rendered.rerender(
       <AppProviders>
         <SettingsDetailScreen category="account" />
@@ -125,7 +135,7 @@ describe("Settings preferences", () => {
       </AppProviders>,
     );
     expect((await screen.findByRole("button", { name: "Appearance" })).props.accessibilityValue.text).toBe(
-      "Dark mode · Purple accent",
+      "Dark · Purple accent",
     );
     await rendered.unmount();
     await render_with_providers(<SettingsDetailScreen category="appearance" />);

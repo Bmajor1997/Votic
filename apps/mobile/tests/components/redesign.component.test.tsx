@@ -1,7 +1,7 @@
 import { account_storage_key } from "../../src/storage/accountStorage";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as Speech from "expo-speech";
 import { Alert } from "react-native";
 import Documents from "../../app/(tabs)/documents";
@@ -84,24 +84,26 @@ describe("Home", () => {
     expect(screen.getByText(/Listening 0 min/, { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByRole("header", { name: "Recent files" })).toBeTruthy();
     expect(screen.getByRole("header", { name: "Recent notes" })).toBeTruthy();
-    expect(screen.getByText("Quarterly costs")).toBeTruthy();
+    // Recent notes are snippet cards: the note itself, then where it came from.
+    expect(screen.getByText("Review this before the meeting.")).toBeTruthy();
     expect(screen.getAllByTestId("home-horizontal-shelf")).toHaveLength(2);
     for (const shelf of screen.getAllByTestId("home-horizontal-shelf"))
       expect(shelf.props.horizontal).toBe(true);
-    await fireEvent.press(screen.getByRole("button", { name: /Quarterly costs\. From/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /Review this before the meeting\.\. From/ }));
     expect(router.push).toHaveBeenCalledWith("/reader");
   });
 
   it("features the document in progress with a readable title and resumes listening", async () => {
     await render_with_providers(<Home />, { documents: [report, guide] });
     expect(screen.getByText("q3 board report FINAL")).toBeTruthy();
-    expect(screen.getByText("Passage 2 of 4")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Continue Listening: q3 board report FINAL" }));
+    expect(screen.queryByText("Passage 2 of 4")).toBeNull();
+    expect(screen.getByText(/^(\d+% · .+ left|Not started)$/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Listen: q3 board report FINAL" }));
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/reader",
       params: { mode: "listen", autoplay: "1" },
     });
-    await fireEvent.press(screen.getByRole("button", { name: "Continue Reading: q3 board report FINAL" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Read: q3 board report FINAL" }));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/reader", params: { mode: "read" } });
   });
 
@@ -122,19 +124,18 @@ describe("Documents", () => {
     });
     const text = test_document("text", "Notes", { sourceName: "notes.txt", origin: "file" });
     await render_with_providers(<Documents />, { documents: [report, word, web, text] });
-    expect(screen.getAllByRole("radio").map((chip) => chip.props.accessibilityLabel)).toEqual([
-      "All filter",
-      "PDF filter",
-      "DOCX filter",
-      "TXT filter",
-      "Other filter",
-    ]);
+    // The grid/list toggle is a radio group of its own, so look at the type chips only.
+    expect(
+      screen.getAllByRole("radio", { name: / filter$/ }).map((chip) => chip.props.accessibilityLabel),
+    ).toEqual(["All filter", "PDF filter", "DOCX filter", "TXT filter", "Other filter"]);
     await fireEvent.press(screen.getByRole("radio", { name: "PDF filter" }));
     expect(screen.getByRole("button", { name: "Open q3 board report FINAL" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Meeting" })).toBeNull();
     await fireEvent.press(screen.getByRole("radio", { name: "DOCX filter" }));
     expect(screen.getByRole("button", { name: "Open Meeting" })).toBeTruthy();
-    expect(screen.getByText("1 DOCX file · File type · Newest first")).toBeTruthy();
+    expect(screen.getByText("1 DOCX file")).toBeTruthy();
+    // The sort line is its own control, which opens the sort and grouping options.
+    expect(screen.getByRole("button", { name: "Sort: File type · Newest first" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("radio", { name: "TXT filter" }));
     expect(screen.getByRole("button", { name: "Open Notes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Article" })).toBeNull();
@@ -167,11 +168,9 @@ describe("Documents", () => {
   });
   it("says the page is empty when there are no documents", async () => {
     await render_with_providers(<Documents />);
-    expect(screen.getByRole("header", { name: "Your Documents page is empty" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "No documents yet" })).toBeTruthy();
     expect(
-      screen.getByText(
-        "Add a file from your device or a connected cloud storage provider to read and listen.",
-      ),
+      screen.getByText("Tap + to add a file, scan pages, or import a webpage to read and listen."),
     ).toBeTruthy();
   });
 
@@ -235,7 +234,7 @@ describe("Documents", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Sort and filter" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Reference" }));
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 document" }));
-    expect(screen.getByText("1 document in Reference · File type · Newest first")).toBeTruthy();
+    expect(screen.getByText("1 document in Reference")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open q3 board report FINAL" })).toBeNull();
   });
 
@@ -252,7 +251,7 @@ describe("Documents", () => {
     await fireEvent.press(screen.getByRole("button", { name: "New collection" }));
     await fireEvent.changeText(screen.getByLabelText("Collection name"), "REFERENCE");
     await fireEvent.press(screen.getByRole("button", { name: "Save collection" }));
-    expect(screen.getByText("2 documents in Reference · File type · Newest first")).toBeTruthy();
+    expect(screen.getByText("2 documents in Reference")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: /^Sort and filter/ }));
     expect(screen.getAllByRole("radio", { name: /reference/i })).toHaveLength(1);
     expect(screen.getByRole("radio", { name: "Reference", checked: true })).toBeTruthy();
@@ -264,7 +263,7 @@ describe("Documents", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Sort and filter" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Finished" }));
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 document" }));
-    expect(screen.getByText("1 finished document · File type · Newest first")).toBeTruthy();
+    expect(screen.getByText("1 finished document")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open Field Guide" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open q3 board report FINAL" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Reset sort and filter" }));
@@ -343,8 +342,10 @@ describe("Documents", () => {
 describe("Notes", () => {
   it("shows a welcoming empty state without selection controls", async () => {
     await render_with_providers(<Notes />, { documents: [report] });
-    expect(screen.getByText("No notes yet")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Your notes will appear here" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Select notes" })).toBeNull();
+    const empty = screen.queryByRole("button", { name: /^Documents without notes, / });
+    if (empty) await fireEvent.press(empty);
     await fireEvent.press(screen.getByRole("button", { name: "Open q3 board report FINAL notebook" }));
     expect(screen.getByRole("header", { name: "No notes in this notebook yet" })).toBeTruthy();
     // A document exists, so Quick Note is offered even before the first note.
@@ -365,8 +366,11 @@ describe("Notes", () => {
       savedPassages: [passage("p1", "First"), passage("p2", ""), passage("p3", "Third")],
     };
     await render_with_providers(<Notes />, { documents: [noted] });
-    expect(screen.getByText("2 notes · 1 saved passage")).toBeTruthy();
-    expect(screen.queryByText("Third")).toBeNull();
+    expect(
+      within(screen.getByRole("button", { name: "Open q3 board report FINAL notebook" })).getByText(
+        /^2 notes · 1 saved passage/,
+      ),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open q3 board report FINAL notebook" }));
     expect(screen.getAllByText("Third").length).toBeGreaterThan(0);
     expect(screen.getAllByText("First").length).toBeGreaterThan(0);

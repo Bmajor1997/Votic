@@ -154,3 +154,46 @@ export function collection_summary(collection: string, sort: Sort, finishedOnly:
       collection === "all" ? "All documents" : collection === "unfiled" ? "Unfiled" : collection,
   };
 }
+
+/** The short type shown in a card's metadata line: "PDF", "TXT", "DOCX", or "Webpage" and "Scan". */
+export function document_type_badge(document: Pick<VoticDocument, "sourceName" | "origin" | "sourceUrl">) {
+  const label = document_type_label(document);
+  if (label === "Webpage" || label === "Scan") return label;
+  return resolve_file_type({ filename: document.sourceName }).monogram || label;
+}
+
+/** "Not started", "40%", or "Finished". */
+export function progress_short(document: Pick<VoticDocument, "progress">) {
+  if (document.progress >= 1) return "Finished";
+  if (!document.progress) return "Not started";
+  return `${Math.max(1, Math.round(document.progress * 100))}%`;
+}
+
+/** The Continue card's progress line: "12% · 18 min left", or "Not started" / "Finished". */
+export function continue_progress_label(document: VoticDocument) {
+  if (document.progress >= 1 || !document.progress) return progress_short(document);
+  return `${progress_short(document)} · ${estimated_minutes_remaining(document)} min left`;
+}
+
+/** "today", "yesterday", "3d ago", or a short date, for "Opened …". */
+export function short_relative_day(time: number, now = new Date()) {
+  const start = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((start(now) - start(new Date(time))) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days}d ago`;
+  return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/**
+ * A card's one metadata line: type · progress, then when it was last opened if asked for.
+ * "TXT · 40% · Opened 2d ago", "PDF · Not started".
+ */
+export function document_meta_line(document: VoticDocument, { opened = false, now = new Date() } = {}) {
+  const parts = [document_type_badge(document), progress_short(document)];
+  if (opened) {
+    if (document.lastOpenedAt) parts.push(`Opened ${short_relative_day(document.lastOpenedAt, now)}`);
+    else if (document.importedAt) parts.push(`Added ${short_relative_day(document.importedAt, now)}`);
+  }
+  return parts.join(" · ");
+}

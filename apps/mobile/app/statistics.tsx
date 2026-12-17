@@ -1,8 +1,9 @@
+import { AppSwitch } from "../src/components/AppSwitch";
 import { editorial } from "../src/design/editorial";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { ComponentProps, ReactNode, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ACTIVE_DAY_MS,
@@ -27,10 +28,13 @@ import { useActivity } from "../src/activity/ActivityProvider";
 import { ActivityLoadState } from "../src/activity/ActivityLoadState";
 import { ASK_CATEGORY_LABELS } from "../src/activity/askCategories";
 import { FadingScrollView } from "../src/components/FadingScrollView";
+import { AppCard } from "../src/components/AppCard";
+import { EmptyState } from "../src/components/EmptyState";
+import { ScreenHeader } from "../src/components/ScreenHeader";
 import { TimeChart, series_colors } from "../src/activity/TimeChart";
 import { SOURCE_PHRASES, source_breakdown, type SourceKind } from "../src/activity/sourceBreakdown";
 import { DocumentCover } from "../src/components/DocumentCover";
-import { controlSizes, radii, spacing, typography } from "../src/design/tokens";
+import { card, controlSizes, radii, spacing, type, typography } from "../src/design/tokens";
 import { progress_label, readable_title } from "../src/documents/documentDisplay";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { useVoticTheme } from "../src/theme/ThemeProvider";
@@ -76,28 +80,18 @@ export default function Statistics() {
   }
 
   if (!hydrated) return <ActivityLoadState error={loadError} retry={retry_load} />;
+  // A period with nothing in it gets one calm empty state instead of a wall of zeros.
+  const periodSummary = summarize(log, period.start, period.end);
+  const has_activity = periodSummary.total > 0 || ask_summary(log, period.start, period.end).questions > 0;
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[s.safe, { backgroundColor: theme.background }]}>
-      <View style={s.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={({ pressed }) => [s.iconButton, { opacity: pressed ? 0.55 : 1 }]}
-        >
-          <Ionicons name="chevron-back" size={26} color={theme.text} />
-        </Pressable>
-        <Text accessibilityRole="header" numberOfLines={2} style={[s.title, { color: theme.text }]}>
-          {section ? SECTION_TITLES[section] : "Your Votic activity"}
-        </Text>
-      </View>
       <FadingScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        {!section ? (
-          <Text style={[s.intro, { color: theme.mutedText }]}>
-            Your reading, listening, and moments of discovery.
-          </Text>
-        ) : null}
+        <ScreenHeader
+          variant="pushed"
+          title={section ? SECTION_TITLES[section] : "Statistics"}
+          on_back={() => router.back()}
+        />
         <View accessibilityRole="radiogroup" style={[s.segmented, { backgroundColor: theme.surfaceMuted }]}>
           {KINDS.map((item) => {
             const active = item.value === kind;
@@ -156,7 +150,18 @@ export default function Statistics() {
         {section === "activity" ? <ActivityDetail period={period} /> : null}
         {section === "documents" ? <DocumentsDetail period={period} /> : null}
         {section === "insights" ? <InsightsDetail period={period} /> : null}
-        {!section ? (
+        {!section && !has_activity ? (
+          <EmptyState
+            testID="statistics-empty"
+            icon="stats-chart-outline"
+            title={`No activity ${kind === "all" ? "yet" : `this ${kind}`}`}
+            message="Read or listen to a document and your time will show up here."
+            actionLabel="Open a document"
+            actionHint="Opens Documents"
+            on_action={() => router.push("/documents")}
+          />
+        ) : null}
+        {!section && has_activity ? (
           <>
             <Overview period={period} />
             <Card title={kind === "all" ? "Your time, month by month" : "Your time, day by day"}>
@@ -177,19 +182,17 @@ export default function Statistics() {
               the background. Time spent listening isn&apos;t also counted as reading. Statistics stay on this
               device.
             </Text>
-            {__DEV__ ? (
-              <View style={[s.devRow, { borderColor: theme.border }]}>
-                <Text style={[s.devText, { color: theme.mutedText }]}>Development: show sample data</Text>
-                <Switch
-                  accessibilityLabel="Show sample data (development only)"
-                  value={sampleData}
-                  onValueChange={(on) =>
-                    set_sample_data(on ? documents.map((document) => document.id) : null)
-                  }
-                />
-              </View>
-            ) : null}
           </>
+        ) : null}
+        {!section && __DEV__ ? (
+          <View style={[s.devRow, { borderColor: theme.border }]}>
+            <Text style={[s.devText, { color: theme.mutedText }]}>Development: show sample data</Text>
+            <AppSwitch
+              accessibilityLabel="Show sample data (development only)"
+              value={sampleData}
+              onValueChange={(on) => set_sample_data(on ? documents.map((document) => document.id) : null)}
+            />
+          </View>
         ) : null}
       </FadingScrollView>
     </SafeAreaView>
@@ -202,59 +205,58 @@ function Overview({ period }: { period: Period }) {
   const summary = summarize(log, period.start, period.end);
   const comparison = insights(log, period).comparison;
   const ask = ask_summary(log, period.start, period.end);
+  const tracked = summary.reading + summary.listening;
+  const readingShare = tracked ? summary.reading / tracked : 0;
   return (
     <>
-      <View
-        style={[
-          s.heroCard,
-          theme.elevation,
-          { backgroundColor: theme.spotlight, borderColor: theme.spotlight },
-        ]}
-      >
-        <View style={s.heroHeading}>
-          <Text style={[s.eyebrow, { color: theme.spotlightMuted }]}>TIME WITH YOUR DOCUMENTS</Text>
-          <Ionicons accessible={false} name="book-outline" size={26} color={theme.spotlightText} />
-        </View>
+      {/* The screen's one featured card: the total, and how it splits between reading and listening. */}
+      <AppCard tone="featured" style={s.heroCard}>
+        <Text style={[s.eyebrow, { color: theme.featuredMuted }]}>TIME WITH YOUR DOCUMENTS</Text>
         <View accessible accessibilityLabel={`Total time, ${spoken_duration(shown_total(summary))}`}>
-          <Text testID="statistics-total" style={[s.hero, { color: theme.spotlightText }]}>
+          <Text testID="statistics-total" style={[s.hero, { color: theme.featuredText }]}>
             {format_duration(shown_total(summary))}
           </Text>
-          <Text style={[s.sub, { color: theme.spotlightMuted }]}>Reading and listening in this period</Text>
+          {comparison ? (
+            <Text style={[s.sub, { color: theme.featuredMuted }]}>
+              {`${Math.abs(Math.round(comparison.change * 100))}% ${comparison.change >= 0 ? "more" : "less"} time than ${comparison.previousLabel}`}
+            </Text>
+          ) : null}
         </View>
-        <View style={[s.heroNote, { borderTopColor: theme.border }]}>
-          <Ionicons
-            accessible={false}
-            name={comparison ? "analytics-outline" : "leaf-outline"}
-            size={18}
-            color={theme.spotlightText}
-          />
-          <Text style={[s.heroNoteText, { color: theme.spotlightMuted }]}>
-            {comparison
-              ? `${Math.abs(Math.round(comparison.change * 100))}% ${comparison.change >= 0 ? "more" : "less"} time than ${comparison.previousLabel}`
-              : summary.total
-                ? "Every moment is a chance to explore at your own pace."
-                : "Start with a document. Your activity will appear here."}
-          </Text>
+        <View
+          accessible
+          accessibilityLabel={`Reading ${spoken_duration(summary.reading)}, listening ${spoken_duration(summary.listening)}`}
+          style={s.splitBlock}
+        >
+          <View testID="statistics-split" style={[s.split, { backgroundColor: theme.featuredTrack }]}>
+            {summary.reading ? (
+              <View style={[s.splitPart, { flex: readingShare, backgroundColor: theme.featuredText }]} />
+            ) : null}
+            {summary.listening ? (
+              <View
+                style={[s.splitPart, { flex: 1 - readingShare, backgroundColor: theme.featuredAccent }]}
+              />
+            ) : null}
+          </View>
+          <View style={s.splitLegend}>
+            <View style={s.legendRow}>
+              <View style={[s.legendSwatch, { backgroundColor: theme.featuredText }]} />
+              <Text style={[s.splitLabel, { color: theme.featuredMuted }]}>
+                Reading {format_duration(summary.reading)}
+              </Text>
+            </View>
+            <View style={s.legendRow}>
+              <View style={[s.legendSwatch, { backgroundColor: theme.featuredAccent }]} />
+              <Text style={[s.splitLabel, { color: theme.featuredMuted }]}>
+                Listening {format_duration(summary.listening)}
+              </Text>
+            </View>
+          </View>
         </View>
-      </View>
+      </AppCard>
       <View style={s.metricGrid}>
-        <MetricTile
-          label="Reading"
-          value={format_duration(summary.reading)}
-          spoken={spoken_duration(summary.reading)}
-          icon="book-outline"
-        />
-        <MetricTile
-          label="Listening"
-          value={format_duration(summary.listening)}
-          spoken={spoken_duration(summary.listening)}
-          icon="headset-outline"
-          tinted
-        />
-        <MetricTile label="Active days" value={String(summary.activeDays)} icon="calendar-outline" compact />
+        <MetricTile label="Active days" value={String(summary.activeDays)} icon="calendar-outline" />
         <MetricTile
           label="Questions asked"
-          compact
           value={String(ask.questions)}
           icon="chatbubble-ellipses-outline"
         />
@@ -262,47 +264,23 @@ function Overview({ period }: { period: Period }) {
     </>
   );
 }
-function MetricTile({
-  label,
-  value,
-  spoken,
-  icon,
-  tinted = false,
-  compact = false,
-}: {
-  label: string;
-  value: string;
-  spoken?: string;
-  icon: IconName;
-  tinted?: boolean;
-  compact?: boolean;
-}) {
+/** A standard stat tile: icon on top, the number, then its label. */
+function MetricTile({ label, value, icon }: { label: string; value: string; icon: IconName }) {
   const { theme } = useVoticTheme();
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 360 || fontScale > 1.3;
+  const stacked = width < 340 || fontScale > 1.5;
   return (
     <View
       accessible
-      accessibilityLabel={`${label}, ${spoken ?? value}`}
+      accessibilityLabel={`${label}, ${value}`}
       style={[
         s.metricTile,
-        !compact && theme.elevation,
-        compact && s.metricCompact,
-        {
-          flexBasis: stacked ? "100%" : "46%",
-          backgroundColor: tinted ? theme.brandTint : theme.surfaceMuted,
-          borderColor: theme.border,
-        },
+        { flexBasis: stacked ? "100%" : "45%", backgroundColor: theme.surface, borderColor: theme.border },
       ]}
     >
-      <Ionicons
-        accessible={false}
-        name={icon}
-        size={24}
-        color={label === "Questions asked" ? theme.aiStatusText : theme.accentText}
-      />
-      <Text style={[s.metricValue, compact && s.metricCompactValue, { color: theme.text }]}>{value}</Text>
-      <Text style={[s.metricLabel, compact && { flexShrink: 1 }, { color: theme.mutedText }]}>{label}</Text>
+      <Ionicons accessible={false} name={icon} size={22} color={theme.accentText} />
+      <Text style={[s.metricValue, { color: theme.text }]}>{value}</Text>
+      <Text style={[s.metricLabel, { color: theme.mutedText }]}>{label}</Text>
     </View>
   );
 }
@@ -315,7 +293,7 @@ function AskPreview({ period, on_open }: { period: Period; on_open: () => void }
       title="Ask Votic"
       detail={
         ask.questions
-          ? `${ask.questions} questions · ${ask.conversations} conversations`
+          ? `${ask.questions} ${ask.questions === 1 ? "question" : "questions"} · ${ask.conversations} ${ask.conversations === 1 ? "conversation" : "conversations"}`
           : "Explore the questions you ask about your documents."
       }
       on_open={on_open}
@@ -370,6 +348,8 @@ function SourcesCard({ period }: { period: Period }) {
   const total = sources.reduce((sum, source) => sum + source.total, 0);
   const top = sources[0];
   const share = (value: number) => (total ? Math.round((value / total) * 100) : 0);
+  // Shown only once there's time to break down.
+  if (!top) return null;
   return (
     <Card title="Where your time goes">
       {top ? (
@@ -429,6 +409,8 @@ function InsightsPreview({ period, on_open }: { period: Period; on_open: () => v
   const { theme } = useVoticTheme();
   const { log } = useActivity();
   const result = insights(log, period);
+  // Shown only once there's enough activity to say something true.
+  if (!result.enough || !result.mostActiveTime) return null;
   const observation =
     result.enough && result.mostActiveTime
       ? `You read and listen most ${result.mostActiveTime.id === "night" ? "at night" : `in the ${result.mostActiveTime.label.toLowerCase()}`}.`
@@ -441,7 +423,7 @@ function InsightsPreview({ period, on_open }: { period: Period; on_open: () => v
       onPress={on_open}
       style={({ pressed }) => [
         s.insightCard,
-        { backgroundColor: pressed ? theme.brandTint : theme.surfaceMuted, borderColor: theme.border },
+        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
       ]}
     >
       <View style={s.heroHeading}>
@@ -479,8 +461,8 @@ function ExploreRow({
         { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
       ]}
     >
-      <View style={[s.exploreIcon, { backgroundColor: theme.brandTint }]}>
-        <Ionicons accessible={false} name={icon} size={24} color={theme.accentText} />
+      <View style={[s.exploreIcon, { backgroundColor: theme.surfaceMuted }]}>
+        <Ionicons accessible={false} name={icon} size={22} color={theme.text} />
       </View>
       <View style={s.grow}>
         <Text style={[s.cardTitle, { color: theme.text }]}>{title}</Text>
@@ -708,7 +690,7 @@ function InsightsDetail({ period }: { period: Period }) {
   const { theme } = useVoticTheme();
   const { log } = useActivity();
   const result = insights(log, period);
-  const colors = series_colors(theme.isDark);
+  const colors = series_colors(theme);
   if (!result.enough)
     return (
       <Card>
@@ -774,7 +756,7 @@ function InsightsDetail({ period }: { period: Period }) {
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   const { theme } = useVoticTheme();
   return (
-    <View style={[s.card, theme.elevation, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       {title ? (
         <Text accessibilityRole="header" style={[s.cardTitle, { color: theme.text }]}>
           {title}
@@ -877,7 +859,7 @@ const s = StyleSheet.create({
   intro: { ...typography.body, marginBottom: spacing.sm },
   sectionTitle: { ...typography.sectionTitle, marginTop: spacing.sm },
   eyebrow: { ...typography.eyebrow, flexShrink: 1 },
-  heroCard: { borderWidth: 1, borderRadius: radii.sheet, padding: spacing.xxl, gap: spacing.lg },
+  heroCard: { padding: spacing.xl, gap: spacing.md },
   heroHeading: {
     flexDirection: "row",
     alignItems: "center",
@@ -893,40 +875,23 @@ const s = StyleSheet.create({
   },
   heroNoteText: { fontSize: 15, lineHeight: 23, flex: 1 },
   metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
-  metricTile: {
-    flexGrow: 1,
-    minWidth: 0,
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  metricCompact: { flexDirection: "row", alignItems: "center", padding: spacing.md, gap: spacing.sm },
-  metricCompactValue: { fontSize: 22, lineHeight: 28 },
-  metricValue: { ...editorial, fontSize: 30, lineHeight: 38 },
-  metricLabel: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
-  insightCard: {
-    minHeight: controlSizes.minimumTouch,
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.xl,
-    gap: spacing.lg,
-  },
+  metricTile: { ...card, flexGrow: 1, minWidth: 0, gap: spacing.xs },
+  metricValue: { fontSize: 28, lineHeight: 34, fontWeight: "800", marginTop: spacing.xs },
+  metricLabel: { ...type.meta, fontSize: 14 },
+  insightCard: { ...card, minHeight: controlSizes.minimumTouch, gap: spacing.md },
   insightObservation: { ...typography.sectionTitle, lineHeight: 29 },
   insightLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   exploreRow: {
-    minHeight: 88,
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
+    ...card,
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
   },
   exploreIcon: {
-    width: controlSizes.minimumTouch,
-    height: controlSizes.minimumTouch,
-    borderRadius: radii.md,
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -947,9 +912,10 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   content: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.section,
-    gap: spacing.lg,
+    gap: spacing.sectionGap,
     width: "100%",
     maxWidth: 760,
     alignSelf: "center",
@@ -977,11 +943,14 @@ const s = StyleSheet.create({
     alignItems: "flex-start",
   },
   noticeText: { flex: 1, fontSize: 14, lineHeight: 20 },
-  card: { borderWidth: 1, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
-  cardTitle: { fontSize: 17, fontWeight: "800" },
+  card: { ...card, gap: spacing.md },
+  cardTitle: { ...type.sectionTitle, fontSize: 17 },
   details: { fontSize: 14, fontWeight: "800" },
   label: { fontSize: 14 },
-  hero: { ...editorial, fontSize: 54, lineHeight: 64, marginTop: 2 },
+  hero: { fontSize: 44, lineHeight: 52, fontWeight: "800", letterSpacing: -1 },
+  splitBlock: { gap: spacing.sm },
+  splitLegend: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.lg, rowGap: spacing.xs },
+  splitLabel: { ...type.meta, fontSize: 14 },
   sub: { fontSize: 14, lineHeight: 20 },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.lg },
   stat: { minWidth: 92, flexGrow: 1, gap: 2 },

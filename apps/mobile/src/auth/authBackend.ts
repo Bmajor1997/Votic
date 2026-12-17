@@ -72,7 +72,8 @@ function to_votic_user(user: User | null): VoticUser | null {
   const { creationTime, lastSignInTime } = user.metadata;
   return {
     uid: user.uid,
-    email: user.email,
+    // Google and Apple sign-ins can leave the top-level email empty while the provider still has it.
+    email: user.email ?? user.providerData.find((provider) => provider.email)?.email ?? null,
     displayName: user.displayName,
     isNewAccount: Boolean(creationTime) && creationTime === lastSignInTime,
     passwordSignIn: user.providerData.some((provider) => provider.providerId === "password"),

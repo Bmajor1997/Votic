@@ -1,13 +1,13 @@
-import { NotePreview } from "./NotePreview";
-import { editorial } from "../../design/editorial";
-import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { card, spacing, type } from "../../design/tokens";
 import { readable_title } from "../../documents/documentDisplay";
 import { VoticDocument } from "../../documents/types";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import { date_label } from "../notesList";
 import { notebook_counts_label } from "../notebookCounts";
+import { note_snippet } from "./NoteSnippetCard";
 
+/** A notebook in the standard card style: its title, the latest note in a line or two, and what it holds. */
 export function NotebookCard({
   document,
   fullWidth,
@@ -18,18 +18,23 @@ export function NotebookCard({
   on_press: () => void;
 }) {
   const { theme } = useVoticTheme();
+  const { fontScale } = useWindowDimensions();
   const entries = document.savedPassages || [];
   const notes = entries.filter((entry) => entry.note.trim()).length;
   const passages = entries.length - notes;
-  const preview = [...entries].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const latestEntry = [...entries].sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const latest = Math.max(document.importedAt, ...entries.map((entry) => entry.updatedAt));
   const quick = document.notebookKind === "quick-notes";
-  const title = readable_title(document.title);
+  const title = quick ? "Quick Notes" : readable_title(document.title);
   // The source file's own name, so notes from similarly titled documents stay distinguishable.
   const filename = quick ? null : document.sourceName.trim() || null;
   const counts = notebook_counts_label(notes, passages);
+  // A renamed document also names its file, so it can still be told apart; otherwise the title says it all.
+  const renamed = filename && filename.replace(/\.[^.]+$/, "").trim() !== title ? filename : null;
+  const snippet = latestEntry ? note_snippet(latestEntry) : "";
   return (
     <Pressable
+      testID="notebook-card"
       accessibilityRole="button"
       accessibilityLabel={`Open ${title} notebook`}
       accessibilityHint={`${filename ? `From ${filename}. ` : ""}${counts}. Opens this document’s notes.`}
@@ -37,46 +42,39 @@ export function NotebookCard({
       style={({ pressed }) => [
         s.card,
         {
-          width: fullWidth ? "100%" : "48%",
-          backgroundColor: "transparent",
-          opacity: pressed ? 0.85 : 1,
+          width: fullWidth ? "100%" : "47.5%",
+          borderColor: theme.border,
+          backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
         },
       ]}
     >
-      <NotePreview document={document} passage={preview} decorative />
-      <View style={s.copy}>
-        <Text numberOfLines={3} style={[s.title, { color: theme.text }]}>
-          {title}
+      <Text numberOfLines={fontScale > 1.3 ? undefined : 3} style={[s.title, { color: theme.text }]}>
+        {title}
+      </Text>
+      {renamed ? (
+        <Text numberOfLines={1} style={[s.meta, { color: theme.mutedText }]}>
+          {renamed}
         </Text>
-        {filename ? (
-          <Text numberOfLines={1} ellipsizeMode="middle" style={[s.filename, { color: theme.mutedText }]}>
-            {filename}
-          </Text>
-        ) : null}
-        <Text style={[s.counts, { color: theme.mutedText }]}>{counts}</Text>
-        <View style={s.footer}>
-          <Text style={[s.date, { color: theme.mutedText }]}>
-            {entries.length ? date_label(latest) : "Ready for ideas"}
-          </Text>
-          <Ionicons name="arrow-forward" size={16} color={theme.accentText} />
-        </View>
+      ) : null}
+      {snippet ? (
+        <Text numberOfLines={fontScale > 1.3 ? 3 : 2} style={[s.snippet, { color: theme.mutedText }]}>
+          {snippet}
+        </Text>
+      ) : null}
+      <View style={s.footer}>
+        <Text style={[s.meta, { color: theme.mutedText }]}>
+          {counts}
+          {entries.length ? ` · ${date_label(latest)}` : ""}
+        </Text>
       </View>
     </Pressable>
   );
 }
+
 const s = StyleSheet.create({
-  card: { gap: 8 },
-  filename: { fontSize: 13, lineHeight: 18, marginTop: 2 },
-  copy: { gap: 5, flex: 1 },
-  title: { ...editorial, fontSize: 19, lineHeight: 25 },
-  counts: { fontSize: 12, lineHeight: 18 },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 6,
-    marginTop: "auto",
-    paddingTop: 6,
-  },
-  date: { fontSize: 12, flexShrink: 1 },
+  card: { ...card, gap: spacing.sm, minHeight: 128 },
+  title: { ...type.cardTitle },
+  snippet: { ...type.body, fontSize: 14, lineHeight: 20 },
+  footer: { marginTop: "auto" },
+  meta: { ...type.meta },
 });

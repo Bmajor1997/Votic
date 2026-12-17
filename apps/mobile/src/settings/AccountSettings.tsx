@@ -32,6 +32,7 @@ import { RetentionOffer } from "../subscription/subscriptionTypes";
 import { useSubscription } from "../subscription/SubscriptionProvider";
 import { STORE_SUBSCRIPTIONS_URL, subscription_status } from "../subscription/subscriptionStatus";
 import { useVoticTheme } from "../theme/ThemeProvider";
+import { account_label } from "./accountDisplay";
 import { useAccountSetup } from "../onboarding/AccountSetupProvider";
 import { useOnboarding } from "../onboarding/OnboardingProvider";
 import { useWalkthrough } from "../walkthrough/WalkthroughProvider";
@@ -426,21 +427,15 @@ function AccountIdentity() {
   return (
     <Card>
       <View style={s.identity}>
-        <View style={[s.avatar, { backgroundColor: theme.brandTint }]}>
-          <Ionicons name="person-outline" size={26} color={theme.accentText} accessible={false} />
+        <View style={[s.avatar, { backgroundColor: theme.surfaceMuted }]}>
+          <Ionicons name="person-outline" size={24} color={theme.text} accessible={false} />
         </View>
         <View style={s.copy}>
           <Text style={[s.title, { color: theme.text }]}>
             {auth.user ? "Your Votic account" : "Not signed in"}
           </Text>
           <Text style={[s.detail, { color: theme.mutedText }]}>
-            {auth.user?.email ??
-              auth.user?.displayName ??
-              (auth.user
-                ? auth.configured
-                  ? "Signed-in session"
-                  : "Development preview"
-                : "Sign in to manage account access.")}
+            {auth.user ? account_label(auth.user, auth.configured) : "Sign in to manage account access."}
           </Text>
         </View>
       </View>

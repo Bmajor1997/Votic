@@ -26,7 +26,12 @@ import { RevealingText } from "../src/components/RevealingText";
 import { useWebAutoGrow } from "../src/components/useWebAutoGrow";
 import type { TextRevealFrame } from "../src/components/textReveal";
 import { VoiceRecordingArea } from "../src/components/VoiceRecordingArea";
-import { KeyboardDictationButton, type VoiceInputPhase } from "../src/components/KeyboardDictationButton";
+import {
+  KeyboardDictationButton,
+  NO_SPEECH_MESSAGE,
+  type DictationControls,
+  type VoiceInputPhase,
+} from "../src/components/KeyboardDictationButton";
 import { voice_error_text } from "../src/voice/voiceErrorText";
 import { AIResponse, AIThinking } from "../src/components/AIResponse";
 import { VoticLogo } from "../src/components/VoticLogo";
@@ -104,7 +109,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const contextKey = ask_votic_context_key(activeDocument?.id, params);
   const initialQuestion = initial_question_from_params(params);
   const notesScopeLabel = context.kind === "notes" || context.kind === "notes-missing" ? context.label : "";
-  const { reduceMotion } = useAccessibilityPreferences();
+  const { reduceMotion, handsFreeSend } = useAccessibilityPreferences();
   // Chosen from the person's personalization answers, or the purpose chosen in earlier versions.
   // Asked about notes, the suggestions talk about notes instead of "this document".
   const aboutNotes = context.kind === "notes";
@@ -118,6 +123,8 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const [voiceLevel, setVoiceLevel] = useState({ value: 0, at: 0 });
   const [voiceError, setVoiceError] = useState("");
   const voiceBusy = !["idle", "error"].includes(voicePhase);
+  const [voiceCounting, setVoiceCounting] = useState(false);
+  const dictation = useRef<DictationControls | null>(null);
   const answerListening = useAnswerListening(contextKey, !voiceBusy, activeDocument?.playbackRate);
   const showRecording = voiceBusy && voicePhase !== "reviewing";
   const [messages, setMessages] = useState<Message[]>([]);
@@ -136,9 +143,6 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const promptRefs = useRef<Record<string, View | null>>({});
   const promptEntry = useState(() => new Animated.Value(1))[0];
   const sendBounce = useState(() => new Animated.Value(0))[0];
-  const sendSpin = useState(() => new Animated.Value(0))[0];
-  const sendLaunch = useState(() => new Animated.Value(0))[0];
-  const sendOpacity = useState(() => new Animated.Value(1))[0];
   const flightProgress = useState(() => new Animated.Value(0))[0];
   const retryScale = useState(() => new Animated.Value(1))[0];
   // The Ask tab stays mounted, so start a fresh conversation whenever its document or notes context changes.
@@ -223,60 +227,30 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
       ),
     );
   }
-  function launch_arrow() {
-    if (reduceMotion) return Promise.resolve();
-    sendSpin.setValue(0);
-    sendLaunch.setValue(0);
-    sendOpacity.setValue(1);
-    return new Promise<void>((resolve) =>
-      Animated.sequence([
-        Animated.timing(sendSpin, {
-          toValue: 1,
-          duration: 380,
-          easing: Easing.inOut(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.parallel([
-          Animated.timing(sendLaunch, {
-            toValue: -24,
-            duration: 190,
-            easing: Easing.in(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.timing(sendOpacity, { toValue: 0, duration: 190, useNativeDriver: true }),
-        ]),
-      ]).start(() => {
-        sendSpin.setValue(0);
-        sendLaunch.setValue(0);
-        sendOpacity.setValue(1);
-        resolve();
-      }),
-    );
-  }
   // Android can deliver Return twice before React re-renders, so a ref (not state) blocks a second send at once.
   const sendLock = useRef(false);
-  async function send(retryQuestion?: string) {
+  /** Sends the typed question, a retry of `retryQuestion`, or `spoken`: the words a voice question just put in the box. */
+  async function send(retryQuestion?: string, spoken?: string) {
     if (sendLock.current) return;
     sendLock.current = true;
     try {
-      await submit_question(retryQuestion);
+      await submit_question(retryQuestion, spoken);
     } finally {
       sendLock.current = false;
     }
   }
-  async function submit_question(retryQuestion?: string) {
+  async function submit_question(retryQuestion?: string, spoken?: string) {
     const retry = typeof retryQuestion === "string";
-    const clean = (retryQuestion ?? question).trim();
-    if (!clean || sending || launching || voiceBusy) return;
+    const clean = (retryQuestion ?? spoken ?? question).trim();
+    // A spoken question arrives as the microphone finishes, before its "done" has reached this screen.
+    if (!clean || sending || launching || (voiceBusy && spoken === undefined)) return;
     Keyboard.dismiss();
     const askContext = context;
     const askGeneration = generation.current;
     const current = () => askGeneration === generation.current;
     if (retry) setRetrying(true);
     else {
-      setLaunching(true);
-      await launch_arrow();
-      if (!current()) return;
+      // The send arrow lifts away on its own (SendArrow) as the question goes.
       setLaunching(false);
       setQuestion("");
       setMessages((v) => [...v, { role: "user", text: clean }]);
@@ -462,7 +436,12 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
             </View>
             <AskConversationMenu
               actions={[
-                { label: "Quick notes", icon: "create-outline", on_press: quickNote.open_quick_note },
+                {
+                  label: "Quick notes",
+                  icon: "create-outline",
+                  opens_sheet: true,
+                  on_press: quickNote.open_quick_note,
+                },
                 {
                   label: "Summarize",
                   icon: "sparkles-outline",
@@ -630,7 +609,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
             <UsageLimitNotice />
           </FadingScrollView>
           <View>
-            {voiceError ? (
+            {voiceError && voiceError !== NO_SPEECH_MESSAGE ? (
               <Text
                 accessibilityRole="alert"
                 accessibilityLiveRegion="polite"
@@ -666,6 +645,10 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
                         phase={voicePhase}
                         level={voiceLevel.value}
                         sampleTime={voiceLevel.at}
+                        counting={voiceCounting}
+                        on_cancel={() =>
+                          voiceCounting ? dictation.current?.stop_countdown() : dictation.current?.cancel()
+                        }
                       />
                     </View>
                   ) : voiceReveal && voicePhase === "reviewing" ? (
@@ -683,11 +666,13 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
                       editable={!voiceBusy}
                       onChangeText={setQuestion}
                       placeholder={
-                        notesScopeLabel
-                          ? "Ask about these notes"
-                          : activeDocument
-                            ? "Ask about this document"
-                            : "Ask Votic"
+                        voiceError === NO_SPEECH_MESSAGE
+                          ? NO_SPEECH_MESSAGE
+                          : notesScopeLabel
+                            ? "Ask about these notes"
+                            : activeDocument
+                              ? "Ask about this document"
+                              : "Ask Votic"
                       }
                       placeholderTextColor={theme.mutedText}
                       multiline
@@ -698,59 +683,27 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
                   )}
                 </Animated.View>
               </View>
-              <KeyboardDictationButton
-                key={contextKey}
-                value={question}
-                on_phase_change={(phase) => {
-                  if (phase === "starting") void answerListening.stop();
-                  setVoicePhase(phase);
-                }}
-                on_level_change={(value) => setVoiceLevel({ value, at: Date.now() })}
-                on_error_change={setVoiceError}
-                on_reveal_change={setVoiceReveal}
-                onChangeText={setQuestion}
-                onFocus={() => inputRef.current?.focus()}
-                disabled={sending || launching}
-              />
-              {!showRecording && (
-                <Animated.View style={{ transform: [{ translateY: sendBounce }] }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Send question"
-                    disabled={!question.trim() || sending || launching || voiceBusy}
-                    accessibilityState={{ disabled: !question.trim() || sending || launching || voiceBusy }}
-                    onPress={() => void send()}
-                    style={[
-                      s.send,
-                      {
-                        backgroundColor: theme.accent,
-                        opacity: !question.trim() || sending || voiceBusy ? 0.4 : 1,
-                      },
-                    ]}
-                  >
-                    {sending ? (
-                      <ActivityIndicator color="#FFF" />
-                    ) : (
-                      <Animated.View
-                        style={{
-                          opacity: sendOpacity,
-                          transform: [
-                            {
-                              rotate: sendSpin.interpolate({
-                                inputRange: [0, 1],
-                                outputRange: ["0deg", "360deg"],
-                              }),
-                            },
-                            { translateY: sendLaunch },
-                          ],
-                        }}
-                      >
-                        <Ionicons name="arrow-up" size={22} color="#FFF" />
-                      </Animated.View>
-                    )}
-                  </Pressable>
-                </Animated.View>
-              )}
+              <Animated.View style={{ transform: [{ translateY: sendBounce }] }}>
+                <KeyboardDictationButton
+                  key={contextKey}
+                  value={question}
+                  controls={dictation}
+                  hands_free={handsFreeSend}
+                  on_countdown_change={setVoiceCounting}
+                  on_phase_change={(phase) => {
+                    if (phase === "starting") void answerListening.stop();
+                    setVoicePhase(phase);
+                  }}
+                  on_level_change={(value) => setVoiceLevel({ value, at: Date.now() })}
+                  on_error_change={setVoiceError}
+                  on_reveal_change={setVoiceReveal}
+                  onChangeText={setQuestion}
+                  onFocus={() => inputRef.current?.focus()}
+                  disabled={sending || launching}
+                  sending={sending || launching}
+                  on_send={(spoken) => void send(undefined, spoken)}
+                />
+              </Animated.View>
             </View>
           </View>
           {flight ? (

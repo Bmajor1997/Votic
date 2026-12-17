@@ -1,8 +1,9 @@
-import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useEffect, useRef, useState } from "react";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { useVoticTheme } from "../theme/ThemeProvider";
-import { AIStatus } from "./AIResponse";
+import { ShimmerStatusLabel } from "./ShimmerStatusLabel";
 import type { VoiceInputPhase } from "./KeyboardDictationButton";
 
 /** Enough bars to fill a wide composer; the oldest are clipped on narrow screens. */
@@ -17,8 +18,10 @@ function clock(ms: number) {
 }
 
 /**
- * The recording state of the Ask Votic composer. It fits inside the same one-line bar as the question
- * box: a pulsing dot and the time so far, then a waveform that scrolls in from the right as you speak.
+ * The listening state of the Ask Votic composer, in the same one-line bar as the question box: an X to cancel on
+ * the left, a pulsing dot and the time so far, then an accent waveform that scrolls in from the right as you speak
+ * (the check that sends sits to the right, in the dictation button). With Less motion it shows "Listening…" instead
+ * of the moving wave. `note` adds a short line such as "Paused while you speak".
  * Heights come from the microphone's measured energy; when no sound arrives the bars settle to a
  * baseline with a slight shimmer, so it's clear Votic is still listening.
  */
@@ -26,10 +29,17 @@ export function VoiceRecordingArea({
   phase,
   level,
   sampleTime,
+  on_cancel,
+  counting = false,
+  note,
 }: {
   phase: VoiceInputPhase;
   level: number;
   sampleTime?: number;
+  /** The X: cancels the question, or, while a hands-free countdown runs, stops the countdown. */
+  on_cancel?: () => void;
+  counting?: boolean;
+  note?: string;
 }) {
   const { theme } = useVoticTheme();
   const { reduceMotion } = useAccessibilityPreferences();
@@ -43,7 +53,7 @@ export function VoiceRecordingArea({
     measurement.current = { level, at: sampleTime ?? Date.now() };
   }, [level, sampleTime]);
   const recording = phase === "recording";
-  const label = recording ? "Recording" : phase === "starting" ? "Starting microphone…" : "Transcribing…";
+  const label = recording ? "Listening" : phase === "starting" ? "Starting microphone…" : "Transcribing…";
 
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(label);
@@ -104,49 +114,87 @@ export function VoiceRecordingArea({
 
   return (
     <View style={s.row}>
-      {phase === "transcribing" ? (
-        <AIStatus compact label="Transcribing…" />
-      ) : (
-        <View
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={label}
-          accessibilityLiveRegion="polite"
-          style={s.status}
+      {on_cancel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={counting ? "Stop automatic sending" : "Cancel voice question"}
+          onPress={on_cancel}
+          style={({ pressed }) => [s.cancel, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Animated.View
-            style={[s.dot, { backgroundColor: recording ? theme.linkText : theme.mutedText, opacity: pulse }]}
-          />
-          <Text style={[s.time, { color: theme.text }]}>{recording ? clock(elapsed) : "Starting…"}</Text>
+          <Ionicons name="close" size={22} color={theme.text} />
+        </Pressable>
+      ) : null}
+      <View style={s.body}>
+        <View style={s.line}>
+          {phase === "transcribing" || phase === "reviewing" ? (
+            <ShimmerStatusLabel compact label="Transcribing" />
+          ) : (
+            <View
+              accessible
+              accessibilityRole="text"
+              accessibilityLabel={label}
+              accessibilityLiveRegion="polite"
+              style={s.status}
+            >
+              <Animated.View
+                style={[
+                  s.dot,
+                  { backgroundColor: recording ? theme.accent : theme.mutedText, opacity: pulse },
+                ]}
+              />
+              <Text style={[s.time, { color: theme.text }]}>{recording ? clock(elapsed) : "Starting…"}</Text>
+            </View>
+          )}
+          {reduceMotion && recording ? (
+            <Text
+              testID="voice-listening-still"
+              accessible={false}
+              style={[s.still, { color: theme.mutedText }]}
+              numberOfLines={1}
+            >
+              Listening…
+            </Text>
+          ) : (
+            <View
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              testID="voice-waveform"
+              style={s.waveform}
+            >
+              {history.map((value, index) => (
+                <View
+                  key={index}
+                  style={[
+                    s.bar,
+                    {
+                      height: `${Math.round((reduceMotion ? STEADY : value) * 100)}%`,
+                      backgroundColor: theme.accent,
+                      // Older sound fades toward the left; everything dims while Votic transcribes.
+                      opacity: (recording ? 1 : 0.45) * (0.3 + (0.7 * (index + 1)) / WAVEFORM_BARS),
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          )}
         </View>
-      )}
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        testID="voice-waveform"
-        style={s.waveform}
-      >
-        {history.map((value, index) => (
-          <View
-            key={index}
-            style={[
-              s.bar,
-              {
-                height: `${Math.round((reduceMotion ? STEADY : value) * 100)}%`,
-                backgroundColor: theme.linkText,
-                // Older sound fades toward the left; everything dims while Votic transcribes.
-                opacity: (recording ? 1 : 0.45) * (0.3 + (0.7 * (index + 1)) / WAVEFORM_BARS),
-              },
-            ]}
-          />
-        ))}
+        {note ? (
+          <Text style={[s.note, { color: theme.mutedText }]} numberOfLines={2}>
+            {note}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  row: { flex: 1, minWidth: 0, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10 },
+  row: { flex: 1, minWidth: 0, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 4 },
+  cancel: { width: 48, height: 48, alignItems: "center", justifyContent: "center", marginLeft: -8 },
+  body: { flex: 1, minWidth: 0, justifyContent: "center" },
+  line: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
+  note: { fontSize: 12, lineHeight: 16 },
+  still: { flex: 1, fontSize: 14, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   time: { fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"], minWidth: 32 },

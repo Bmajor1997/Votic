@@ -95,7 +95,7 @@ describe("Reader", () => {
     expect(transcript).toContain("You: My first question?");
     expect(transcript).toContain("Votic: First answer.");
     expect(transcript).not.toContain(book.plainText);
-    expect(screen.getByLabelText("Summarizing")).toBeTruthy();
+    expect(screen.getByLabelText("Votic is summarizing")).toBeTruthy();
     await act(async () =>
       finish({
         answer: "The guide covers three passages.",
@@ -106,6 +106,8 @@ describe("Reader", () => {
     );
     await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "Quick notes" }));
+    // The editor opens once the menu has finished closing, so iOS can show it.
+    await act(async () => jest.advanceTimersByTime(400));
     expect(screen.getByLabelText("Note text")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Note text"), "My own quick note.");
     await fireEvent.press(screen.getByRole("button", { name: "Save note" }));

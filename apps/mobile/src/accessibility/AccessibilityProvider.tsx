@@ -34,6 +34,9 @@ type AccessibilityPreferences = {
   set_reduce_motion: (value: boolean) => void;
   sentenceFlow: boolean;
   set_sentence_flow: (value: boolean) => void;
+  /** Send a voice question by itself after a short silence. On unless turned off. */
+  handsFreeSend: boolean;
+  set_hands_free_send: (value: boolean) => void;
   wordEmphasis: boolean;
   set_word_emphasis: (value: boolean) => void;
   /** Stronger text and border contrast for the Reader's page, in every reader theme. */
@@ -56,6 +59,7 @@ export function AccessibilityProvider({ children }: PropsWithChildren) {
   const reduceMotion = reduceMotionPreference || systemReduceMotion;
   const setReduceMotion = setReduceMotionPreference;
   const [sentenceFlow, setSentenceFlow] = useState(true);
+  const [handsFreeSend, setHandsFreeSend] = useState(true);
   const [wordEmphasis, setWordEmphasis] = useState(true);
   const [highContrast, setHighContrast] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -72,6 +76,7 @@ export function AccessibilityProvider({ children }: PropsWithChildren) {
       if (typeof saved?.voiceIdentifier === "string") setVoiceIdentifier(saved.voiceIdentifier);
       if (typeof saved?.reduceMotion === "boolean") setReduceMotionPreference(saved.reduceMotion);
       if (typeof saved?.sentenceFlow === "boolean") setSentenceFlow(saved.sentenceFlow);
+      if (typeof saved?.handsFreeSend === "boolean") setHandsFreeSend(saved.handsFreeSend);
       if (typeof saved?.wordEmphasis === "boolean") setWordEmphasis(saved.wordEmphasis);
       if (typeof saved?.highContrast === "boolean") setHighContrast(saved.highContrast);
       setHydrated(true);
@@ -100,6 +105,7 @@ export function AccessibilityProvider({ children }: PropsWithChildren) {
         voiceIdentifier,
         reduceMotion: reduceMotionPreference,
         sentenceFlow,
+        handsFreeSend,
         wordEmphasis,
         highContrast,
       }).catch(() => {});
@@ -112,6 +118,7 @@ export function AccessibilityProvider({ children }: PropsWithChildren) {
     voiceIdentifier,
     reduceMotionPreference,
     sentenceFlow,
+    handsFreeSend,
     wordEmphasis,
     highContrast,
     hydrated,
@@ -140,6 +147,8 @@ export function AccessibilityProvider({ children }: PropsWithChildren) {
         sentenceFlow,
         wordEmphasis,
         set_sentence_flow: setSentenceFlow,
+        handsFreeSend,
+        set_hands_free_send: setHandsFreeSend,
         set_word_emphasis: setWordEmphasis,
         highContrast,
         set_high_contrast: setHighContrast,

@@ -5,11 +5,11 @@ import { useVoticTheme } from "../theme/ThemeProvider";
 import { ChartPoint, format_duration, shows_axis_label, spoken_duration } from "./activityModel";
 
 /**
- * Validated categorical pair (blue, then orange) for listening and reading, with light and dark
- * steps. They stay the same whatever accent someone picks, so the chart always reads the same.
+ * Reading and listening in two tones of the person's accent: navy (a light accent step in Dark) for reading and
+ * the accent itself for listening, so the chart follows the chosen color and never brings in another hue.
  */
-export function series_colors(isDark: boolean) {
-  return isDark ? { listening: "#3987e5", reading: "#d95926" } : { listening: "#2a78d6", reading: "#eb6834" };
+export function series_colors(theme: { chartReading: string; chartListening: string }) {
+  return { reading: theme.chartReading, listening: theme.chartListening };
 }
 
 const CHART_HEIGHT = 132;
@@ -19,8 +19,8 @@ const LABEL_WIDTH = 40;
 const NICE_MINUTES = [10, 20, 30, 60, 90, 120, 180, 240, 360, 480, 720, 1200, 2400, 4800, 9600];
 
 function scale_max(points: ChartPoint[]) {
-  // Bars stand side by side, so the scale fits the taller of the two, not their sum.
-  const largest = Math.max(...points.map((point) => Math.max(point.reading, point.listening)), 0) / 60_000;
+  // Reading and listening stack in one bar, so the scale fits their sum.
+  const largest = Math.max(...points.map((point) => point.reading + point.listening), 0) / 60_000;
   return (NICE_MINUTES.find((value) => value >= largest) ?? Math.ceil(largest / 60) * 60) * 60_000;
 }
 function axis_label(ms: number) {
@@ -35,7 +35,7 @@ function describe(point: ChartPoint) {
 /** Daily (or monthly) reading and listening bars side by side, with a legend and a table view. */
 export function TimeChart({ points, title }: { points: ChartPoint[]; title: string }) {
   const { theme } = useVoticTheme();
-  const colors = series_colors(theme.isDark);
+  const colors = series_colors(theme);
   const [selected, setSelected] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const max = scale_max(points);
@@ -56,7 +56,7 @@ export function TimeChart({ points, title }: { points: ChartPoint[]; title: stri
           hitSlop={8}
           style={s.toggle}
         >
-          <Text style={[s.toggleText, { color: theme.accent }]}>{table ? "Chart" : "Table"}</Text>
+          <Text style={[s.toggleText, { color: theme.accentText }]}>{table ? "Chart" : "Table"}</Text>
         </Pressable>
       </View>
       {table ? (
@@ -86,9 +86,9 @@ export function TimeChart({ points, title }: { points: ChartPoint[]; title: stri
           </Text>
           <View style={s.plot}>
             <View style={s.axis}>
-              <Text style={[s.axisText, { color: theme.mutedText }]}>{axis_label(max)}</Text>
-              <Text style={[s.axisText, { color: theme.mutedText }]}>{axis_label(max / 2)}</Text>
-              <Text style={[s.axisText, { color: theme.mutedText }]}>0</Text>
+              <Text style={[s.axisText, { color: theme.text }]}>{axis_label(max)}</Text>
+              <Text style={[s.axisText, { color: theme.text }]}>{axis_label(max / 2)}</Text>
+              <Text style={[s.axisText, { color: theme.text }]}>0</Text>
             </View>
             <View style={s.bars}>
               <View pointerEvents="none" style={[s.grid, { top: 0, backgroundColor: theme.border }]} />
@@ -112,11 +112,11 @@ export function TimeChart({ points, title }: { points: ChartPoint[]; title: stri
                     onPress={() => setSelected(active ? null : point.key)}
                     style={s.slot}
                   >
+                    {/* One bar per day: reading at the base, listening stacked on top, a hairline between. */}
                     <View style={[s.pair, { height: CHART_HEIGHT }]}>
-                      {/* Reading, then listening, both rising from the baseline with a 2px gap between. */}
                       {[
-                        { key: "reading", height: readingHeight, color: colors.reading },
                         { key: "listening", height: listeningHeight, color: colors.listening },
+                        { key: "reading", height: readingHeight, color: colors.reading },
                       ].map((bar) => (
                         <View
                           key={bar.key}
@@ -138,10 +138,7 @@ export function TimeChart({ points, title }: { points: ChartPoint[]; title: stri
                       testID={`label-${point.key}`}
                       numberOfLines={1}
                       maxFontSizeMultiplier={1.3}
-                      style={[
-                        s.label,
-                        { color: active ? theme.text : theme.mutedText, fontWeight: active ? "800" : "600" },
-                      ]}
+                      style={[s.label, { color: theme.text, fontWeight: active ? "800" : "600" }]}
                     >
                       {shows_axis_label(index, points.length) ? point.label : " "}
                     </Text>
@@ -171,20 +168,20 @@ const s = StyleSheet.create({
   legendRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, flex: 1 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  swatch: { width: 12, height: 12, borderRadius: 3 },
-  legendText: { fontSize: 14 },
-  toggle: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center" },
+  swatch: { width: 14, height: 14, borderRadius: 3 },
+  legendText: { fontSize: 15 },
+  toggle: { minHeight: 48, minWidth: 48, alignItems: "flex-end", justifyContent: "center" },
   toggleText: { fontSize: 14, fontWeight: "800" },
   readout: { fontSize: 14, lineHeight: 19, minHeight: 19 },
   plot: { flexDirection: "row", gap: spacing.xs },
   axis: { height: CHART_HEIGHT, justifyContent: "space-between", marginTop: -7, marginBottom: 7 },
-  axisText: { fontSize: 11, textAlign: "right", minWidth: 34 },
+  axisText: { fontSize: 13, textAlign: "right", minWidth: 40, fontWeight: "600" },
   bars: { flex: 1, flexDirection: "row", alignItems: "flex-start" },
   grid: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
   slot: { flex: 1, alignItems: "center", minHeight: 44 },
-  pair: { width: "80%", maxWidth: 30, flexDirection: "row", alignItems: "flex-end", gap: 2 },
-  bar: { flex: 1, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  label: { width: LABEL_WIDTH, fontSize: 12, marginTop: 6, textAlign: "center" },
+  pair: { width: "78%", maxWidth: 36, justifyContent: "flex-end", gap: 1 },
+  bar: { width: "100%", borderRadius: 3 },
+  label: { width: LABEL_WIDTH, fontSize: 13, marginTop: 6, textAlign: "center" },
   tableRow: {
     minHeight: 48,
     borderBottomWidth: 1,

@@ -1,25 +1,18 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { SelectButton } from "../components/SelectButton";
 import { SelectionBar } from "../components/SelectionBar";
-import { controlSizes } from "../design/tokens";
-import { useVoticTheme } from "../theme/ThemeProvider";
 import { DOCUMENT_NOUN, useDocumentSelection } from "./useDocumentSelection";
 
 type Selection = ReturnType<typeof useDocumentSelection>;
 
 /** "Select" beside the library count, shown while there are documents to choose and nothing is being chosen. */
 export function DocumentSelectButton({ selection, count }: { selection: Selection; count: number }) {
-  const { theme } = useVoticTheme();
   if (!count || selection.selecting) return null;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <SelectButton
       accessibilityLabel="Select documents"
       accessibilityHint="Choose one, several, or all documents to delete"
-      onPress={selection.start}
-      style={s.button}
-    >
-      <Text style={[s.label, { color: theme.accentText }]}>Select</Text>
-    </Pressable>
+      on_press={selection.start}
+    />
   );
 }
 
@@ -38,8 +31,3 @@ export function DocumentSelectionBar({ selection, total }: { selection: Selectio
     />
   );
 }
-
-const s = StyleSheet.create({
-  button: { minHeight: controlSizes.minimumTouch, justifyContent: "center" },
-  label: { fontSize: 15, fontWeight: "800" },
-});
