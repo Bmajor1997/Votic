@@ -172,7 +172,6 @@ export function make_theme(
     accentText: accent_text(accent, resolvedMode, reader, contrast),
     linkText: link_text(accent, resolvedMode, contrast),
     onAccent: "#FFFFFF",
-    aiStatusText: resolvedMode === "dark" ? "#C4A7EA" : resolvedMode === "sepia" ? "#704795" : "#7653A6",
     // Soft backgrounds behind icons and highlighted cards, made from the chosen accent so they change with it
     // (with blue they match Votic's original light blues and navies).
     brandTint: resolvedMode === "dark" ? mix("#152238", accent, 0.25) : mix("#FFFFFF", accent, 0.12),
@@ -182,15 +181,23 @@ export function make_theme(
     spotlightMuted: "#CBD7EA",
     heroText: resolvedMode === "dark" ? "#F2F6FF" : shade(accent, 0.55),
     heroMuted: resolvedMode === "dark" ? tint(accent, 0.7) : mix("#53637B", accent, 0.3),
-    elevation: reader
-      ? {}
-      : {
-          shadowColor: "#071A38",
-          shadowOffset: { width: 0, height: 5 },
-          shadowOpacity: resolvedMode === "dark" ? 0.22 : 0.055,
-          shadowRadius: 16,
-          elevation: 2,
-        },
+    // One card style: a thin neutral border and no shadow. Kept as an empty style so older spreads stay harmless.
+    elevation: {},
+    // The one featured card on a screen (Home's Continue card, the Statistics total): navy, made from the accent.
+    featured: mix("#11213D", accent, 0.12),
+    featuredBorder: mix("#11213D", accent, 0.3),
+    featuredText: "#FFFFFF",
+    featuredMuted: "#CBD7EA",
+    featuredTrack: mix("#11213D", "#FFFFFF", 0.18),
+    // Accent lifted for marks drawn on navy (progress, the listening share): at least 3:1 against it.
+    featuredAccent: tint(accent, 0.45),
+    // Two tones for reading and listening in charts: navy (or a light accent step in Dark) and the accent.
+    chartReading: resolvedMode === "dark" ? tint(accent, 0.6) : mix("#11213D", accent, 0.15),
+    chartListening: resolvedMode === "dark" ? tint(accent, 0.15) : accent,
+    // Switches: the accent when on, a neutral track when off, on every platform (Android otherwise uses teal).
+    switchTrackOn: resolvedMode === "dark" ? tint(accent, 0.15) : accent,
+    switchTrackOff: resolvedMode === "dark" ? "#6B6B6B" : "#8A93A3",
+    switchThumb: "#FFFFFF",
     accent,
     logoWing: accent,
     playButton: accent,

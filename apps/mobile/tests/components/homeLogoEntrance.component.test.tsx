@@ -138,52 +138,13 @@ it("waits for Home readiness without a final-position flash, then plays once and
   expect(runs[0].stop).not.toHaveBeenCalled();
 });
 
-it("continues on another page from the same moment instead of restarting or finishing", async () => {
+it("brands only Home: other main pages have no logo", async () => {
   await fresh();
   await frame();
-  expect(runs).toHaveLength(1);
-  // The native animation has reached t's robot mid-walk.
-  await reach(MID_T);
-  expect(opacity("votic-wordmark-letter-o")).toBe(1);
-  expect(opacity("votic-wordmark-robot-t")).toBe(1);
-  expect(opacity("votic-wordmark-letter-c")).toBe(0);
-  // Only the robots on screen exist: o walking off, t carrying; i and c are plain (not yet visible) letters.
-  expect(screen.queryByTestId("votic-wordmark-robot-o", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.queryByTestId("votic-wordmark-robot-i", { includeHiddenElements: true })).toBeNull();
-  expect(screen.getByTestId("votic-wordmark-plain-c", { includeHiddenElements: true })).toBeTruthy();
-  // Mid-switch both headers show the same moment; then only Documents is left.
-  await act(async () => control.page("both"));
-  expect(screen.getByTestId("page-wordmark-entrance")).toBeTruthy();
-  for (const id of ["votic-wordmark-letter-o", "votic-wordmark-robot-t", "votic-wordmark-letter-c"])
-    expect(opacity(id, -1)).toBe(opacity(id, 0));
   await act(async () => control.page("documents"));
   expect(screen.queryByTestId("home-logo-entrance")).toBeNull();
-  expect(opacity("votic-wordmark-robot-t")).toBe(1);
-  expect(runs[0].stop).not.toHaveBeenCalled();
-  expect(runs).toHaveLength(1);
-  // It carries on to the finished logo on Documents.
-  await reach(1);
-  expect(shift()).toBe(0);
-  // The last robot has gone: either not drawn at all or fully faded.
-  if (screen.queryAllByTestId("votic-wordmark-robot-c", { includeHiddenElements: true }).length)
-    expect(opacity("votic-wordmark-robot-c")).toBe(0);
-  // Back on Home: still finished, no replay.
-  await act(async () => control.page("home"));
-  await frame();
-  expect(runs).toHaveLength(1);
-  expect(shift()).toBe(0);
-});
-
-it("shows the finished logo on a page opened before the entrance starts, then plays from Home", async () => {
-  await fresh(false);
-  // Documents opened before Home is ready: the finished logo, not an empty header.
-  await act(async () => control.page("documents"));
-  expect(shift()).toBe(0);
-  await act(async () => control.page("home"));
-  await fireEvent.press(screen.getByRole("button", { name: "Home action" }));
-  await frame();
-  expect(runs).toHaveLength(1);
-  await act(async () => runs[0].value.setValue(1));
+  expect(screen.queryByRole("image", { name: "Votic logo" })).toBeNull();
+  expect(screen.getByTestId("screen-header-tab")).toBeTruthy();
 });
 
 it("finishes everywhere when Votic goes to the background", async () => {

@@ -1,4 +1,9 @@
-/** Solid card colors shared across both appearance modes. */
+/**
+ * Solid card colors for the native Home Screen and Lock Screen widgets (through widgetDesign and widgetSnapshot)
+ * and for the onboarding screen that previews those widgets. The app's own screens don't use these: they use the
+ * theme's navy `featured` token for the one featured card and neutral surfaces for everything else. The widgets'
+ * green "activity" card stays here only because the widgets are kept as they are.
+ */
 export const darkCards = {
   chapter: {
     surface: "#17345B",

@@ -1,6 +1,7 @@
+import { AppSwitch } from "../../components/AppSwitch";
 import { OfflineVoiceStatus } from "./OfflineVoiceStatus";
 import { Ionicons } from "@expo/vector-icons";
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { PlaybackSpeedControl } from "../../components/PlaybackSpeedControl";
 import { radii, spacing, typography } from "../../design/tokens";
@@ -197,12 +198,11 @@ export function ReaderSettingsSheet({
                       Darker text and clearer borders on the page, in any theme.
                     </Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     accessibilityLabel="High contrast"
                     accessibilityHint="Makes the document text and borders stronger"
                     value={accessibility.highContrast}
                     onValueChange={accessibility.set_high_contrast}
-                    trackColor={{ true: theme.accent }}
                   />
                 </View>
               </>
@@ -242,11 +242,10 @@ export function ReaderSettingsSheet({
                       Automatically scroll to follow the narration. Turn off to move the page yourself.
                     </Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     accessibilityLabel="Sentence flow"
                     value={accessibility.sentenceFlow}
                     onValueChange={accessibility.set_sentence_flow}
-                    trackColor={{ true: theme.accent }}
                   />
                 </View>
                 <View style={[s.toggleRow, { borderColor: theme.border }]}>
@@ -256,11 +255,10 @@ export function ReaderSettingsSheet({
                       Adds weight and size as Votic reads.
                     </Text>
                   </View>
-                  <Switch
+                  <AppSwitch
                     accessibilityLabel="Emphasize current word"
                     value={accessibility.wordEmphasis}
                     onValueChange={accessibility.set_word_emphasis}
-                    trackColor={{ true: theme.accent }}
                   />
                 </View>
               </>

@@ -1,6 +1,7 @@
+import { AppSwitch } from "../src/components/AppSwitch";
 import { decode_document_bytes } from "../src/documents/textEncoding";
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View, Switch } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -156,7 +157,7 @@ export default function LibraryBackupScreen() {
           </Text>
           <View style={{ gap: 8 }}>
             <Text style={[s.body, { color: theme.text }]}>Use reading preferences from this backup</Text>
-            <Switch
+            <AppSwitch
               accessibilityLabel="Use reading preferences from this backup"
               value={restorePreferences}
               onValueChange={setRestorePreferences}

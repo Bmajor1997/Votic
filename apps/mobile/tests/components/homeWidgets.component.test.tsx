@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
 import Home from "../../app/(tabs)/index";
 import { NotesShelf, RecentShelf } from "../../src/home/HomeWidgets";
@@ -9,6 +9,7 @@ import { FILE_FORMAT_PALETTE, file_type_palette, resolve_file_type } from "../..
 import { home_notes } from "../../src/home/homeModel";
 import { document_widget_tone, widget_palette, WidgetTone } from "../../src/home/widgetDesign";
 import { router } from "../mocks/expoRouter";
+import { make_theme } from "../../src/theme/ThemeProvider";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
 const featured = test_document("featured", "The next chapter", {
@@ -34,33 +35,40 @@ const recent = test_document("recent", "Field Guide", {
 });
 
 describe("Colorful Home cards", () => {
-  it.each([320, 375, 390])("keeps full Continue labels in order at a %s-point phone width", async (width) => {
-    const originalWindow = Dimensions.get("window");
-    const originalScreen = Dimensions.get("screen");
-    try {
-      await act(async () =>
-        Dimensions.set({ window: { ...originalWindow, width, fontScale: 1 }, screen: originalScreen }),
-      );
-      await render_with_providers(<Home />, { documents: [featured], reduceMotion: true });
-      const actions = screen.getByTestId("home-continue-actions");
-      expect(StyleSheet.flatten(actions.props.style).flexDirection).toBe("row");
-      const buttons = screen.getAllByRole("button", { name: /^Continue (Listening|Reading):/ });
-      expect(buttons.map((button) => button.props.accessibilityLabel)).toEqual([
-        "Continue Listening: The next chapter",
-        "Continue Reading: The next chapter",
-      ]);
-      for (const label of ["Continue Listening", "Continue Reading"]) {
-        const text = screen.getByText(label);
-        expect(text.props.numberOfLines).toBeUndefined();
-        expect(text.props.allowFontScaling).not.toBe(false);
-        expect(StyleSheet.flatten(text.props.style).fontSize).toBeGreaterThanOrEqual(14);
+  it.each([320, 375, 390])(
+    "keeps the Listen and Read labels in order at a %s-point phone width",
+    async (width) => {
+      const originalWindow = Dimensions.get("window");
+      const originalScreen = Dimensions.get("screen");
+      try {
+        await act(async () =>
+          Dimensions.set({ window: { ...originalWindow, width, fontScale: 1 }, screen: originalScreen }),
+        );
+        await render_with_providers(<Home />, { documents: [featured], reduceMotion: true });
+        const actions = screen.getByTestId("home-continue-actions");
+        expect(StyleSheet.flatten(actions.props.style).flexDirection).toBe("row");
+        const buttons = screen.getAllByRole("button", { name: /^(Listen|Read): / });
+        expect(buttons.map((button) => button.props.accessibilityLabel)).toEqual([
+          "Listen: The next chapter",
+          "Read: The next chapter",
+        ]);
+        for (const label of ["Listen", "Read"]) {
+          const text = screen.getByText(label);
+          expect(text.props.numberOfLines).toBeUndefined();
+          expect(text.props.allowFontScaling).not.toBe(false);
+          expect(StyleSheet.flatten(text.props.style).fontSize).toBeGreaterThanOrEqual(14);
+        }
+        // The old filler lines are gone; progress is one short line.
+        expect(screen.queryByText("At your saved position")).toBeNull();
+        expect(screen.queryByText("Your story continues here.")).toBeNull();
+        expect(screen.getByText(/^45% · /)).toBeTruthy();
+      } finally {
+        await act(async () => Dimensions.set({ window: originalWindow, screen: originalScreen }));
       }
-    } finally {
-      await act(async () => Dimensions.set({ window: originalWindow, screen: originalScreen }));
-    }
-  });
+    },
+  );
 
-  it("keeps both actions side by side with accessibility text, letting labels wrap instead of cutting them off", async () => {
+  it("lets the Continue buttons wrap with accessibility text instead of cutting labels off", async () => {
     const originalWindow = Dimensions.get("window");
     const originalScreen = Dimensions.get("screen");
     try {
@@ -68,15 +76,15 @@ describe("Colorful Home cards", () => {
         Dimensions.set({ window: { ...originalWindow, width: 320, fontScale: 2 }, screen: originalScreen }),
       );
       await render_with_providers(<Home />, { documents: [featured], reduceMotion: true });
-      expect(StyleSheet.flatten(screen.getByTestId("home-continue-actions").props.style).flexDirection).toBe(
-        "row",
-      );
+      const actions = StyleSheet.flatten(screen.getByTestId("home-continue-actions").props.style);
+      expect(actions.flexDirection).toBe("row");
+      expect(actions.flexWrap).toBe("wrap");
       expect(
         screen
-          .getAllByRole("button", { name: /^Continue (Listening|Reading):/ })
+          .getAllByRole("button", { name: /^(Listen|Read): / })
           .map((button) => button.props.accessibilityLabel),
-      ).toEqual(["Continue Listening: The next chapter", "Continue Reading: The next chapter"]);
-      for (const label of ["Continue Listening", "Continue Reading"]) {
+      ).toEqual(["Listen: The next chapter", "Read: The next chapter"]);
+      for (const label of ["Listen", "Read"]) {
         expect(screen.getByText(label).props.numberOfLines).toBeUndefined();
         expect(screen.getByText(label).props.allowFontScaling).not.toBe(false);
       }
@@ -89,35 +97,34 @@ describe("Colorful Home cards", () => {
     it(`keeps accessible actions and decorative artwork separate in ${mode} mode`, async () => {
       await AsyncStorage.setItem("votic.mobile.theme.v1", JSON.stringify({ appearanceMode: mode }));
       await render_with_providers(<Home />, { documents: [featured, recent], reduceMotion: true });
-      expect(StyleSheet.flatten(screen.getByTestId("home-continue-card").props.style).backgroundColor).toBe(
-        widget_palette(mode === "dark", "chapter").surface,
-      );
-      expect(StyleSheet.flatten(screen.getByTestId("home-week-card").props.style).backgroundColor).toBe(
-        widget_palette(mode === "dark", "activity").surface,
-      );
-      expect(StyleSheet.flatten(screen.getByTestId("home-recent-card").props.style).backgroundColor).toBe(
-        "transparent",
-      );
-      expect(StyleSheet.flatten(screen.getByTestId("note-preview-marker").props.style).backgroundColor).toBe(
-        note_palette(featured).ink,
-      );
+      const theme = make_theme("blue", mode);
+      // One navy featured card; everything else is a neutral card, with no green or colored surfaces.
+      const [continueCard] = screen.getByTestId("home-continue-card").children;
+      expect(typeof continueCard).not.toBe("string");
+      if (typeof continueCard !== "string")
+        expect(StyleSheet.flatten(continueCard.props.style).backgroundColor).toBe(theme.featured);
+      const week = StyleSheet.flatten(screen.getByTestId("home-week-card").props.style);
+      expect(week.backgroundColor).not.toBe(widget_palette(mode === "dark", "activity").surface);
+      expect(
+        StyleSheet.flatten(screen.getByTestId("home-recent-card").props.style).backgroundColor,
+      ).toBeFalsy();
       expect(StyleSheet.flatten(screen.getByTestId("home-preview-paper").props.style).backgroundColor).toBe(
         "#FFFFFF",
       );
-      expect(
-        StyleSheet.flatten(within(screen.getByTestId("home-preview-paper")).getByText(/./).props.style).color,
-      ).toBe("#26344B");
-      const read = screen.getByRole("button", { name: "Continue Reading: The next chapter" });
+      const listen = screen.getByRole("button", { name: "Listen: The next chapter" });
+      expect(StyleSheet.flatten(listen.props.style).backgroundColor).toBe(theme.accent);
+      const read = screen.getByRole("button", { name: "Read: The next chapter" });
       expect(read.props.accessibilityHint).toContain("without audio controls");
       expect(StyleSheet.flatten(read.props.style).minHeight).toBeGreaterThanOrEqual(48);
       expect(
         screen.getByRole("progressbar", { name: "The next chapter progress" }).props.accessibilityValue.now,
       ).toBe(45);
-      expect(screen.getByRole("button", { name: "Open Field Guide" }).props.accessibilityHint).toContain(
-        "30%",
+      // One meta line on each recent file.
+      expect(screen.getByRole("button", { name: "Open Field Guide" }).props.accessibilityHint).toMatch(
+        /^EPUB · 30% · Opened /,
       );
       expect(
-        screen.getByRole("button", { name: /Pinned note. An idea to revisit/ }).props.accessibilityHint,
+        screen.getByRole("button", { name: /Pinned note. A useful thought/ }).props.accessibilityHint,
       ).toBe("Opens the document at this passage");
       for (const artwork of screen.getAllByTestId("home-document-artwork", { includeHiddenElements: true })) {
         expect(artwork.props.importantForAccessibility).toBe("no-hide-descendants");
@@ -161,7 +168,8 @@ describe("Colorful Home cards", () => {
         </>,
       );
       expect(screen.getByText(longTitle).props.numberOfLines).toBeUndefined();
-      expect(screen.getByText("An idea to revisit").props.numberOfLines).toBeUndefined();
+      // At large text the snippet gets an extra line rather than staying clipped at three.
+      expect(screen.getByText("A useful thought.").props.numberOfLines).toBe(4);
       expect(StyleSheet.flatten(screen.getByTestId("home-recent-card").props.style).width).toBeGreaterThan(
         156,
       );
@@ -179,7 +187,7 @@ describe("Colorful Home cards", () => {
     const open = jest.fn();
     const notes = home_notes([featured]);
     await render_with_providers(<NotesShelf notes={notes} on_open={open} />);
-    await fireEvent.press(screen.getByRole("button", { name: /Pinned note. An idea to revisit/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /Pinned note. A useful thought/ }));
     expect(open).toHaveBeenCalledWith(notes[0]);
   });
 });
@@ -239,12 +247,13 @@ describe("Home with an empty library", () => {
     expect(screen.queryByRole("button", { name: "Hide getting started" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Browse documents" })).toBeNull();
     expect(screen.getByText("Go to Documents to upload your first file.")).toBeTruthy();
+    // One compact row, with no motto and no empty dots.
     expect(screen.getByRole("button", { name: /^This week: no reading or listening yet/ })).toBeTruthy();
-    expect(screen.getByText("No activity")).toBeTruthy();
+    expect(screen.getByText("Start listening to build your week")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Recent files" })).toBeTruthy();
     expect(screen.getByText("Your shelf starts here")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Recent notes" })).toBeTruthy();
-    expect(screen.getByText("No notes")).toBeTruthy();
+    expect(screen.getByText("No notes yet")).toBeTruthy();
     // Nothing to see yet, so no "See all".
     expect(screen.queryByRole("button", { name: /^See all/ })).toBeNull();
   });
@@ -276,8 +285,8 @@ describe("Quick Notes on Home", () => {
       ],
     });
     await render_with_providers(<Home />, { documents: [quickNotes, recent] });
-    expect(screen.queryByRole("button", { name: /^Continue (Listening|Reading): Quick Notes/ })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Continue Reading: Field Guide/ }).length).toBe(1);
+    expect(screen.queryByRole("button", { name: /^(Listen|Read): Quick Notes/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Read: Field Guide/ }).length).toBe(1);
     expect(screen.getAllByText("Call the library").length).toBeGreaterThan(0);
   });
 });
@@ -294,7 +303,7 @@ it("previews the saved reading and speech passage without a file icon in Continu
     ],
     reduceMotion: true,
   });
-  expect(screen.getByText("AT YOUR SAVED POSITION")).toBeTruthy();
+  expect(screen.queryByText("AT YOUR SAVED POSITION")).toBeNull();
   expect(screen.getByText("Saved passage here. Following passage.")).toBeTruthy();
   expect(screen.queryByTestId("home-document-artwork", { includeHiddenElements: true })).toBeNull();
 });
@@ -303,12 +312,11 @@ it("shows an honest fallback when the saved location is unavailable", async () =
     documents: [{ ...featured, sentenceIndex: 999 }],
     reduceMotion: true,
   });
-  expect(screen.getByText("DOCUMENT PREVIEW")).toBeTruthy();
   expect(screen.queryByText("AT YOUR SAVED POSITION")).toBeNull();
-  expect(screen.getByRole("button", { name: "Continue Listening: The next chapter" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Listen: The next chapter" })).toBeTruthy();
 });
 
-it("shows retained content as decorative recent-file pages with secondary format labels", async () => {
+it("shows retained content as decorative recent-file pages, with the format in the meta line only", async () => {
   const documents = [
     { ...recent, id: "html", sourceName: "Field Guide.html", plainText: "A real webpage excerpt." },
     { ...recent, id: "pdf", sourceName: "Field Guide.pdf", plainText: "A real PDF excerpt." },
@@ -320,9 +328,8 @@ it("shows retained content as decorative recent-file pages with secondary format
     expect(screen.getByTestId(`home-preview-${kind}`, { includeHiddenElements: true })).toBeTruthy();
   for (const document of documents)
     expect(screen.getByText(document.plainText, { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByText("HTML", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByText("PDF", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByText("EPUB", { includeHiddenElements: true })).toBeTruthy();
+  for (const format of ["HTML", "PDF", "EPUB"])
+    expect(screen.getByText(new RegExp(`^${format} · `))).toBeTruthy();
 });
 it("keeps recent files usable when retained preview text is empty", async () => {
   await render_with_providers(
@@ -343,7 +350,6 @@ it.each(["light", "dark"])(
     expect(
       StyleSheet.flatten(screen.getByText(doc.plainText, { includeHiddenElements: true }).props.style).color,
     ).toBe("#202124");
-    expect(screen.getByText("Text excerpt · reflowed", { includeHiddenElements: true })).toBeTruthy();
   },
 );
 

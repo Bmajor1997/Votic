@@ -1,37 +1,71 @@
-import { editorial } from "../design/editorial";
+import { spacing } from "../design/tokens";
 import { UsageLimitNotice } from "../subscription/UsageLimitNotice";
 import { MotionFeedbackNotice } from "../motion/MotionFeedback";
-import { PropsWithChildren, ReactNode, useCallback, useRef } from "react";
+import { PropsWithChildren, ReactNode, useCallback, useEffect, useRef } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Animated, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  findNodeHandle,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useOptionalWalkthrough } from "../walkthrough/WalkthroughProvider";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { FadingScrollView } from "./FadingScrollView";
-import { PageWordmark } from "./PageWordmark";
+import { ScreenHeader, ScreenHeaderVariant } from "./ScreenHeader";
 import { useDocumentLibrary } from "../documents/DocumentLibraryProvider";
 import { useDocumentTransition } from "../navigation/DocumentTransitionProvider";
 
 export function Screen({
   title,
   children,
+  variant = "tab",
   hideTitle = false,
   titleAction,
   brand,
   floatingAction,
+  on_back,
+  backLabel,
+  backHint,
+  focusTitle = false,
 }: PropsWithChildren<{
   title: string;
+  /** Which header: Home's logo, a main tab's large title, or a pushed screen's back arrow and title. */
+  variant?: ScreenHeaderVariant;
+  /** No header at all, for screens that draw their own. */
   hideTitle?: boolean;
+  /** The page's actions, on the same row as its title. */
   titleAction?: ReactNode;
+  /** Home's logo. */
   brand?: ReactNode;
   floatingAction?: ReactNode;
+  on_back?: () => void;
+  backLabel?: string;
+  backHint?: string;
+  /** Moves screen-reader focus to the title when the page opens (settings pages). */
+  focusTitle?: boolean;
 }>) {
   const { theme } = useVoticTheme();
   const { persistenceError } = useDocumentLibrary();
   const transition = useDocumentTransition();
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
+  const heading = useRef<Text>(null);
+  useEffect(() => {
+    // findNodeHandle isn't supported on web, where the browser keeps focus on its own.
+    if (!focusTitle || Platform.OS === "web") return;
+    const frame = requestAnimationFrame(() => {
+      const handle = heading.current ? findNodeHandle(heading.current) : null;
+      if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [title, focusTitle]);
   // While this screen is showing, the walkthrough can scroll it to bring a control below the fold into view.
   const register_scroller = useOptionalWalkthrough()?.register_scroller;
   useFocusEffect(
@@ -60,10 +94,18 @@ export function Screen({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={[s.brandBar, { borderBottomColor: theme.border }]} accessibilityRole="header">
-            {brand ?? <PageWordmark />}
-            <View style={s.headerIcon} />
-          </View>
+          {!hideTitle ? (
+            <ScreenHeader
+              ref={heading}
+              variant={variant}
+              title={title}
+              brand={brand}
+              actions={titleAction}
+              on_back={on_back}
+              backLabel={backLabel}
+              backHint={backHint}
+            />
+          ) : null}
           {persistenceError ? (
             <View
               accessible
@@ -73,14 +115,6 @@ export function Screen({
             >
               <Ionicons name="warning-outline" size={20} color={theme.accent} />
               <Text style={[s.warningText, { color: theme.text }]}>{persistenceError}</Text>
-            </View>
-          ) : null}
-          {!hideTitle ? (
-            <View style={s.titleRow}>
-              <Text accessibilityRole="header" style={[s.title, { color: theme.text }]}>
-                {title}
-              </Text>
-              {titleAction}
             </View>
           ) : null}
           {children}
@@ -94,26 +128,17 @@ export function Screen({
 }
 const s = StyleSheet.create({
   safe: { flex: 1 },
-  contentWithFloatingAction: { paddingBottom: 110 },
+  // Room for the last row to scroll fully clear of a floating button (56 tall, 20 from the bottom).
+  contentWithFloatingAction: { paddingBottom: 120 },
   content: {
-    paddingHorizontal: 20,
-    paddingBottom: 36,
-    gap: 24,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.section,
+    gap: spacing.sectionGap,
     width: "100%",
     maxWidth: 760,
     alignSelf: "center",
   },
-  brandBar: {
-    borderBottomWidth: 0,
-    paddingBottom: 4,
-    minHeight: 64,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  headerIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  title: { ...editorial, fontSize: 34, lineHeight: 42, flexShrink: 1 },
   warning: {
     borderWidth: 1,
     borderRadius: 12,

@@ -1,3 +1,4 @@
+import { can_submit_question } from "../src/voice/questionSubmission";
 import { DocumentCover } from "../src/components/DocumentCover";
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { useReaderMotion } from "../src/motion/useReaderMotion";
@@ -62,10 +63,14 @@ import { RevealingText } from "../src/components/RevealingText";
 import { useWebAutoGrow } from "../src/components/useWebAutoGrow";
 import type { TextRevealFrame } from "../src/components/textReveal";
 import { VoiceRecordingArea } from "../src/components/VoiceRecordingArea";
-import { KeyboardDictationButton, type VoiceInputPhase } from "../src/components/KeyboardDictationButton";
+import {
+  KeyboardDictationButton,
+  NO_SPEECH_MESSAGE,
+  type DictationControls,
+  type VoiceInputPhase,
+} from "../src/components/KeyboardDictationButton";
 import { voice_error_text } from "../src/voice/voiceErrorText";
 import { AIResponse, AIThinking } from "../src/components/AIResponse";
-import { SendArrow } from "../src/components/SendArrow";
 import { useQuickNoteEditor } from "../src/notes/useQuickNoteEditor";
 import { conversation_summary_request, CONVERSATION_SUMMARY_PROMPT } from "../src/ask/conversationSummary";
 import { useAnswerListening } from "../src/ask/useAnswerListening";
@@ -242,11 +247,23 @@ function ReaderContent() {
   // 0 is the Reader alone, 1 is the panel fully up; opening and closing are the same animation reversed.
   const [askProgress] = useState(() => new Animated.Value(0));
   const [askQuestion, setAskQuestion] = useState("");
-  const [askVoiceReveal, setAskVoiceReveal] = useState<TextRevealFrame | null>(null);
-  const [askVoicePhase, setAskVoicePhase] = useState<VoiceInputPhase>("idle");
-  const [askVoiceLevel, setAskVoiceLevel] = useState({ value: 0, at: 0 });
-  const [askVoiceError, setAskVoiceError] = useState("");
-  const askVoiceBusy = !["idle", "error"].includes(askVoicePhase);
+  const {
+    askVoiceReveal,
+    setAskVoiceReveal,
+    askVoicePhase,
+    setAskVoicePhase,
+    askVoiceLevel,
+    setAskVoiceLevel,
+    askVoiceError,
+    setAskVoiceError,
+    askVoiceBusy,
+    askVoiceCounting,
+    setAskVoiceCounting,
+  } = useAskVoicePresentation();
+  const askDictation = useRef<DictationControls | null>(null);
+  /** Whether narration should resume after the next voice question in this Ask session. */
+  const pausedForVoice = useRef(false);
+  const [voicePausedNote, setVoicePausedNote] = useState(false);
   const answerListening = useAnswerListening(
     activeId || "",
     askOpen && !askClosing && !askVoiceBusy,
@@ -312,7 +329,7 @@ function ReaderContent() {
   // What applies to the whole conversation sits in the header's menu rather than under the answers.
   // Summaries cover both sides of the conversation; Quick notes opens the Notes editor.
   const conversationActions: AskConversationAction[] = [
-    { label: "Quick notes", icon: "create-outline", on_press: quickNote.open_quick_note },
+    { label: "Quick notes", icon: "create-outline", opens_sheet: true, on_press: quickNote.open_quick_note },
     {
       label: "Summarize",
       icon: "sparkles-outline",
@@ -532,6 +549,7 @@ function ReaderContent() {
   function open_ask_votic() {
     if (askPhase === "opening" || askPhase === "open") return;
     onboarding.mark_tip_seen("reader-ask");
+    pausedForVoice.current = playing;
     void stop();
     if (accessibility.reduceMotion) {
       askProgress.stopAnimation();
@@ -554,6 +572,8 @@ function ReaderContent() {
     setAskPhase("closing");
   }
   function finish_ask_close() {
+    pausedForVoice.current = false;
+    setVoicePausedNote(false);
     askProgress.stopAnimation();
     askProgress.setValue(0);
     setAskPhase("closed");
@@ -564,18 +584,21 @@ function ReaderContent() {
 
   // Android can deliver Return twice before React re-renders, so a ref (not state) blocks a second send at once.
   const askLock = useRef(false);
-  async function send_ask_votic() {
+  /** Sends the typed question, or `spoken`: the words a voice question just put in the box. */
+  async function send_ask_votic(spoken?: string) {
     if (askLock.current) return;
     askLock.current = true;
     try {
-      await submit_ask_question();
+      await submit_ask_question(spoken);
     } finally {
       askLock.current = false;
     }
   }
-  async function submit_ask_question() {
-    const clean = askQuestion.trim();
-    if (!clean || askSending || summarizing || askVoiceBusy || !activeDocument) return;
+  async function submit_ask_question(spoken?: string) {
+    const clean = (spoken ?? askQuestion).trim();
+    // A spoken question arrives as the microphone finishes, before its "done" has reached this screen.
+    if (!can_submit_question(clean, askSending || summarizing, askVoiceBusy, spoken) || !activeDocument)
+      return;
     Keyboard.dismiss();
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
@@ -1832,7 +1855,7 @@ function ReaderContent() {
                         <UsageLimitNoticeCard {...usageLimitNotice} />
                       </ScrollView>
                     ) : null}
-                    {askVoiceError ? (
+                    {askVoiceError && askVoiceError !== NO_SPEECH_MESSAGE ? (
                       <Text
                         accessibilityRole="alert"
                         accessibilityLiveRegion="polite"
@@ -1862,6 +1885,13 @@ function ReaderContent() {
                             phase={askVoicePhase}
                             level={askVoiceLevel.value}
                             sampleTime={askVoiceLevel.at}
+                            counting={askVoiceCounting}
+                            note={voicePausedNote ? "Paused while you speak" : undefined}
+                            on_cancel={() =>
+                              askVoiceCounting
+                                ? askDictation.current?.stop_countdown()
+                                : askDictation.current?.cancel()
+                            }
                           />
                         </View>
                       ) : askVoiceReveal && askVoicePhase === "reviewing" ? (
@@ -1883,7 +1913,11 @@ function ReaderContent() {
                           onChangeText={setAskQuestion}
                           // Short enough to fit on one line beside the buttons before a conversation starts.
                           placeholder={
-                            hasAskConversation ? "Ask Votic about this document…" : "Ask a question…"
+                            askVoiceError === NO_SPEECH_MESSAGE
+                              ? NO_SPEECH_MESSAGE
+                              : hasAskConversation
+                                ? "Ask Votic about this document…"
+                                : "Ask a question…"
                           }
                           placeholderTextColor={theme.mutedText}
                           multiline
@@ -1903,10 +1937,21 @@ function ReaderContent() {
                         key={activeId}
                         active={!askClosing}
                         value={askQuestion}
+                        controls={askDictation}
+                        hands_free={accessibility.handsFreeSend}
+                        on_countdown_change={setAskVoiceCounting}
                         on_phase_change={(phase) => {
                           if (phase === "starting") {
+                            // Reading pauses while the person speaks and resumes from the same spot afterwards.
+                            pausedForVoice.current ||= playing;
+                            setVoicePausedNote(pausedForVoice.current);
                             void answerListening.stop();
                             void stop();
+                          }
+                          if ((phase === "idle" || phase === "error") && pausedForVoice.current) {
+                            pausedForVoice.current = false;
+                            setVoicePausedNote(false);
+                            speak();
                           }
                           setAskVoicePhase(phase);
                         }}
@@ -1916,25 +1961,9 @@ function ReaderContent() {
                         onChangeText={setAskQuestion}
                         onFocus={() => askInputRef.current?.focus()}
                         disabled={askSending || summarizing}
+                        sending={askSending}
+                        on_send={(spoken) => void send_ask_votic(spoken)}
                       />
-                      {!showAskRecording && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel="Send question"
-                          disabled={!askQuestion.trim() || askSending || askVoiceBusy}
-                          accessibilityState={{ disabled: !askQuestion.trim() || askSending || askVoiceBusy }}
-                          onPress={() => void send_ask_votic()}
-                          style={[
-                            s.askSend,
-                            {
-                              backgroundColor: theme.accent,
-                              opacity: !askQuestion.trim() || askSending || askVoiceBusy ? 0.45 : 1,
-                            },
-                          ]}
-                        >
-                          <SendArrow busy={askSending} />
-                        </Pressable>
-                      )}
                     </View>
                   </Animated.View>
                 ) : null}
@@ -2130,7 +2159,6 @@ const s = StyleSheet.create({
     fontSize: 14,
   },
   askComposerTall: { borderRadius: 24, alignItems: "flex-end", paddingVertical: 2 },
-  askSend: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   dock: {
     borderWidth: 1,
     borderRadius: radii.sheet,
@@ -2204,3 +2232,25 @@ const s = StyleSheet.create({
   rateText: { fontSize: 11, fontWeight: "700" },
   toolRow: { borderTopWidth: 1, flexDirection: "row", padding: 2 },
 });
+
+function useAskVoicePresentation() {
+  const [askVoiceReveal, setAskVoiceReveal] = useState<TextRevealFrame | null>(null);
+  const [askVoicePhase, setAskVoicePhase] = useState<VoiceInputPhase>("idle");
+  const [askVoiceLevel, setAskVoiceLevel] = useState({ value: 0, at: 0 });
+  const [askVoiceError, setAskVoiceError] = useState("");
+  const askVoiceBusy = !["idle", "error"].includes(askVoicePhase);
+  const [askVoiceCounting, setAskVoiceCounting] = useState(false);
+  return {
+    askVoiceReveal,
+    setAskVoiceReveal,
+    askVoicePhase,
+    setAskVoicePhase,
+    askVoiceLevel,
+    setAskVoiceLevel,
+    askVoiceError,
+    setAskVoiceError,
+    askVoiceBusy,
+    askVoiceCounting,
+    setAskVoiceCounting,
+  };
+}

@@ -48,23 +48,21 @@ it("finishes laying down the answer, fully inked, and clears the generating stat
   expect(parts("One two three.")).toEqual({ inked: "One two three.", hidden: "" });
   expect(screen.queryByRole("button", { name: "Show full response" })).toBeNull();
 });
-it("writes with the status where the thinking word was, then melts it and shows the source chip there", async () => {
+it("writes with the status where the thinking word was, then fades it and shows the source chip there", async () => {
   await render_with_providers(<AIResponse text="An answer with a source." header={<Text>Passage 4</Text>} />);
-  expect(screen.getByText("Writing")).toBeTruthy();
+  expect(screen.getByLabelText("Votic is writing an answer")).toBeTruthy();
   // The chip waits until the answer is written, so "Writing" never has anything above or below it to jump past.
   expect(screen.queryByText("Passage 4")).toBeNull();
-  await act(async () => jest.advanceTimersByTime(3000));
-  // Done: "Writing" melts away letter by letter rather than vanishing.
-  expect(screen.getByTestId("ai-status-melting", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.queryByText("Passage 4")).toBeNull();
-  await act(async () => jest.advanceTimersByTime(1500));
-  expect(screen.queryByTestId("ai-status-melting", { includeHiddenElements: true })).toBeNull();
+  await act(async () => jest.advanceTimersByTime(2600));
+  // Done: the label fades away in place, then the chip takes its row.
+  await act(async () => jest.advanceTimersByTime(600));
+  expect(screen.queryByTestId("shimmer-status-label")).toBeNull();
   expect(screen.getByText("Passage 4")).toBeTruthy();
   // The chip sits above the answer.
   const tree = JSON.stringify(screen.toJSON());
   expect(tree.indexOf('"Passage 4"')).toBeLessThan(tree.indexOf("An answer"));
 });
-it("turns the previous status word into Writing when the answer's row replaces the thinking row", async () => {
+it("turns the previous status word into Writing in place when the answer's row replaces the thinking row", async () => {
   function Conversation() {
     const [answered, setAnswered] = useState(false);
     return (
@@ -77,15 +75,15 @@ it("turns the previous status word into Writing when the answer's row replaces t
     );
   }
   await render_with_providers(<Conversation />);
-  const before = screen.getByLabelText(/Reading|Thinking|Finding/).props.accessibilityLabel as string;
+  expect(screen.getByLabelText("Votic is reading your document")).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Answer" }));
-  // Both words are drawn, crossing in the same place, until the change finishes.
-  expect(screen.getByLabelText("Writing")).toBeTruthy();
-  const letters = JSON.stringify(screen.toJSON());
-  expect(letters).toContain(`"${Array.from(before)[0]}"`);
-  expect(letters).toContain('"W"');
-  await act(async () => jest.advanceTimersByTime(1000));
-  expect(screen.getByText("Writing")).toBeTruthy();
+  // One label, announced once: the old word only slides away as a hidden echo while "Writing" rises in its place.
+  expect(screen.getAllByTestId("shimmer-status-label")).toHaveLength(1);
+  expect(screen.getByLabelText("Votic is writing an answer")).toBeTruthy();
+  expect(screen.queryByLabelText("Votic is reading your document")).toBeNull();
+  expect(JSON.stringify(screen.toJSON())).toContain('"Reading"');
+  await act(async () => jest.advanceTimersByTime(400));
+  expect(screen.getByLabelText("Votic is writing an answer")).toBeTruthy();
 });
 it("shows complete text immediately with reduced motion", async () => {
   await render_with_providers(<AIResponse text="A complete answer." />, { reduceMotion: true });
@@ -96,7 +94,7 @@ it("offers an accessible native voice input control", async () => {
   await render_with_providers(
     <KeyboardDictationButton value="" onChangeText={jest.fn()} onFocus={jest.fn()} />,
   );
-  expect(screen.getByRole("button", { name: "Start voice input" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Ask by voice" })).toBeTruthy();
 });
 it("forms the newest letters out of see-through light and settles older ones into the text color", () => {
   const text = "#202124",
@@ -111,18 +109,18 @@ it("forms the newest letters out of see-through light and settles older ones int
   expect(alpha).toBeLessThan(128);
   expect(edge_color(text, violet, light, 0.5, 0.5)).not.toBe(edge_color(text, violet, light, 0.5, 0));
 });
-it("keeps the melting word at the left and gives the chip the Writing row's height, so the answer never moves", async () => {
+it("keeps the status at the left and gives the chip the Writing row's height, so the answer never moves", async () => {
   await render_with_providers(<AIResponse text="Short." header={<Text>Passage 2</Text>} />);
-  await act(async () => jest.advanceTimersByTime(3000));
-  const melting = screen.getByTestId("ai-status-melting", { includeHiddenElements: true });
-  // No horizontal centering anywhere above the melting word.
-  let node = melting.parent;
+  const label = screen.getByTestId("shimmer-status-label");
+  // No horizontal centering anywhere above the status word.
+  let node = label.parent;
   while (node) {
     const flat = StyleSheet.flatten(node.props.style) ?? {};
     if (flat.flexDirection === "row") expect(flat.justifyContent).toBeUndefined();
     node = node.parent;
   }
-  await act(async () => jest.advanceTimersByTime(1500));
+  await act(async () => jest.advanceTimersByTime(3000));
+  await act(async () => jest.advanceTimersByTime(600));
   // The chip's slot, between it and the answer, has the Writing row's 48-point height.
   let slot = screen.getByText("Passage 2").parent;
   const heights: unknown[] = [];

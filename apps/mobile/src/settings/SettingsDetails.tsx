@@ -1,3 +1,4 @@
+import { AppSwitch } from "../components/AppSwitch";
 import { LibraryToolsSettings } from "./LibraryToolsSettings";
 import { PrivacySettings } from "./PrivacySettings";
 import { StorageSettings } from "./StorageSettings";
@@ -11,20 +12,20 @@ import { VOTIC_GUIDE_SOURCE_NAME, VOTIC_GUIDE_TEXT } from "../onboarding/voticGu
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { PropsWithChildren, useState, useRef } from "react";
-import { AccessibilityInfo, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { AccessibilityInfo, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   useAccessibilityPreferences,
   ReadingSpacing,
   TextSize,
 } from "../accessibility/AccessibilityProvider";
-import { controlSizes, radii, spacing, typography } from "../design/tokens";
+import { card, controlSizes, radii, spacing, type, typography } from "../design/tokens";
+import { reader_type } from "../reader/readerText";
 import { useOnboarding } from "../onboarding/OnboardingProvider";
 import { PersonalizationQuestions } from "../onboarding/PersonalizationQuestions";
 import { EXPLANATION_STYLES, useVoticPurpose } from "../personalization/PurposeProvider";
 import { accentColors, AccentName, AppearanceMode, useVoticTheme } from "../theme/ThemeProvider";
 import { LearnVoticSettings } from "../walkthrough/LearnVoticSettings";
 import { AccountSettings } from "./AccountSettings";
-import { PolicyLinks } from "./PolicyLinks";
 import {
   SETTINGS_CATEGORIES,
   SettingsCategory,
@@ -53,7 +54,7 @@ function Choices<T extends string>({
   on_select,
 }: {
   title: string;
-  options: { value: T; label: string; accessibleLabel?: string }[];
+  options: { value: T; label: string; accessibleLabel?: string; detail?: string }[];
   selected: T;
   on_select: (value: T) => void;
 }) {
@@ -69,6 +70,7 @@ function Choices<T extends string>({
           key={item.value}
           accessibilityRole="radio"
           accessibilityLabel={item.accessibleLabel ?? item.label}
+          accessibilityHint={item.detail}
           accessibilityState={{ checked: selected === item.value }}
           onPress={() => {
             on_select(item.value);
@@ -84,7 +86,12 @@ function Choices<T extends string>({
             },
           ]}
         >
-          <Text style={[s.control, { color: theme.text }]}>{item.label}</Text>
+          <View style={s.copy}>
+            <Text style={[s.controlLabel, { color: theme.text }]}>{item.label}</Text>
+            {item.detail ? (
+              <Text style={[s.optionDetail, { color: theme.mutedText }]}>{item.detail}</Text>
+            ) : null}
+          </View>
           <Ionicons
             name={selected === item.value ? "checkmark-circle" : "ellipse-outline"}
             size={23}
@@ -114,10 +121,10 @@ function Toggle({
   return (
     <View style={[s.toggle, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <View style={s.copy}>
-        <Text style={[s.control, { color: theme.text }]}>{label}</Text>
-        <Text style={[s.detail, { color: theme.mutedText }]}>{detail}</Text>
+        <Text style={[s.controlLabel, { color: theme.text }]}>{label}</Text>
+        <Text style={[s.optionDetail, { color: theme.mutedText }]}>{detail}</Text>
       </View>
-      <Switch
+      <AppSwitch
         accessibilityRole="switch"
         accessibilityLabel={label}
         accessibilityHint={detail}
@@ -197,11 +204,34 @@ function AppearanceSettings() {
   );
 }
 
+/** A short sample in the Reader's own type, so text size and spacing changes show as they're made. */
+function ReadingPreview() {
+  const a = useAccessibilityPreferences();
+  const { theme } = useVoticTheme();
+  const style = reader_type(a.textSize, a.readingSpacing, a.readerFont, a.textSpacing);
+  return (
+    <View
+      testID="reading-preview"
+      accessible
+      accessibilityLabel={`Preview: ${TEXT_SIZE_LABELS[a.textSize]} text, ${SPACING_LABELS[a.readingSpacing]} spacing`}
+      accessibilityLiveRegion="polite"
+      style={[s.preview, { borderColor: theme.border, backgroundColor: theme.surface }]}
+    >
+      <Text style={[s.previewLabel, { color: theme.mutedText }]}>PREVIEW</Text>
+      <Text style={[style, { color: theme.text }]}>
+        The library was quiet that morning. She opened the old notebook and began to read, one careful line at
+        a time.
+      </Text>
+    </View>
+  );
+}
+
 function ReadingSettings() {
   const a = useAccessibilityPreferences();
   const { names: voiceNames } = useDeviceVoices();
   return (
     <>
+      <ReadingPreview />
       <Section title="Text size" detail="Set a comfortable size for reading.">
         <Choices<TextSize>
           title="Text size"
@@ -226,32 +256,36 @@ function ReadingSettings() {
           ]}
         />
       </Section>
-      <Section title="Listening">
+      <Section title="Voice">
         <SettingsGroup>
           <SettingsRow
             label="Voice"
-            detail={`${current_voice_name(voiceNames, a.voiceIdentifier)}. Hear and choose from the voices on this device.`}
-            hint="Opens the list of voices, where you can preview and choose one"
+            detail={current_voice_name(voiceNames, a.voiceIdentifier)}
+            hint="Opens the list of voices on this device, where you can preview and choose one"
             icon="person-circle-outline"
             on_press={() => router.push("/voices")}
           />
+          <SettingsRow
+            separated
+            label="Pronunciation dictionary"
+            detail="Names, acronyms, and terms"
+            hint="Teach Votic how to pronounce words and names"
+            icon="language-outline"
+            on_press={() => router.push("/pronunciations")}
+          />
         </SettingsGroup>
+      </Section>
+      <Section title="Highlight while listening" detail="Choose what lights up as Votic reads aloud.">
         <Choices
-          title="Spoken-text highlight"
+          title="Highlight while listening"
           selected={a.highlightMode}
           on_select={a.set_highlight_mode}
           options={[
-            { value: "off", label: "Off" },
-            { value: "sentence", label: "Sentence" },
-            { value: "word", label: "Word" },
-            { value: "both", label: "Both" },
+            { value: "off", label: "Off", detail: "No highlight. Just listen." },
+            { value: "sentence", label: "Sentence", detail: "The sentence being read is highlighted." },
+            { value: "word", label: "Word", detail: "Each word lights up as it's spoken." },
+            { value: "both", label: "Both", detail: "The sentence, with the current word inside it." },
           ]}
-        />
-        <Toggle
-          label="Sentence flow"
-          detail="Automatically scroll to follow the narration. Turn off to move the page yourself."
-          value={a.sentenceFlow}
-          on_change={a.set_sentence_flow}
         />
         <Toggle
           label="Emphasize current word"
@@ -259,15 +293,20 @@ function ReadingSettings() {
           value={a.wordEmphasis}
           on_change={a.set_word_emphasis}
         />
-        <SettingsGroup>
-          <SettingsRow
-            label="Pronunciation dictionary"
-            detail="Teach Votic how to say names, acronyms, and technical terms."
-            hint="Teach Votic how to pronounce words and names"
-            icon="language-outline"
-            on_press={() => router.push("/pronunciations")}
-          />
-        </SettingsGroup>
+        <Toggle
+          label="Sentence flow"
+          detail="Scroll to follow the narration."
+          value={a.sentenceFlow}
+          on_change={a.set_sentence_flow}
+        />
+      </Section>
+      <Section title="Voice questions">
+        <Toggle
+          label="Hands-free sending"
+          detail="Send your spoken question after a short pause."
+          value={a.handsFreeSend}
+          on_change={a.set_hands_free_send}
+        />
       </Section>
     </>
   );
@@ -480,21 +519,25 @@ export function SettingsDetailScreen({ category }: { category: SettingsCategory 
           This settings category is unavailable. Return to Settings to choose another category.
         </Text>
       )}
-      {category !== "privacy" ? <PolicyLinks /> : null}
     </SettingsPage>
   );
 }
 
 const s = StyleSheet.create({
   section: { gap: spacing.md },
-  heading: { ...typography.sectionTitle },
-  detail: { fontSize: 14, lineHeight: 21 },
-  choices: { borderWidth: 1, borderRadius: radii.md, overflow: "hidden" },
+  heading: { ...type.sectionTitle },
+  detail: { ...type.body, fontSize: 14, lineHeight: 20, marginTop: -spacing.sm },
+  choices: { borderWidth: 1, borderRadius: radii.card, overflow: "hidden" },
+  preview: { ...card, gap: spacing.sm },
+  previewLabel: { ...type.eyebrow },
   choice: { minHeight: 56, padding: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md },
   control: { ...typography.control, flex: 1 },
+  controlLabel: { ...typography.control },
+  // A line under an option or switch; unlike a section's detail, it sits right under its own label.
+  optionDetail: { ...type.body, fontSize: 14, lineHeight: 20 },
   toggle: {
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.card,
     padding: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
@@ -511,7 +554,7 @@ const s = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
     borderWidth: 2,
-    borderRadius: radii.md,
+    borderRadius: radii.card,
     alignItems: "center",
     gap: spacing.sm,
   },

@@ -49,12 +49,12 @@ const close_note = () => act(async () => fireEvent.press(screen.getByRole("butto
 describe("returning from a note", () => {
   it("a note opened from Home returns to Home", async () => {
     const app = await open_app("/");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Groceries\./ })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Groceries body\./ })));
     expect(app.pathname()).toBe("/notes");
-    expect(await screen.findByText("Groceries body")).toBeTruthy();
+    expect((await screen.findAllByText("Groceries body")).length).toBeGreaterThan(0);
     await close_note();
     expect(app.pathname()).toBe("/");
-    expect(screen.getByRole("button", { name: /^Call the dentist\./ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Call the dentist body\./ })).toBeTruthy();
   });
 
   it("a note opened from Notes returns to Notes", async () => {
@@ -70,7 +70,7 @@ describe("returning from a note", () => {
 
   it("a direct link or cold start to a note closes into Notes", async () => {
     const app = await open_app("/notes?note=q-call&notebook=quick");
-    expect(await screen.findByText("Call the dentist body")).toBeTruthy();
+    expect((await screen.findAllByText("Call the dentist body")).length).toBeGreaterThan(0);
     await close_note();
     expect(app.pathname()).toBe("/notes");
   });

@@ -1,10 +1,9 @@
-import { editorial } from "../design/editorial";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { ComponentProps, PropsWithChildren, useEffect, useRef } from "react";
-import { AccessibilityInfo, findNodeHandle, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ComponentProps, PropsWithChildren } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Screen } from "../components/Screen";
-import { controlSizes, radii, spacing, typography } from "../design/tokens";
+import { card, radii, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
 export const SETTINGS_CATEGORIES = {
@@ -43,6 +42,7 @@ export function SettingsRow({
   const { theme } = useVoticTheme();
   return (
     <Pressable
+      testID="settings-row"
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -58,8 +58,8 @@ export function SettingsRow({
         },
       ]}
     >
-      <View style={[s.icon, { backgroundColor: theme.brandTint }]}>
-        <Ionicons name={icon} size={23} color={theme.accentText} accessible={false} />
+      <View style={[s.icon, { backgroundColor: theme.surfaceMuted }]}>
+        <Ionicons name={icon} size={22} color={theme.text} accessible={false} />
       </View>
       <View style={s.copy}>
         <Text style={[s.rowTitle, { color: theme.text }]}>{label}</Text>
@@ -79,9 +79,7 @@ export function SettingsGroup({ children, title }: PropsWithChildren<{ title?: s
           {title}
         </Text>
       ) : null}
-      <View style={[s.card, theme.elevation, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {children}
-      </View>
+      <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>{children}</View>
     </View>
   );
 }
@@ -98,38 +96,15 @@ export function SettingsPage({
   backLabel?: string;
   backHint?: string;
 }>) {
-  const { theme } = useVoticTheme();
-  const heading = useRef<Text>(null);
-  useEffect(() => {
-    // findNodeHandle isn't supported on web, where the browser keeps focus on its own.
-    if (Platform.OS === "web") return;
-    const frame = requestAnimationFrame(() => {
-      const handle = heading.current ? findNodeHandle(heading.current) : null;
-      if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [title]);
   return (
-    <Screen title={title} hideTitle>
-      <View style={s.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={backLabel}
-          accessibilityHint={backHint}
-          onPress={
-            on_back ?? (() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/settings")))
-          }
-          style={({ pressed }) => [
-            s.back,
-            { backgroundColor: pressed ? theme.surfaceMuted : theme.brandTint },
-          ]}
-        >
-          <Ionicons name="chevron-back" size={25} color={theme.accentText} accessible={false} />
-        </Pressable>
-        <Text ref={heading} accessibilityRole="header" style={[s.title, { color: theme.text }]}>
-          {title}
-        </Text>
-      </View>
+    <Screen
+      title={title}
+      variant="pushed"
+      focusTitle
+      backLabel={backLabel}
+      backHint={backHint}
+      on_back={on_back ?? (() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/settings")))}
+    >
       {children}
     </Screen>
   );
@@ -137,26 +112,17 @@ export function SettingsPage({
 
 const s = StyleSheet.create({
   group: { gap: spacing.sm },
-  eyebrow: { ...typography.eyebrow, paddingHorizontal: spacing.xs },
-  card: { borderWidth: 1, borderRadius: radii.lg, overflow: "hidden" },
-  row: { minHeight: 84, padding: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  eyebrow: { ...type.eyebrow, paddingHorizontal: spacing.xs },
+  card: { borderWidth: card.borderWidth, borderRadius: card.borderRadius, overflow: "hidden" },
+  row: { minHeight: 72, padding: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md },
   icon: {
-    width: controlSizes.minimumTouch,
-    height: controlSizes.minimumTouch,
-    borderRadius: radii.md,
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
     alignItems: "center",
     justifyContent: "center",
   },
-  copy: { flex: 1, gap: spacing.xs },
-  rowTitle: { ...typography.control },
-  detail: { fontSize: 14, lineHeight: 21 },
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  back: {
-    width: controlSizes.minimumTouch,
-    height: controlSizes.minimumTouch,
-    borderRadius: radii.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { ...editorial, fontSize: 30, lineHeight: 38, flex: 1 },
+  copy: { flex: 1, gap: 2 },
+  rowTitle: { ...type.label, fontSize: 16 },
+  detail: { ...type.meta, fontSize: 14, lineHeight: 20, fontWeight: "400" },
 });

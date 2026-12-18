@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
-import { AIStatus } from "../../components/AIResponse";
+import { ShimmerStatusLabel } from "../../components/ShimmerStatusLabel";
 import { controlSizes, radii, spacing, typography } from "../../design/tokens";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import { time_spent_label } from "../readerText";
@@ -305,7 +305,7 @@ function SummarySection({
   if (summary.status === "loading")
     return (
       <View style={[s.summaryBox, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
-        <AIStatus label="Summarizing" />
+        <ShimmerStatusLabel label="Summarizing" />
       </View>
     );
   if (summary.status === "error")

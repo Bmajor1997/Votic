@@ -6,7 +6,6 @@ import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvi
 import { MOTION } from "../motion/motionSpec";
 import { split_passages } from "../documents/passages";
 import { VoticDocument } from "../documents/types";
-import { darkCards } from "../design/cardPalette";
 import { editorial } from "../design/editorial";
 import { saved_excerpt } from "./savedExcerpt";
 
@@ -63,8 +62,7 @@ export function ContinuePreview({ document }: { document: VoticDocument }) {
     [passages, document.sentenceIndex, document.wordIndex],
   );
   return (
-    <View testID="home-position-preview" style={[s.preview, { width: width <= 350 ? 104 : 132 }]}>
-      <Text style={s.label}>{excerpt ? "AT YOUR SAVED POSITION" : "DOCUMENT PREVIEW"}</Text>
+    <View testID="home-position-preview" style={[s.preview, { width: width <= 350 ? 76 : 88 }]}>
       <View style={s.sheets}>
         <Animated.View
           testID="home-preview-paper"
@@ -84,7 +82,7 @@ export function ContinuePreview({ document }: { document: VoticDocument }) {
             },
           ]}
         >
-          <Text numberOfLines={fontScale > 1.3 ? 5 : 7} style={[s.excerpt, { color: paper.text }]}>
+          <Text numberOfLines={fontScale > 1.3 ? 5 : 6} style={[s.excerpt, { color: paper.text }]}>
             {excerpt || "Open this document to pick up where you left off."}
           </Text>
         </Animated.View>
@@ -94,20 +92,13 @@ export function ContinuePreview({ document }: { document: VoticDocument }) {
 }
 const s = StyleSheet.create({
   preview: { flexShrink: 0, gap: 8 },
-  label: { color: darkCards.chapter.detail, fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
-  sheets: { paddingRight: 4, paddingBottom: 5 },
+  sheets: {},
   page: {
-    minHeight: 184,
+    minHeight: 112,
     borderWidth: 1,
-    borderRadius: 3,
-    paddingHorizontal: 12,
-    paddingVertical: 15,
-    gap: 9,
-    shadowColor: "#060F20",
-    shadowOpacity: 0.18,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 9,
   },
-  excerpt: { ...editorial, fontSize: 12, lineHeight: 18, letterSpacing: 0 },
+  excerpt: { ...editorial, fontSize: 9, lineHeight: 13, letterSpacing: 0 },
 });

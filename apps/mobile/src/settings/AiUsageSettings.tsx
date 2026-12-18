@@ -25,24 +25,27 @@ import { useVoticTheme } from "../theme/ThemeProvider";
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; usage: AiUsage };
 
 /** Server-reported usage for the signed-in account; refreshed on foregrounding, store changes and finished AI requests. */
-function useAiUsage() {
+export function useAiUsage() {
   const { entitlement } = useSubscription();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const generation = useRef(0);
   const refresh = useCallback(() => {
     const token = ++generation.current;
-    ai_usage().then(
-      (usage) => {
-        if (token === generation.current) setLoad({ state: "ready", usage });
-      },
-      (error: unknown) => {
-        if (token === generation.current)
-          setLoad({
-            state: "error",
-            message: error instanceof Error ? error.message : "Votic couldn't load your AI usage.",
-          });
-      },
-    );
+    // A failure while starting the request is shown the same way as a failed request, never as a crash.
+    Promise.resolve()
+      .then(() => ai_usage())
+      .then(
+        (usage) => {
+          if (token === generation.current) setLoad({ state: "ready", usage });
+        },
+        (error: unknown) => {
+          if (token === generation.current)
+            setLoad({
+              state: "error",
+              message: error instanceof Error ? error.message : "Votic couldn't load your AI usage.",
+            });
+        },
+      );
   }, []);
   // A renewal, expiry or refund reported by the store reloads from the server.
   useEffect(refresh, [refresh, entitlement.status, entitlement.expiresAt]);

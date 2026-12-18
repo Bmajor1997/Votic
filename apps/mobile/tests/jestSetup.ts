@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { reset_account_deletion_state } from "../src/storage/accountDeletion";
 import { beforeEach, jest } from "@jest/globals";
-import { forget_status_word } from "../src/components/StatusWordMotion";
+import { forget_status_word } from "../src/components/ShimmerStatusLabel";
 import { fakeAuth } from "./mocks/authBackend";
 import { reset_expo_router_mock } from "./mocks/expoRouter";
 import { fakeScanPhotos } from "./mocks/scanDraftFiles";
@@ -14,7 +14,13 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 jest.mock("../src/documents/scanDraftFiles", () => require("./mocks/scanDraftFiles"));
 jest.mock("expo-router", () => require("./mocks/expoRouter"));
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+}));
 jest.mock("expo-audio", () => ({
+  // Not yet granted, but the system may still ask, so tests go through the request as before.
+  getRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
   requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
   setAudioModeAsync: jest.fn(async () => {}),
   useAudioStream: jest.fn(() => ({

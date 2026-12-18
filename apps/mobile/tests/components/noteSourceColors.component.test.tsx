@@ -27,29 +27,33 @@ const documents = sources.map((source, i) =>
 );
 
 describe("Notes inherit source identity", () => {
-  it.each(["light", "dark"])("keeps source colors on Home and notebook previews in %s mode", async (mode) => {
-    await AsyncStorage.setItem("votic.mobile.theme.v1", JSON.stringify({ appearanceMode: mode }));
-    const open = jest.fn();
-    await render_with_providers(
-      <>
-        <NotesShelf notes={documents.map((document) => ({ document, passage }))} on_open={open} />
-        {documents.map((document) => (
-          <NotebookCard key={document.id} document={document} fullWidth={false} on_press={() => {}} />
-        ))}
-      </>,
-    );
-    // Minimal style: the source color is carried by the type marker on white paper, not a filled band.
-    const markers = screen.getAllByTestId("note-preview-marker", { includeHiddenElements: true });
-    expect(markers).toHaveLength(6);
-    sources.forEach((source, i) => {
-      expect(StyleSheet.flatten(markers[i].props.style).backgroundColor).toBe(source.ink);
-      expect(StyleSheet.flatten(markers[i + 3].props.style).backgroundColor).toBe(source.ink);
-    });
-    for (const sheet of screen.getAllByTestId("note-content-preview", { includeHiddenElements: true }))
-      expect(StyleSheet.flatten(sheet.props.style).backgroundColor).toBe("#FFFFFF");
-    await fireEvent.press(screen.getAllByTestId("home-note-card")[0]);
-    expect(open).toHaveBeenCalledWith({ document: documents[0], passage });
-  });
+  it.each(["light", "dark"])(
+    "keeps Home and notebook cards neutral, with the source named in words, in %s mode",
+    async (mode) => {
+      await AsyncStorage.setItem("votic.mobile.theme.v1", JSON.stringify({ appearanceMode: mode }));
+      const open = jest.fn();
+      await render_with_providers(
+        <>
+          <NotesShelf notes={documents.map((document) => ({ document, passage }))} on_open={open} />
+          {documents.map((document) => (
+            <NotebookCard key={document.id} document={document} fullWidth={false} on_press={() => {}} />
+          ))}
+        </>,
+      );
+      // The smaller palette: no colored file-type bands; cards share one neutral surface and border.
+      const cards = [
+        ...screen.getAllByTestId("note-snippet-card"),
+        ...screen.getAllByTestId("notebook-card"),
+      ].map((card) => StyleSheet.flatten(card.props.style));
+      expect(new Set(cards.map((card) => card.backgroundColor)).size).toBe(1);
+      expect(new Set(cards.map((card) => card.borderColor)).size).toBe(1);
+      for (const source of sources)
+        expect(cards.map((card) => card.backgroundColor)).not.toContain(source.tint);
+      expect(screen.getAllByText(/Source 0/).length).toBeGreaterThan(0);
+      await fireEvent.press(screen.getAllByTestId("note-snippet-card")[0]);
+      expect(open).toHaveBeenCalledWith({ document: documents[0], passage });
+    },
+  );
 
   it.each(sources)(
     "retains the $sourceName color when opening its notes",

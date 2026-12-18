@@ -14,8 +14,14 @@ import {
 } from "react-native";
 import { NotesEmptyAnimation } from "../../src/components/EmptyStateIllustrations";
 import { Screen } from "../../src/components/Screen";
+import { HorizontalShelf } from "../../src/components/HorizontalShelf";
+import { SectionHeader } from "../../src/components/SectionHeader";
+import { SelectButton } from "../../src/components/SelectButton";
+import { readable_title } from "../../src/documents/documentDisplay";
+import { home_notes, relative_day } from "../../src/home/homeModel";
+import { NoteSnippetCard } from "../../src/notes/components/NoteSnippetCard";
 import { SelectionBar, count_label } from "../../src/components/SelectionBar";
-import { controlSizes, radii, spacing, typography } from "../../src/design/tokens";
+import { card, controlSizes, radii, spacing, type, typography } from "../../src/design/tokens";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { NoteType } from "../../src/documents/types";
 import { new_quick_note_item, note_from_draft } from "../../src/notes/noteDraft";
@@ -97,25 +103,28 @@ export default function Notes() {
   // Search and filters narrow notebooks by their matching notes.
   const browsing = !notebook && !query.trim() && filter === "all" && dateFilter === "all" && !tagFilter;
 
+  const latest_activity = (document: (typeof documents)[number]) =>
+    Math.max(document.importedAt, ...(document.savedPassages || []).map((note) => note.updatedAt));
+  // Only notebooks with notes fill the grid, so the count above it always matches what's shown. Search and filters
+  // narrow them to those with matching notes.
   const notebooks = useMemo(() => {
     const matching = new Set(groups.map((group) => group.document.id));
     return documents
-      .filter(
-        (document) =>
-          browsing ||
-          matching.has(document.id) ||
-          (filter === "all" &&
-            dateFilter === "all" &&
-            !tagFilter &&
-            !(document.savedPassages || []).length &&
-            document.title.toLowerCase().includes(query.trim().toLowerCase())),
-      )
-      .sort((a, b) => {
-        const latest = (document: typeof a) =>
-          Math.max(document.importedAt, ...(document.savedPassages || []).map((note) => note.updatedAt));
-        return latest(b) - latest(a);
-      });
-  }, [documents, groups, browsing, filter, dateFilter, tagFilter, query]);
+      .filter((document) => (document.savedPassages || []).length && (browsing || matching.has(document.id)))
+      .sort((a, b) => latest_activity(b) - latest_activity(a));
+    // latest_activity only reads its argument.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documents, groups, browsing]);
+  // Documents with no notes yet wait in one collapsed row instead of repeating an empty card for each.
+  const emptyNotebooks = useMemo(
+    () =>
+      documents
+        .filter((document) => !(document.savedPassages || []).length && !document.notebookKind)
+        .sort((a, b) => b.importedAt - a.importedAt),
+    [documents],
+  );
+  const [showEmptyNotebooks, setShowEmptyNotebooks] = useState(false);
+  const recentNotes = useMemo(() => home_notes(documents, 6), [documents]);
 
   async function share_items(items: NoteItem[], title: string) {
     if (!items.length) return;
@@ -210,6 +219,59 @@ export default function Notes() {
     setTagFilter(null);
   }
 
+  function empty_notebooks_view() {
+    return !notebook && !selecting && browsing && emptyNotebooks.length ? (
+      <View style={[s.emptyGroup, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Documents without notes, ${emptyNotebooks.length}`}
+          accessibilityState={{ expanded: showEmptyNotebooks }}
+          onPress={() => setShowEmptyNotebooks((open) => !open)}
+          style={s.emptyGroupHeader}
+        >
+          <Text style={[s.emptyGroupTitle, { color: theme.text }]}>
+            Documents without notes ({emptyNotebooks.length})
+          </Text>
+          <Ionicons
+            name={showEmptyNotebooks ? "chevron-up" : "chevron-down"}
+            size={20}
+            color={theme.mutedText}
+            accessible={false}
+          />
+        </Pressable>
+        {showEmptyNotebooks ? (
+          <>
+            <Text style={[s.emptyGroupHint, { color: theme.mutedText }]}>
+              Save a passage or add a note while reading to start a notebook.
+            </Text>
+            {emptyNotebooks.map((document) => (
+              <Pressable
+                key={document.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${readable_title(document.title)} notebook`}
+                onPress={() => setNotebookId(document.id)}
+                style={[s.emptyGroupRow, { borderTopColor: theme.border }]}
+              >
+                <Text numberOfLines={2} style={[s.emptyGroupRowText, { color: theme.text }]}>
+                  {readable_title(document.title)}
+                </Text>
+                <Ionicons name="chevron-forward" size={18} color={theme.mutedText} accessible={false} />
+              </Pressable>
+            ))}
+          </>
+        ) : null}
+      </View>
+    ) : null;
+  }
+  function viewed_note() {
+    return viewing && !editing && !menuItem
+      ? (() => {
+          const document = documents.find((document) => document.id === viewing.document.id);
+          const passage = document?.savedPassages?.find((passage) => passage.id === viewing.passage.id);
+          return document && passage ? { document, passage } : null;
+        })()
+      : null;
+  }
   return (
     <Screen
       title="Notes"
@@ -218,16 +280,6 @@ export default function Notes() {
       }
     >
       <MissingNoteNotice visible={requested.missing} />
-      {!notebook ? (
-        <View style={{ gap: 6 }}>
-          <Text accessibilityRole="header" style={[s.emptyTitle, { color: theme.text }]}>
-            Your notebooks
-          </Text>
-          <Text style={{ color: theme.mutedText, fontSize: 15, lineHeight: 22 }}>
-            A place for every document’s ideas.
-          </Text>
-        </View>
-      ) : null}
       {notebook ? (
         <NotebookHeader
           notebook={notebook}
@@ -341,35 +393,48 @@ export default function Notes() {
             <View style={s.summaryRow}>
               <Text style={[s.summary, { color: theme.mutedText }]}>{notes_summary(groups)}</Text>
               {groups.length ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Select notes"
-                  onPress={start_selecting}
-                  style={[s.pillButton, { borderColor: theme.border, backgroundColor: theme.surface }]}
-                >
-                  <Ionicons name="checkmark-circle-outline" size={17} color={theme.accentText} />
-                  <Text style={[s.pillButtonText, { color: theme.accentText }]}>Select</Text>
-                </Pressable>
+                <SelectButton accessibilityLabel="Select notes" on_press={start_selecting} />
               ) : null}
             </View>
           ) : null}
         </>
       ) : null}
+      {!notebook && !selecting && browsing && recentNotes.length ? (
+        <View style={s.section}>
+          <SectionHeader title="Recent notes" />
+          <HorizontalShelf testID="notes-recent-shelf">
+            {recentNotes.map((item) => (
+              <NoteSnippetCard
+                key={item.document.id + item.passage.id}
+                document={item.document}
+                passage={item.passage}
+                when={relative_day(item.passage.updatedAt)}
+                width={Math.min(300, 220 * Math.max(1, fontScale))}
+                hint="Opens this note"
+                on_press={() => setViewing(item)}
+              />
+            ))}
+          </HorizontalShelf>
+        </View>
+      ) : null}
       {!notebook && !selecting && notebooks.length ? (
-        <View
-          // Before any notes, the walkthrough explains where they come from, over the notebooks.
-          ref={hasNotes ? listTarget : emptyTarget}
-          collapsable={false}
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}
-        >
-          {notebooks.map((document) => (
-            <NotebookCard
-              key={document.id}
-              document={document}
-              fullWidth={width < 360 || fontScale > 1.3}
-              on_press={() => setNotebookId(document.id)}
-            />
-          ))}
+        <View style={s.section}>
+          {browsing ? <SectionHeader title="Notebooks" /> : null}
+          <View
+            // Before any notes, the walkthrough explains where they come from, over the notebooks.
+            ref={hasNotes ? listTarget : emptyTarget}
+            collapsable={false}
+            style={s.notebookGrid}
+          >
+            {notebooks.map((document) => (
+              <NotebookCard
+                key={document.id}
+                document={document}
+                fullWidth={width < 360 || fontScale > 1.3}
+                on_press={() => setNotebookId(document.id)}
+              />
+            ))}
+          </View>
         </View>
       ) : groups.length ? (
         <View ref={listTarget} collapsable={false} style={s.list}>
@@ -416,16 +481,9 @@ export default function Notes() {
           </Text>
         </View>
       )}
+      {empty_notebooks_view()}
       <NoteViewer
-        item={
-          viewing && !editing && !menuItem
-            ? (() => {
-                const document = documents.find((document) => document.id === viewing.document.id);
-                const passage = document?.savedPassages?.find((passage) => passage.id === viewing.passage.id);
-                return document && passage ? { document, passage } : null;
-              })()
-            : null
-        }
+        item={viewed_note()}
         on_close={requested.close_viewer}
         on_edit={setEditing}
         on_more={setMenuItem}
@@ -510,10 +568,10 @@ function ActiveFilter({ label, on_press }: { label: string; on_press: () => void
 }
 
 const s = StyleSheet.create({
-  summaryRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  summaryRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.xs },
   summary: { flex: 1, fontSize: 14 },
   pillButton: {
-    minHeight: 44,
+    minHeight: controlSizes.minimumTouch,
     borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
@@ -523,17 +581,17 @@ const s = StyleSheet.create({
   },
   pillButtonText: { fontSize: 13, fontWeight: "800" },
   askSelected: {
-    minHeight: 44,
+    minHeight: controlSizes.minimumTouch,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-  askSelectedText: { color: "#FFF", fontSize: 13, fontWeight: "800" },
+  askSelectedText: { ...type.label, fontSize: 14, color: "#FFF" },
   search: {
     borderWidth: 1,
-    minHeight: 46,
+    minHeight: 52,
     borderRadius: radii.md,
     paddingLeft: spacing.md,
     paddingRight: 4,
@@ -541,7 +599,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
-  input: { flex: 1, minHeight: 44, fontSize: 14 },
+  input: { flex: 1, minHeight: 48, fontSize: 16 },
   clear: {
     width: controlSizes.minimumTouch,
     height: controlSizes.minimumTouch,
@@ -570,8 +628,8 @@ const s = StyleSheet.create({
   filterCountText: { color: "#FFF", fontSize: 9, fontWeight: "900" },
   activeFilters: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
   activeFilter: {
-    maxWidth: 180,
-    minHeight: 32,
+    maxWidth: 200,
+    minHeight: controlSizes.minimumTouch,
     borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
@@ -579,15 +637,42 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
-  activeFilterText: { fontSize: 12, fontWeight: "800", flexShrink: 1 },
+  activeFilterText: { ...type.label, fontSize: 13, flexShrink: 1 },
   clearFilters: {
-    minHeight: 32,
+    minHeight: controlSizes.minimumTouch,
     paddingHorizontal: spacing.xs,
     alignItems: "center",
     justifyContent: "center",
   },
-  clearFiltersText: { fontSize: 12, fontWeight: "800" },
+  clearFiltersText: { ...type.label, fontSize: 13 },
   list: { gap: spacing.md },
+  section: { gap: spacing.sm },
+  notebookGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: spacing.md,
+  },
+  emptyGroup: { ...card, padding: 0 },
+  emptyGroupHeader: {
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  emptyGroupTitle: { ...type.label, flex: 1 },
+  emptyGroupHint: { ...type.meta, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  emptyGroupRow: {
+    minHeight: controlSizes.minimumTouch + 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  emptyGroupRowText: { ...type.cardTitle, fontSize: 16, lineHeight: 21, flex: 1 },
   empty: {
     backgroundColor: "transparent",
     alignItems: "center",

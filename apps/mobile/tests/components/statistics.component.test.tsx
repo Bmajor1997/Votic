@@ -23,7 +23,7 @@ async function seed_activity() {
 }
 
 describe("Statistics activity overview", () => {
-  it("draws reading and listening as side-by-side bars from the same baseline", async () => {
+  it("stacks listening on reading in one wider bar per day", async () => {
     await seed_activity();
     await render_with_providers(<Statistics />);
     const height = (id: RegExp) =>
@@ -31,10 +31,10 @@ describe("Statistics activity overview", () => {
         .getAllByTestId(id)
         .map((bar) => StyleSheet.flatten(bar.props.style).height as number)
         .filter((value) => value > 0);
-    // 20 minutes reading and 10 listening: the scale tops out at 20 minutes, so reading fills the chart
-    // and listening reaches halfway, each its own bar rather than one stacked on the other.
-    expect(height(/^bar-.*-reading$/)).toEqual([132]);
-    expect(height(/^bar-.*-listening$/)).toEqual([66]);
+    // 20 minutes reading and 10 listening make one 30-minute day that fills the chart: reading two thirds of it,
+    // listening the third on top.
+    expect(height(/^bar-.*-reading$/)).toEqual([88]);
+    expect(height(/^bar-.*-listening$/)).toEqual([44]);
   });
 
   it("shows where reading and listening time comes from", async () => {
@@ -53,9 +53,10 @@ describe("Statistics activity overview", () => {
   it("shows accurate accessible totals and keeps the chart table available", async () => {
     const saved = await seed_activity();
     await render_with_providers(<Statistics />);
-    expect(screen.getByRole("header", { name: "Your Votic activity" })).toBeTruthy();
-    expect(screen.getByLabelText("Reading, 20 minutes")).toBeTruthy();
-    expect(screen.getByLabelText("Listening, 10 minutes")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Statistics" })).toBeTruthy();
+    // Reading and listening live inside the total card as one split bar, not as separate tiles.
+    expect(screen.getByLabelText("Reading 20 minutes, listening 10 minutes")).toBeTruthy();
+    expect(screen.queryByLabelText("Reading, 20 minutes")).toBeNull();
     expect(screen.getByLabelText("Active days, 1")).toBeTruthy();
     expect(screen.getByLabelText("Questions asked, 1")).toBeTruthy();
     expect(screen.getByLabelText("Total time, 30 minutes")).toBeTruthy();
@@ -71,17 +72,23 @@ describe("Statistics activity overview", () => {
     await render_with_providers(<Statistics />);
     await fireEvent.press(screen.getByRole("radio", { name: "Month" }));
     expect(screen.getByRole("radio", { name: "Month", checked: true })).toBeTruthy();
+    // Go back to the month that holds the seeded week (this month, or last month early in a month).
+    const now = new Date();
+    const weekStart = period_for("week", 0, now).start;
+    const back =
+      now.getFullYear() * 12 + now.getMonth() - (weekStart.getFullYear() * 12 + weekStart.getMonth());
+    // One month back and forward again, so the period arrows are exercised either way.
     await fireEvent.press(screen.getByRole("button", { name: "Previous month" }));
+    if (back === 0) await fireEvent.press(screen.getByRole("button", { name: "Next month" }));
     for (const [label, section] of [
       ["Ask Votic", "ask"],
       ["Activity", "activity"],
       ["Documents", "documents"],
-      ["Personal insights", "insights"],
     ]) {
       await fireEvent.press(screen.getByRole("button", { name: `${label} details` }));
       expect(router.push).toHaveBeenLastCalledWith({
         pathname: "/statistics",
-        params: { section, kind: "month", offset: "1" },
+        params: { section, kind: "month", offset: String(back) },
       });
     }
     await fireEvent.press(screen.getByRole("radio", { name: "All time" }));
@@ -89,12 +96,17 @@ describe("Statistics activity overview", () => {
     expect(screen.getByRole("header", { name: "Your time, month by month" })).toBeTruthy();
   });
 
-  it("offers an honest empty state instead of invented insights", async () => {
+  it("offers an honest empty state with a way to start, instead of a wall of zeros", async () => {
     await render_with_providers(<Statistics />, { reduceMotion: true });
-    expect(screen.getByText("Start with a document. Your activity will appear here.")).toBeTruthy();
-    expect(screen.getByText(/Your personal insights take shape after/)).toBeTruthy();
+    expect(screen.getByTestId("statistics-empty")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "No activity this week" })).toBeTruthy();
+    expect(screen.queryByLabelText("Questions asked, 0")).toBeNull();
+    expect(screen.queryByRole("header", { name: "Where your time goes" })).toBeNull();
     expect(screen.queryByText(/You read and listen most in/)).toBeNull();
-    expect(screen.getByLabelText("Questions asked, 0")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open a document" }));
+    expect(router.push).toHaveBeenCalledWith("/documents");
+    // The period controls stay, so an earlier week can still be checked.
+    expect(screen.getByRole("radio", { name: "Week", checked: true })).toBeTruthy();
   });
 
   it("shows a measured observation once the existing insight threshold is met", async () => {
@@ -114,7 +126,7 @@ describe("Statistics activity overview", () => {
     await seed_activity();
     searchParams.current = { section };
     await render_with_providers(<Statistics />);
-    expect(screen.queryByRole("header", { name: "Your Votic activity" })).toBeNull();
+    expect(screen.queryByTestId("statistics-total")).toBeNull();
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Week", checked: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Back" }));

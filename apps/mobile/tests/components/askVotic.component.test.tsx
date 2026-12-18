@@ -45,7 +45,7 @@ describe("Ask Votic retry", () => {
 
     // While the retry is in flight it says so, and can't be pressed again.
     expect(screen.getByText("Trying again…")).toBeTruthy();
-    expect(screen.getByText("Thinking")).toBeTruthy();
+    expect(screen.getByLabelText("Votic is thinking")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry question", disabled: true })).toBeTruthy();
     expect(askVoticMock).toHaveBeenLastCalledWith("What is ATP?", undefined, [], "adaptive");
 
@@ -85,6 +85,8 @@ describe("Ask Votic answers", () => {
     expect(screen.getByText("Conversation summary")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "Quick notes" }));
+    // The editor opens once the menu has finished closing, so iOS can show it.
+    await act(async () => jest.advanceTimersByTime(400));
     expect(screen.getByLabelText("Note text").props.value).toBe("");
     await fireEvent.changeText(screen.getByLabelText("Note text"), "My personal note.");
     await fireEvent.press(screen.getByRole("button", { name: "Save note" }));

@@ -1,17 +1,17 @@
-import { editorial } from "../../src/design/editorial";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { ContinuePreview } from "../../src/home/ContinuePreview";
-import { widget_palette } from "../../src/home/widgetDesign";
 import { EmptyContinueWidget, NotesShelf, RecentShelf, WeekWidget } from "../../src/home/HomeWidgets";
 import { home_notes } from "../../src/home/homeModel";
 import { HomeLogoEntrance } from "../../src/home/HomeLogoEntrance";
+import { AppCard } from "../../src/components/AppCard";
+import { ProgressBar } from "../../src/components/ProgressBar";
 import { Screen } from "../../src/components/Screen";
-import { controlSizes, radii, spacing, typography } from "../../src/design/tokens";
+import { controlSizes, radii, spacing, type } from "../../src/design/tokens";
 import { DocumentActionsSheet } from "../../src/documents/DocumentActionsSheet";
-import { position_label, progress_label, readable_title } from "../../src/documents/documentDisplay";
+import { continue_progress_label, readable_title } from "../../src/documents/documentDisplay";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { most_recent_incomplete } from "../../src/documents/insights";
 import { readable_documents, VoticDocument } from "../../src/documents/types";
@@ -51,18 +51,11 @@ export default function Home() {
   );
 
   return (
-    <Screen title="Home" hideTitle brand={<HomeLogoEntrance ready={loaded} />}>
+    <Screen title="Home" variant="home" brand={<HomeLogoEntrance ready={loaded} />}>
       {!loaded ? (
         <View accessible accessibilityLabel="Loading your library" style={s.loading}>
           <ActivityIndicator color={theme.accentText} />
-          <Text style={[s.featuredMeta, { color: theme.mutedText }]}>Preparing your library…</Text>
-        </View>
-      ) : null}
-      {loaded && documents.length ? (
-        <View style={s.headerRow}>
-          <Text accessibilityRole="header" style={[s.pageTitle, { color: theme.text }]}>
-            {featured ? "Continue" : "Your library"}
-          </Text>
+          <Text style={[s.loadingText, { color: theme.mutedText }]}>Preparing your library…</Text>
         </View>
       ) : null}
       {loaded && !featured ? (
@@ -133,7 +126,10 @@ export default function Home() {
   );
 }
 
-/** The one thing Home is for: picking up where you left off. */
+/**
+ * The one thing Home is for: picking up where you left off. The screen's one featured (navy) card: the title, a
+ * glimpse of the page, one progress line, then Listen (the main action) and Read.
+ */
 function ContinueCard({
   document,
   on_open,
@@ -148,17 +144,10 @@ function ContinueCard({
   target_ref?: (node: View | null) => void;
 }) {
   const { theme } = useVoticTheme();
-  const colors = widget_palette(theme.isDark, "chapter");
   const cardRef = useRef<View>(null);
   const titleRef = useRef<Text>(null);
-  const listenRef = useRef<View>(null);
-  const readRef = useRef<View>(null);
   const title = readable_title(document.title);
-  const percent = Math.round(document.progress * 100);
-  const { width } = useWindowDimensions();
-  const compact = width <= 350;
-  const listenLabel = "Continue Listening";
-  const readLabel = "Continue Reading";
+  const progress = continue_progress_label(document);
   return (
     <View
       ref={(node) => {
@@ -167,141 +156,79 @@ function ContinueCard({
       }}
       collapsable={false}
       testID="home-continue-card"
-      style={[s.featured, theme.elevation, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
-      <View style={s.featuredHeading}>
-        <View style={s.featuredHeadingLabel}>
-          <Ionicons name="book-outline" size={17} color={colors.detail} />
-          <Text style={[s.heroEyebrow, { color: colors.detail }]}>YOUR NEXT CHAPTER</Text>
-        </View>
-        <Ionicons name="bookmark-outline" size={20} color={colors.detail} accessibilityElementsHidden />
-      </View>
-      <View style={s.featuredTop}>
-        <ContinuePreview document={document} />
-        <View style={s.featuredCopy}>
-          <Text ref={titleRef} style={[s.featuredTitle, { color: colors.ink }]}>
-            {title}
-          </Text>
-          <Text style={[s.featuredMeta, { color: colors.detail }]}>{position_label(document)}</Text>
-          <View
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityLabel={`${title} progress`}
-            accessibilityValue={{ min: 0, max: 100, now: percent }}
-            style={[s.track, { backgroundColor: colors.art }]}
-          >
-            <View
-              style={[
-                s.fill,
-                { backgroundColor: colors.strong, width: `${Math.max(0, Math.min(100, percent))}%` },
-              ]}
-            />
+      <AppCard tone="featured" style={s.featured}>
+        <View style={s.featuredTop}>
+          <View style={s.featuredCopy}>
+            <Text style={[s.eyebrow, { color: theme.featuredMuted }]}>CONTINUE</Text>
+            <Text ref={titleRef} style={[s.featuredTitle, { color: theme.featuredText }]}>
+              {title}
+            </Text>
           </View>
-          <Text style={[s.featuredMeta, { color: colors.detail }]}>{progress_label(document)}</Text>
+          <ContinuePreview document={document} />
         </View>
-      </View>
-      <View style={[s.featuredFooter, { borderTopColor: colors.border }]}>
-        <Ionicons name="bookmark-outline" size={17} color={colors.detail} accessible={false} />
-        <Text style={[s.featuredFooterText, { color: colors.detail }]}>Your story continues here.</Text>
-      </View>
-      <View testID="home-continue-actions" style={s.featuredActions}>
-        <View ref={listenRef} collapsable={false} style={s.listenAction}>
+        <View style={s.progress}>
+          {document.progress > 0 && document.progress < 1 ? (
+            <ProgressBar
+              value={document.progress}
+              track={theme.featuredTrack}
+              fill={theme.featuredAccent}
+              accessibilityLabel={`${title} progress`}
+            />
+          ) : null}
+          <Text style={[s.progressText, { color: theme.featuredMuted }]}>{progress}</Text>
+        </View>
+        <View testID="home-continue-actions" style={s.actions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${listenLabel}: ${title}`}
+            accessibilityLabel={`Listen: ${title}`}
             accessibilityHint="Opens the Reader and plays from where you left off"
             onPress={() => on_open(cardRef, true, { text: title, node: titleRef.current })}
             style={({ pressed }) => [
-              s.primary,
-              s.featuredButton,
-              { backgroundColor: colors.strong, opacity: pressed ? 0.88 : 1 },
+              s.button,
+              s.listen,
+              { backgroundColor: theme.accent, opacity: pressed ? 0.88 : 1 },
             ]}
           >
-            <Text
-              style={[s.primaryText, s.continueLabel, compact && s.compactLabel, { color: colors.onStrong }]}
-            >
-              {listenLabel}
-            </Text>
+            <Ionicons name="play" size={18} color={theme.onAccent} accessible={false} />
+            <Text style={[s.buttonText, { color: theme.onAccent }]}>Listen</Text>
           </Pressable>
-        </View>
-        <View ref={readRef} collapsable={false} style={s.readAction}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${readLabel}: ${title}`}
+            accessibilityLabel={`Read: ${title}`}
             accessibilityHint="Opens the document for reading, without audio controls"
             onPress={() => on_open(cardRef, false, { text: title, node: titleRef.current })}
             style={({ pressed }) => [
-              s.secondary,
-              s.featuredButton,
-              { borderColor: colors.border, backgroundColor: pressed ? colors.art : colors.surface },
+              s.button,
+              s.read,
+              {
+                borderColor: theme.featuredMuted,
+                backgroundColor: pressed ? theme.featuredBorder : "transparent",
+              },
             ]}
           >
-            <Text
-              style={[s.secondaryText, s.continueLabel, compact && s.compactLabel, { color: colors.ink }]}
-            >
-              {readLabel}
-            </Text>
+            <Text style={[s.buttonText, { color: theme.featuredText }]}>Read</Text>
           </Pressable>
         </View>
-      </View>
+      </AppCard>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  loading: { paddingVertical: spacing.xxl, alignItems: "center" },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
-  pageTitle: { ...editorial, fontSize: 32, lineHeight: 40, flexShrink: 1 },
-  addButton: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  addText: { fontSize: 15, fontWeight: "700" },
-  heroEyebrow: { ...typography.eyebrow },
-  featured: { overflow: "hidden", borderWidth: 1, borderRadius: 24, padding: spacing.xl, gap: spacing.lg },
-  featuredHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  featuredHeadingLabel: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  featuredFooter: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  featuredFooterText: { fontSize: 13, lineHeight: 19 },
-  featuredTop: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, alignItems: "flex-start" },
-  featuredCopy: { flex: 1, minWidth: 120, gap: spacing.sm },
-  featuredTitle: { ...editorial, fontSize: 25, lineHeight: 32 },
-  featuredMeta: { fontSize: 14, lineHeight: 19 },
-  track: { height: 6, borderRadius: 3, overflow: "hidden", marginTop: spacing.xs },
-  fill: { height: "100%", borderRadius: 3 },
-  // Always side by side, with the longer Listening label given a little more room. With large text a label
-  // wraps onto a second line inside its own button, so both stay complete and in the same order.
-  featuredActions: {
-    flexDirection: "row",
-    alignItems: "stretch",
-    gap: spacing.sm,
-    marginHorizontal: -spacing.md,
-  },
-  listenAction: { flex: 18, minWidth: 0 },
-  readAction: { flex: 16, minWidth: 0 },
-  continueLabel: { flexShrink: 1, textAlign: "center" },
-  compactLabel: { fontSize: 14 },
-  // Fills its half, so both buttons match in height when one label wraps.
-  featuredButton: { flexGrow: 1, paddingHorizontal: spacing.xs, paddingVertical: spacing.md },
-  grow: { flex: 1, minWidth: 0 },
-  primary: {
-    minHeight: 50,
+  loading: { paddingVertical: spacing.xxl, alignItems: "center", gap: spacing.sm },
+  loadingText: { ...type.meta },
+  featured: { padding: spacing.xl, gap: spacing.lg },
+  featuredTop: { flexDirection: "row", gap: spacing.lg, alignItems: "flex-start" },
+  featuredCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  eyebrow: { ...type.eyebrow },
+  featuredTitle: { ...type.cardTitle, fontSize: 24, lineHeight: 31 },
+  progress: { gap: spacing.sm },
+  progressText: { ...type.meta, fontSize: 14 },
+  // Listen is the main action and takes more room. With large text the buttons stack, Listen first.
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  button: {
+    minHeight: controlSizes.minimumTouch + 4,
     borderRadius: radii.md,
     paddingHorizontal: spacing.lg,
     flexDirection: "row",
@@ -309,55 +236,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: spacing.sm,
   },
-  primaryText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
-  secondary: {
-    minHeight: 50,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  secondaryText: { fontSize: 16, fontWeight: "700" },
-  week: {
-    minHeight: 64,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  weekIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  weekTitle: { fontSize: 15, fontWeight: "800" },
-  weekCopy: { fontSize: 14, lineHeight: 19 },
-  section: { gap: spacing.xs },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sectionTitle: { ...typography.sectionTitle, fontSize: 18 },
-  seeAll: { minHeight: controlSizes.minimumTouch, justifyContent: "center" },
-  seeAllText: { fontSize: 15, fontWeight: "800" },
-  row: { borderBottomWidth: 1, flexDirection: "row", alignItems: "center" },
-  rowMain: {
-    flex: 1,
-    minHeight: 72,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: "700" },
-  rowMeta: { fontSize: 13, marginTop: 2 },
-  more: {
-    width: controlSizes.minimumTouch,
-    height: controlSizes.minimumTouch,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  empty: { alignItems: "center", gap: spacing.md, paddingVertical: spacing.xl },
-  emptyTitle: { ...typography.sectionTitle, textAlign: "center" },
-  emptyCopy: { fontSize: 16, lineHeight: 23, textAlign: "center" },
-  emptyAction: { alignSelf: "stretch", marginTop: spacing.sm },
+  listen: { flexGrow: 2, flexBasis: 160 },
+  read: { flexGrow: 1, flexBasis: 100, borderWidth: 1 },
+  buttonText: { ...type.label, fontSize: 16, textAlign: "center", flexShrink: 1 },
 });
