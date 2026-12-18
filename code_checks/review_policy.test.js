@@ -3,6 +3,18 @@ import assert from "node:assert/strict";
 import policy from "../security/review-policy.cjs";
 const bot = { id: 199175422, type: "Bot", login: "codex[bot]", node_id: "BOT_codex" };
 const summary = (sha, findings = false, user = bot) => ({ id: 1, node_id: "COMMENT_1", user, authentic: true, updated_at: "2026-11-22T12:00:00Z", body: `<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({ code_review: { commit_sha: sha, status: "completed", has_any_findings: findings } })} -->` });
+test("current Codex receipts require an authenticated bot, matching commit and a clean verdict", () => {
+  const head = "a30a194e121bbe77253032b111ce3d0451a2289c";
+  const receipt = { ...summary(head), body: "<!-- codex-review-receipt:v1 -->\n\nCodex Review: Didn't find any major issues. Keep them coming!\n\n**Reviewed commit:** `a30a194e12`" };
+  const data = { head, comments: [receipt], reviews: [], threads: [] };
+  assert.equal(policy.evaluate_review(data).ready, true);
+  for (const change of [{ authentic: false }, { user: { id: 1, type: "Bot" } }, { body: receipt.body.replace("a30a194e12", "bbbbbbbbbb") }, { body: receipt.body.replace("a30a194e12", "a30a194") }, { body: receipt.body.replace("Didn't find any major issues.", "Found issues.") }]) {
+    assert.equal(policy.evaluate_review({ ...data, comments: [{ ...receipt, ...change }] }).ready, false);
+  }
+  assert.equal(policy.evaluate_review({ ...data, threads: [{ isResolved: false }] }).ready, false);
+  assert.equal(policy.evaluate_review({ ...data, reviews: [{ id: 2, user: bot, commit_id: head, state: "CHANGES_REQUESTED" }] }).ready, false);
+  assert.equal(policy.evaluate_review({ ...data, comments: [receipt, { ...summary(head, true), id: 2, updated_at: "2026-12-18T12:00:00Z" }] }).ready, false);
+});
 test("review gate rejects stale, missing and spoofed reviews and unresolved threads", () => {
   const data = { head: "new", comments: [summary("new")], reviews: [], threads: [] };
   assert.equal(policy.evaluate_review(data).ready, true);
@@ -83,7 +95,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   const script = inline_script(source);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction("github", "context", "core", "process", script);
-  async function scenario({ moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, mergeable = true } = {}) {
+  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, mergeable = true } = {}) {
     const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable, html_url: "https://example.com/pr" };
     const comments = [summary("new")], updates = [], cursors = [];
     let reads = 0, posts = 0;
@@ -91,7 +103,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
       pulls: { list: listPulls, get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
-      issues: { listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
+      issues: { listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: app ? 456 : 41898282, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
       checks: { create: async ({ head_sha }) => { if (createError && head_sha === "broken") throw new Error("create unavailable"); return { data: { id: head_sha === "broken" ? 1 : 2 } }; }, update: async value => { updates.push(value); if (updateError && value.check_run_id === 1) throw new Error("update unavailable"); }, listForRef: listChecks },
       repos: { get: async () => ({ data: { allow_auto_merge: mergeError } }) },
     }, paginate: async (method, options) => {
@@ -108,7 +120,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
       cursors.push(cursor); return { repository: { pullRequest: { reviewThreads: { nodes: cursor ? [{ isResolved: !unresolved }] : [], pageInfo: { hasNextPage: !cursor, endCursor: cursor ? null : "next" } } } } }; } };
     const context = { repo: { owner: "owner", repo: "repo" }, payload: multi ? {} : { pull_request: { number: 1 } }, serverUrl: "https://github.com", runId: 1 };
     const core = { summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} } };
-    const invoke = () => run(github, context, core, { env: { APP_TOKEN: "mock-token", AUTOMATION_APP_SLUG: "votic-auto" } });
+    const invoke = () => run(github, context, core, { env: app ? { APP_TOKEN: "mock-token", AUTOMATION_APP_SLUG: "votic-auto" } : {} });
     if (apiError || createError || updateError || mergeError || notificationError) await assert.rejects(invoke, /unavailable/);
     else { await invoke(); if (repeat) await invoke(); assert.ok(cursors.includes("next")); }
     return { updates, posts };
@@ -123,6 +135,10 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   assert.equal((await scenario({ mergeable: null })).posts, 0);
   const success = await scenario({ repeat: true });
   assert.equal(success.updates.at(-1).conclusion, "success"); assert.equal(success.posts, 1);
+  const builtin = await scenario({ app: false, repeat: true });
+  assert.equal(builtin.updates.at(-1).conclusion, "success"); assert.equal(builtin.posts, 1);
+  assert.equal((await scenario({ app: false, unresolved: true })).updates.at(-1).conclusion, "failure");
+  assert.equal((await scenario({ app: false, moving: true })).updates.at(-1).conclusion, "failure");
   assert.match(source, /group: review-readiness-repository/);
   assert.doesNotMatch(source, /^  pull_request_review:/m);
 });
@@ -249,11 +265,13 @@ test("one-shot assurance notices do not share the review pending-run concurrency
 });
 
 
-test("review readiness is written only through the dedicated App, never the shared Actions token", async () => {
+test("review readiness supports the built-in token while retaining optional App credentials", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8");
   assert.match(source, /permission-checks: write/);
-  assert.match(source, /if \(!automation\) throw new Error/);
+  assert.doesNotMatch(source, /if \(!automation\) throw new Error/);
+  assert.match(source, /: github;/);
+  assert.match(source, /      checks: write/);
   assert.match(source, /automation.rest.checks.create/);
   assert.doesNotMatch(source, /github.rest.checks.(create|update)/);
 });
@@ -275,7 +293,7 @@ test("scheduled and formal-review reconciliation use trusted main and scan curre
   assert.doesNotMatch(source, /github.event.repository.default_branch/);
   assert.doesNotMatch(source, /pr.head.sha !== payload.workflow_run.head_sha/);
   assert.match(source, /workflows: \[Assurance, Review evidence changed, Claude fallback review\]/);
-  assert.doesNotMatch(source, /41898282/);
+  assert.match(source, /: 41898282;/);
   const signal = readFileSync(new URL("../.github/workflows/review-event-signal.yml", import.meta.url), "utf8");
   assert.match(signal, /pull_request_review:/);
   assert.match(signal, /pull_request_review_comment:/);

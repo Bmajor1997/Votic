@@ -1,4 +1,6 @@
-# Votic: remaining owner setup for PR #64
+# Votic CI owner setup
+
+The final-commit review workflow works with the built-in `GITHUB_TOKEN`; no new GitHub App or private key is required. It keeps authenticated current-commit Codex review, resolved conversations, and Required assurance. A dedicated automation App remains optional for automated PR creation and merge enablement. The historical PR #64 bootstrap notes below describe the original rollout.
 
 ## 1. Unblock the existing review workflow while this PR awaits merge
 
@@ -32,9 +34,9 @@ gh pr comment 64 --repo Bmajor1997/Votic --body '@codex review'
 
 A usage-limit message, completed-with-findings state or stale approval is not approval. The existing main workflow can be refreshed with Run workflow after the actual latest-commit Codex approval arrives.
 
-## 3. Configure the automation GitHub App
+## 3. Optional automation GitHub App
 
-Create an owner-controlled App at https://github.com/settings/apps/new . Use a unique name such as **Votic CI Automation**, set the homepage to the Votic repository and disable the webhook if the App is used only for installation tokens.
+Skip this section when using the built-in token for review checks and outcome notifications. Manual review requests and normal protected merges remain available. To enable the separate App-based automation, create an owner-controlled App at https://github.com/settings/apps/new . Use a unique name such as **Votic CI Automation**, set the homepage to the Votic repository and disable the webhook if the App is used only for installation tokens.
 
 Repository permissions: **Contents: Read and write**, **Pull requests: Read and write**, **Issues: Read and write**, **Checks: Read and write**. Metadata read is automatic. Do not grant Administration, bypass access or organization-wide repository access. Install it on **only Votic**. Generate/download its private key yourself; never paste it into chat, source code or workflow logs.
 
@@ -86,7 +88,7 @@ Open **Settings → General → Pull Requests**, enable **Allow auto-merge**, th
 gh api --method PATCH repos/Bmajor1997/Votic -F allow_auto_merge=true
 ```
 
-Keep main protected. Under **Settings → Branches / Rules → Rulesets**, verify that **Required assurance** and **Review readiness** remain required, with **Required assurance** sourced from GitHub Actions App ID **15368** and **Review readiness** sourced from your dedicated automation App's numeric ID (not 15368). The trusted controller writes readiness through that App so a PR workflow using the shared Actions token cannot forge the required review check. Require resolved conversations and fresh results for new commits, apply protection to administrators, and retain existing force-push/deletion/bypass restrictions. Do not remove a required check just because its credential or runner is unavailable.
+Keep main protected. Under **Settings → Branches / Rules → Rulesets**, verify that **Required assurance** and **Review readiness** remain required, with **Required assurance** sourced from GitHub Actions App ID **15368** and **Review readiness** sourced from GitHub Actions App ID **15368** when using the built-in token, or from your dedicated automation App if configured. The built-in token restores the original shared GitHub Actions check identity. Restrict workflow changes through code review; the shared identity cannot distinguish different workflows. A dedicated App remains an optional stronger check-source boundary. Require resolved conversations and fresh results for new commits, apply protection to administrators, and retain existing force-push/deletion/bypass restrictions. Do not remove a required check just because its credential or runner is unavailable.
 
 Enabling the repository feature does not merge PR #64. The controller enables native per-PR auto-merge only after current independent approval, successful applicable assurance and eligible mergeability.
 
@@ -99,7 +101,7 @@ A successful CI Android job must publish `android-verified-preview-<SHA>` after 
 
 ## Bootstrap constraint for this implementation PR
 
-The currently deployed main-branch review policy recognizes only Codex, and the new authenticated Claude/App verifier is part of this unmerged PR. A local Claude Code review is useful independent analysis but cannot create a trusted approval under the existing main policy. To merge this implementation without bypassing review, restore Codex review on the connected account and obtain its current-SHA approval. After the protected merge deploys the new verifier, run it on a test/current PR and bind the required Review readiness check to the dedicated automation App ID in branch protection. Do not execute the new privileged PR-branch verifier to self-certify its own implementation or manually fabricate a successful check.
+The currently deployed main-branch review policy recognizes only Codex, and the new authenticated Claude/App verifier is part of this unmerged PR. A local Claude Code review is useful independent analysis but cannot create a trusted approval under the existing main policy. To merge this implementation without bypassing review, restore Codex review on the connected account and obtain its current-SHA approval. After the protected merge deploys the verifier, run it on a test/current PR and use the GitHub Actions check source for built-in-token mode, or the dedicated App source if configured. Do not execute the new privileged PR-branch verifier to self-certify its own implementation or manually fabricate a successful check.
 
 If organizational required workflows are available, additionally enforce Assurance from a trusted workflow source; status name plus the shared Actions App alone does not prevent a collaborator from supplying a different workflow. Keep existing native review and code-scanning protections enabled. This repository's connected App cannot administer these settings.
 
