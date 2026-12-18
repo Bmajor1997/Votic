@@ -24,14 +24,14 @@ jobs:
     concurrency:
       group: review-readiness-repository
       cancel-in-progress: false
-    # Owner restricts this environment to main; PR workflows cannot read its private key.
+    # Optional App keys stay main-only; without an App, use the built-in workflow token.
     environment: ci-automation
     if: github.ref == 'refs/heads/main' && needs.admit-review.outputs.permitted == 'true'
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
-      checks: read
+      pull-requests: write
+      issues: write
+      checks: write
       actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -57,20 +57,26 @@ jobs:
         with:
           retries: 3
           script: |
-            const automation = process.env.APP_TOKEN ? new github.constructor({ auth: process.env.APP_TOKEN }) : null;
-            if (!automation) throw new Error("Dedicated automation App credentials are required to publish authenticated review readiness");
+            const automation = process.env.APP_TOKEN ? new github.constructor({ auth: process.env.APP_TOKEN }) : github;
             const BOT_ID = 199175422;
             function trusted(user, id) { return Number.isSafeInteger(id) && id > 0 && user?.id === id && user?.type === "Bot"; }
-            function codex_state(comments) {
-              const summaries = comments.filter(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("<!-- codex-pull-request-review-summary -->"))
+            function codex_state(comments, head) {
+              const summaries = comments.filter(item => trusted(item.user, BOT_ID) && item.authentic === true && (item.body?.startsWith("<!-- codex-pull-request-review-summary -->") || item.body?.startsWith("<!-- codex-review-receipt:v1 -->")))
                 .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id);
               if (!summaries.length) return null;
+              if (summaries[0].body.startsWith("<!-- codex-review-receipt:v1 -->")) {
+                const body = summaries[0].body;
+                const commit = body.match(/^\*\*Reviewed commit:\*\* `([0-9a-f]{10,40})`\s*$/m)?.[1];
+                if (!/^[0-9a-f]{40}$/.test(head || "") || !commit || !head.startsWith(commit)) return null;
+                const clean = /^Codex Review: Didn't find any major issues\.(?:[^\n]*)$/m.test(body);
+                return { commit_sha: head, status: "completed", has_any_findings: !clean };
+              }
               const match = summaries[0].body.match(/<!-- codex-review-state:v1 ([\s\S]*?) -->/);
               if (!match) return null;
               try { return JSON.parse(match[1]).code_review || null; } catch { return null; }
             }
             function codex_unavailable({ head, comments, reviews }) {
-              const state = codex_state(comments);
+              const state = codex_state(comments, head);
               if (state?.commit_sha !== head || state.status !== "failed") return false;
               if (reviews.some(item => trusted(item.user, BOT_ID) && item.commit_id === head && !["PENDING", "DISMISSED"].includes(item.state))) return false;
               const summary = comments.filter(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("<!-- codex-pull-request-review-summary -->"))
@@ -101,18 +107,18 @@ jobs:
             }
             function codex_outstanding({ head, comments, reviews }) {
               const review = decisive_review(reviews, BOT_ID);
-              const state = codex_state(comments);
+              const state = codex_state(comments, head);
               const clean = clean_summary(state, state?.commit_sha === head);
               return review?.state === "CHANGES_REQUESTED" && (review.commit_id === head || !clean);
             }
             function current_findings({ head, comments, reviews, claudeId = 0 }) {
-              const state = codex_state(comments);
+              const state = codex_state(comments, head);
               const summary = state?.commit_sha === head && !codex_unavailable({ head, comments, reviews }) && summary_findings(state);
               return Boolean(summary || [BOT_ID, claudeId].some(id => decisive_review(reviews, id, head)?.state === "CHANGES_REQUESTED"));
             }
             function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false }) {
               validate_review_evidence(comments, reviews, threads);
-              const state = codex_state(comments);
+              const state = codex_state(comments, head);
               const current = state?.commit_sha === head;
               const codex = decisive_review(reviews, BOT_ID, head), claude = decisive_review(reviews, claudeId, head);
               const unresolved = threads.filter(thread => thread.isResolved !== true).length;
@@ -148,7 +154,7 @@ jobs:
             }
             function fallback_allowed({ head, comments, reviews, attempts, now, claudeId = 0 }) {
               if (codex_outstanding({ head, comments, reviews })) return false;
-              const state = codex_state(comments);
+              const state = codex_state(comments, head);
               if (codex_unavailable({ head, comments, reviews })) return true;
               if (state?.commit_sha === head && summary_findings(state)) return false;
               const followup = claude_followup(reviews, head, claudeId);
@@ -234,7 +240,7 @@ jobs:
                   threads.push(...connection.nodes);
                   cursor = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
                 } while (cursor);
-                const automationId = automation ? (await github.rest.users.getByUsername({ username: `${process.env.AUTOMATION_APP_SLUG}[bot]` })).data.id : 0;
+                const automationId = process.env.APP_TOKEN ? (await github.rest.users.getByUsername({ username: `${process.env.AUTOMATION_APP_SLUG}[bot]` })).data.id : 41898282;
                 const automated = item => item.authentic === true && trusted(item.user, automationId);
                 const attempts = request_attempts(comments, head, automationId);
                 const now = Date.now();
@@ -265,7 +271,7 @@ jobs:
                   if (result.ready && assurance && latest.base.ref === "main" && latest.head.repo?.full_name === `${owner}/${repo}` && eligible_branch(latest.head.ref) && latest.mergeable === true) {
                     const settings = (await github.rest.repos.get({ owner, repo })).data;
                     let autoEnabled = Boolean(latest.auto_merge);
-                    if (automation && settings.allow_auto_merge && !latest.auto_merge && latest.mergeable_state !== "clean") {
+                    if (process.env.APP_TOKEN && settings.allow_auto_merge && !latest.auto_merge && latest.mergeable_state !== "clean") {
                       // Native auto-merge enforces protection again at merge time. No admin override or direct merge.
                       await automation.graphql(`mutation($id:ID!) { enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}) { pullRequest { number } } }`, { id: latest.node_id });
                       autoEnabled = true;
@@ -299,9 +305,11 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
+      issues: write
     steps:
       - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         id: app
+        if: vars.AUTOMATION_APP_ID != ''
         with:
           app-id: ${{ vars.AUTOMATION_APP_ID }}
           private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
@@ -340,8 +348,8 @@ jobs:
               return own.length > 0;
             }
             const { owner, repo } = context.repo;
-            const automation = new github.constructor({ auth: process.env.APP_TOKEN });
-            const identity = (await github.rest.users.getByUsername({ username: `${process.env.APP_SLUG}[bot]` })).data;
+            const automation = process.env.APP_TOKEN ? new github.constructor({ auth: process.env.APP_TOKEN }) : github;
+            const identity = (await github.rest.users.getByUsername({ username: process.env.APP_TOKEN ? `${process.env.APP_SLUG}[bot]` : "github-actions[bot]" })).data;
             if (identity.type !== "Bot") throw new Error("Notification App identity is not a bot");
             const run = context.payload.workflow_run;
             const head = run.head_sha;
