@@ -196,8 +196,10 @@ test("account deletion leaves no credit balance for the account", async () => {
 });
 
 test("annual subscribers see this month's allowance and its monthly reset, not the yearly renewal", async () => {
-  const annual = { purchase_date: "2026-01-31T10:00:00Z", expires_date: "2027-01-31T10:00:00Z" };
-  const now = Date.now();
+  // A yearly subscription that is part-way through today, whatever the date is.
+  const now = Date.now(), bought = new Date(now - 100 * 86400_000);
+  bought.setUTCHours(10, 0, 0, 0);
+  const annual = { purchase_date: bought.toISOString(), expires_date: new Date(add_months(bought.getTime(), 12)).toISOString() };
   await with_server({ revenue_cat: async () => ({ ok: true, json: async () => customer(annual) }), ai: async () => provider(document_answer) }, async ({ post }) => {
     assert.equal((await post("/api/help", { question: "One?", document })).status, 200);
     const { monthly } = (await ai_usage(post)).body;
@@ -205,7 +207,7 @@ test("annual subscribers see this month's allowance and its monthly reset, not t
     const start = Date.parse(monthly.periodStart), end = Date.parse(monthly.periodEnd);
     assert.ok(start <= now && now < end, "the current monthly cycle");
     assert.ok(end - start <= 31 * 86400_000, "one month, not the whole year");
-    assert.notEqual(monthly.resetsAt, "2027-01-31T10:00:00.000Z");
+    assert.notEqual(monthly.resetsAt, annual.expires_date);
     assert.equal(new Date(start).getUTCHours(), 10, "anchored on the subscription start");
   });
 });
