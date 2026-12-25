@@ -34,6 +34,15 @@ jobs:
         working-directory: apps/mobile
         run: npm run test:coverage
 
+      - name: Run the tests as if it were 45 days from now
+        # Catches a test with a fixed date before that date passes and blocks every pull request.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: apps/mobile
+        env:
+          AHEAD_DAYS: "45"
+          NODE_OPTIONS: --import ${{ github.workspace }}/scripts/days-ahead.mjs
+        run: npm run test:reliability
+
       - name: Run mobile component tests
         if: ${{ !cancelled() }}
         working-directory: apps/mobile
