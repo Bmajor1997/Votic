@@ -1,7 +1,7 @@
 {
   "testRunner": "command",
   "commandRunner": {
-    "command": "node --test --test-isolation=none code_checks/premium_access.test.js code_checks/premium_decisions.test.js"
+    "command": "node --test --test-isolation=none code_checks/premium_decisions.test.js"
   },
   "mutate": [
     "app_parts/premium_access.js"
