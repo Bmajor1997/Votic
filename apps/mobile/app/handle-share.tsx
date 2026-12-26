@@ -84,8 +84,7 @@ export default function HandleShare() {
 
         const saved = await saveImported(name, text, defaultPlaybackRate);
         clearSharedPayloads();
-        open_shared_import(name, Boolean(saved), job.current);
-        if (saved && job.current()) show_pictures_notice(picture_pages);
+        open_shared_import(name, Boolean(saved), picture_pages, job.current);
       } catch (caught) {
         if (!job.current()) return;
         clearSharedPayloads();
@@ -176,8 +175,10 @@ function check_shared_import(details: Parameters<typeof validate_import>[0], ens
 }
 
 /** A canceled duplicate returns to the library; a photo's review manages its own navigation. */
-function open_shared_import(name: string, saved: boolean, current: () => boolean) {
+function open_shared_import(name: string, saved: boolean, picture_pages: number, current: () => boolean) {
   if (!current()) return;
-  if (saved) router.replace("/reader");
-  else if (!is_page_photo(name)) router.replace("/documents");
+  if (saved) {
+    router.replace("/reader");
+    show_pictures_notice(picture_pages);
+  } else if (!is_page_photo(name)) router.replace("/documents");
 }

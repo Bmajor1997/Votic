@@ -59,24 +59,31 @@ async function safe_archive_text(file) {
 const page_area = ([left, bottom, right, top]) => Math.abs((right - left) * (top - bottom)) || 1;
 const area_scale = (transform) => Math.abs(transform[0] * transform[3] - transform[1] * transform[2]);
 
+const item_sizes = (items) => items.map((item) => area_scale(item.transform));
+/** For each operator that draws pictures, the area of each one before the current transform. */
+const PICTURE_SIZES = {
+  [OPS.paintImageXObject]: () => [1],
+  [OPS.paintInlineImageXObject]: () => [1],
+  [OPS.paintImageMaskXObject]: () => [1],
+  [OPS.paintImageXObjectRepeat]: (args) => [Math.abs(args[1] * args[2]) * (args[3].length / 2)],
+  [OPS.paintImageMaskXObjectRepeat]: (args) => [area_scale(args.slice(1, 5)) * (args[5].length / 2)],
+  [OPS.paintInlineImageXObjectGroup]: (args) => item_sizes(args[1]),
+  [OPS.paintImageMaskXObjectGroup]: (args) => item_sizes(args[0]),
+};
+
 /** The share of a PDF page its pictures cover, from 0 (none) to 1. Overlapping pictures count twice. */
 async function pdf_picture_share(page) {
   const { fnArray, argsArray } = await page.getOperatorList();
   // A picture fills the unit square of the current transform, so only the transform's area is followed.
   let scale = 1, area = 0, pictures = 0;
   const saved = [];
-  const draw = (size) => { pictures++; area += scale * size; };
   fnArray.forEach((op, index) => {
     const args = argsArray[index] || [];
     if (op === OPS.save) saved.push(scale);
     else if (op === OPS.restore || op === OPS.paintFormXObjectEnd) scale = saved.pop() ?? 1;
     else if (op === OPS.transform) scale *= area_scale(args);
     else if (op === OPS.paintFormXObjectBegin) { saved.push(scale); if (args[0]) scale *= area_scale(args[0]); }
-    else if (op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject || op === OPS.paintImageMaskXObject) draw(1);
-    else if (op === OPS.paintImageXObjectRepeat) draw(Math.abs(args[1] * args[2]) * (args[3].length / 2));
-    else if (op === OPS.paintImageMaskXObjectRepeat) draw(area_scale(args.slice(1, 5)) * (args[5].length / 2));
-    else if (op === OPS.paintInlineImageXObjectGroup) for (const item of args[1]) draw(area_scale(item.transform));
-    else if (op === OPS.paintImageMaskXObjectGroup) for (const item of args[0]) draw(area_scale(item.transform));
+    else for (const size of PICTURE_SIZES[op]?.(args) ?? []) { pictures++; area += scale * size; }
   });
   if (!pictures) return 0;
   return Math.min(1, area / page_area(page.view)) || Number.MIN_VALUE;
@@ -96,6 +103,35 @@ function is_scanned_page(text, picture_share) {
 const SCANNED_PAGES_SHARE = 0.1;
 // A PDF that opens with this many scanned pages is treated as a scan without reading the rest.
 const SCANNED_OPENING_PAGES = 3;
+
+async function extract_pdf(buffer, on_pictures_skipped) {
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const document = await parser.load();
+    const pages = [];
+    let scanned_pages = 0, picture_pages = 0;
+    for (let page_number = 1; page_number <= document.numPages; page_number++) {
+      const page = await document.getPage(page_number);
+      try {
+        const content = await page.getTextContent({ includeMarkedContent: false, disableNormalization: false });
+        const text = reconstruct_pdf_page_text(content.items);
+        const picture_share = await pdf_picture_share(page);
+        if (picture_share) picture_pages++;
+        if (is_scanned_page(text, picture_share)) scanned_pages++;
+        if (scanned_pages > document.numPages * SCANNED_PAGES_SHARE || (scanned_pages === SCANNED_OPENING_PAGES && page_number === scanned_pages)) {
+          const error = new Error("This PDF contains scanned pages that need OCR.");
+          error.code = "PDF_OCR_REQUIRED";
+          throw error;
+        }
+        pages.push(text);
+      } finally { page.cleanup(); }
+    }
+    const text = pages.join("\f");
+    if (!text.trim()) throw new Error("This PDF has no selectable text and needs OCR.");
+    if (picture_pages) on_pictures_skipped?.(picture_pages);
+    return clean_extracted_text(text, { removeRepeatedPageArtifacts: true });
+  } finally { await parser.destroy(); }
+}
 
 /**
  * The document's text. `on_pictures_skipped` is given how many pages of a PDF have pictures whose words, if any, are not
@@ -123,32 +159,7 @@ export async function extract_document(name, buffer, { on_pictures_skipped } = {
     if (!text.trim()) throw new Error("This Word document does not contain readable text.");
     return text;
   }
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const document = await parser.load();
-    const pages = [];
-    let scanned_pages = 0, picture_pages = 0;
-    for (let page_number = 1; page_number <= document.numPages; page_number++) {
-      const page = await document.getPage(page_number);
-      try {
-        const content = await page.getTextContent({ includeMarkedContent: false, disableNormalization: false });
-        const text = reconstruct_pdf_page_text(content.items);
-        const picture_share = await pdf_picture_share(page);
-        if (picture_share) picture_pages++;
-        if (is_scanned_page(text, picture_share)) scanned_pages++;
-        if (scanned_pages > document.numPages * SCANNED_PAGES_SHARE || (scanned_pages === SCANNED_OPENING_PAGES && page_number === scanned_pages)) {
-          const error = new Error("This PDF contains scanned pages that need OCR.");
-          error.code = "PDF_OCR_REQUIRED";
-          throw error;
-        }
-        pages.push(text);
-      } finally { page.cleanup(); }
-    }
-    const text = pages.join("\f");
-    if (!text.trim()) throw new Error("This PDF has no selectable text and needs OCR.");
-    if (picture_pages) on_pictures_skipped?.(picture_pages);
-    return clean_extracted_text(text, { removeRepeatedPageArtifacts: true });
-  } finally { await parser.destroy(); }
+  return extract_pdf(buffer, on_pictures_skipped);
 }
 
 export function extract_legacy_powerpoint(buffer) {
