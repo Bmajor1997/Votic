@@ -10,17 +10,22 @@ import { AI_EXECUTION_LEASE_MS, AI_EXECUTION_TIMEOUT_MS, create_usage_store, mod
 import { accounted_fetch } from "../app_parts/openai_gateway.js";
 import { create_votic_server } from "../votic_server.js";
 
-function mixed_pdf(image = true, watermark = "", imageSize = 200) {
+const picture = (width, height = width) => `q ${width} 0 0 ${height} 30 30 cm /Im Do Q`;
+const words = (text) => ` BT /F1 12 Tf 50 700 Td (${text}) Tj ET`;
+const paragraph = Array.from({ length: 6 }, (_, line) => ` BT /F1 12 Tf 50 ${700 - line * 16} Td (The quarterly report explains part ${line} of the plan in selectable words.) Tj ET`).join("");
+
+/** A PDF with one page for each content stream. */
+function pdf_of(pages) {
   const stream = (text) => `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}\nendstream`;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> >> /Contents 4 0 R >>",
-    stream("BT /F1 12 Tf 50 700 Td (Selectable first page.) Tj ET"),
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> /XObject << /Im 8 0 R >> >> /Contents 6 0 R >>",
-    stream(`${image ? `q ${imageSize} 0 0 ${imageSize} 30 30 cm /Im Do Q` : ""}${watermark ? ` BT /F1 12 Tf 50 700 Td (${watermark}) Tj ET` : ""}`),
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 3 >>\nstream\n00>\nendstream",
+    ...pages.flatMap((text, i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> /XObject << /Im 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`,
+      stream(text),
+    ]),
   ];
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
@@ -29,6 +34,8 @@ function mixed_pdf(image = true, watermark = "", imageSize = 200) {
   pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\nstartxref\n${xref}\n%%EOF`;
   return Buffer.from(pdf);
 }
+const mixed_pdf = (image = true, watermark = "", imageSize = 200) =>
+  pdf_of([words("Selectable first page."), `${image ? picture(imageSize) : ""}${watermark ? words(watermark) : ""}`]);
 
 test("mixed PDFs and selectable scan watermarks require OCR; truly blank pages do not", async () => {
   for (const watermark of ["", "Page 2"]) {
@@ -38,8 +45,50 @@ test("mixed PDFs and selectable scan watermarks require OCR; truly blank pages d
   assert.match(await extract_document("blank-page.pdf", mixed_pdf(false)), /Selectable first page/);
   const heading = "A lengthy selectable heading above scanned content. ".repeat(3);
   await assert.rejects(extract_document("partial-ocr.pdf", mixed_pdf(true, heading, 500)), { code: "PDF_OCR_REQUIRED" });
-  await assert.rejects(extract_document("small-scanned-region.pdf", mixed_pdf(true, heading, 20)), { code: "PDF_OCR_REQUIRED" });
+  // Nothing beside the heading is large enough to be a scan, so its text is kept and the picture is reported.
+  let pictures;
+  assert.match(await extract_document("logo.pdf", mixed_pdf(true, heading, 20), { on_pictures_skipped: (pages) => { pictures = pages; } }), /lengthy selectable heading/);
+  assert.equal(pictures, 1);
   assert.equal(await parse_document_isolated("article.html", Buffer.from("<h1>Article</h1><p>Complete text.</p>")), "# Article\n\nComplete text.");
+});
+
+test("a text PDF with a logo, a cover or a picture beside its text is read on Votic Free with no AI, and says what it skipped", async () => {
+  const pages = (count, first) => [first, ...Array(count - 1).fill(paragraph)];
+  const text_pdfs = [
+    ["no pictures", pages(2, paragraph), undefined],
+    ["a logo on a two-page report", pages(2, picture(40, 20) + paragraph), 1],
+    ["a logo on 25 pages", pages(25, picture(40, 20) + paragraph), 1],
+    ["a large chart beside its text", pages(2, picture(500, 300) + paragraph), 1],
+    ["a picture cover", pages(25, picture(612, 792)), 1],
+    ["the same small icon many times", pages(2, "q 12 0 0 12 0 0 cm /Im Do Q ".repeat(40) + paragraph), 1],
+  ];
+  let ai_calls = 0;
+  const authorize_premium = async () => false;
+  authorize_premium.subscription = async () => ({ allowed: false });
+  await with_server({
+    authorize: async () => ({ uid: "u" }), authorize_premium, env: { OPENAI_API_KEY: "test-key", REVENUECAT_SECRET_API_KEY: "k" }, config: { extract_rate_limit: 100 },
+    fetch_impl: async () => { ai_calls++; throw new Error("no AI"); },
+  }, async (base) => {
+    const send = (content) => upload(base, pdf_of(content));
+    for (const [name, content, picture_pages] of text_pdfs) {
+      const response = await send(content);
+      assert.equal(response.status, 200, name);
+      const body = await response.json();
+      assert.match(body.text, /quarterly report/, name);
+      assert.equal(body.picturePages, picture_pages, name);
+    }
+    for (const [name, content] of [
+      ["every page scanned", Array(4).fill(picture(612, 792))],
+      ["scanned in strips", Array(4).fill(Array.from({ length: 12 }, (_, i) => `q 612 0 0 66 0 ${i * 66} cm /Im Do Q`).join(" "))],
+      ["scanned pages after a text page", [paragraph, picture(612, 792) + words("Page 2")]],
+      ["scanned front half of a long file", [...Array(3).fill(picture(612, 792)), ...Array(40).fill(paragraph)]],
+    ]) {
+      const response = await send(content);
+      assert.equal(response.status, 403, name);
+      assert.equal((await response.json()).code, "FREE_PDF_PLUS_REQUIRED", name);
+    }
+  });
+  assert.equal(ai_calls, 0);
 });
 
 const loopWorker = new URL("./fixtures/stuck_parser.js", import.meta.url);
@@ -92,7 +141,7 @@ test("mixed-PDF HTTP import OCRs the whole document instead of returning partial
     assert.equal(JSON.parse(init.body).input[0].content[1].type, "input_file");
     return { ok: true, json: async () => ({ output_text: "Selectable first page.\nScanned second page." }) };
   } }, async (base) => {
-    const response = await upload(base, mixed_pdf(true, "A lengthy selectable heading above scanned content. ".repeat(3), 20));
+    const response = await upload(base, mixed_pdf(true, "A lengthy selectable heading above scanned content. ".repeat(3), 500));
     assert.equal(response.status, 200);
     assert.match((await response.json()).text, /Scanned second page/);
     assert.equal(calls, 1);

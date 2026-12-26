@@ -14,6 +14,7 @@ import {
   validate_import,
 } from "../src/documents/importDocument";
 import { read_imported_text } from "../src/documents/readImportedText";
+import { show_pictures_notice } from "../src/documents/picturesNotice";
 import { useOcrReview } from "../src/documents/OcrReviewProvider";
 import { useImportSession } from "../src/documents/useImportSession";
 import { remove_import_temp } from "../src/documents/importCache";
@@ -75,12 +76,16 @@ export default function HandleShare() {
         const bytes = await response.arrayBuffer();
 
         setStatus(`Reading ${name}…`);
-        const text = await read_imported_text(name, bytes, job.signal);
+        let picture_pages = 0;
+        const text = await read_imported_text(name, bytes, job.signal, (pages) => {
+          picture_pages = pages;
+        });
         if (!job.current()) return;
 
         const saved = await saveImported(name, text, defaultPlaybackRate);
         clearSharedPayloads();
         open_shared_import(name, Boolean(saved), job.current);
+        if (saved && job.current()) show_pictures_notice(picture_pages);
       } catch (caught) {
         if (!job.current()) return;
         clearSharedPayloads();
