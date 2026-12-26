@@ -116,6 +116,18 @@ function should_request_codex({ completed, findings, fallback, claudeConfigured,
   const last = [...attempts].sort((a, b) => b.time - a.time)[0];
   return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 21 * 60 * 1000);
 }
+// A Codex review covers the difference from the base branch. After the base changes, its earlier results describe
+// another change, so only later ones count. Requests for changes always count. Claude reviews only against main.
+function current_evidence({ comments, reviews, events }) {
+  const changes = events.filter(item => ["base_ref_changed", "automatic_base_change_succeeded"].includes(item.event));
+  // An unreadable date counts as a change after every review.
+  const changed = Math.max(0, ...changes.map(item => Date.parse(item.created_at) || Infinity));
+  const outdated = (item, date) => changed > 0 && item.user?.id === BOT_ID && !(Date.parse(date) > changed);
+  return {
+    comments: comments.filter(item => !(/^<!-- codex-(pull-request-review-summary|review-receipt:v1) -->/.test(item.body || "") && outdated(item, item.updated_at))),
+    reviews: reviews.filter(item => !(item.state === "APPROVED" && outdated(item, item.submitted_at))),
+  };
+}
 // Any workflow in this repository can comment as github-actions[bot], so the review text only
 // points to a run. GitHub's own record of that run is the evidence: this workflow file, on the
 // default branch, with an approval job named for this exact commit.
@@ -167,4 +179,4 @@ async function authenticate_comments(github, owner, repo, number, comments) {
     comment.authentic = Boolean(node && typeof comment.node_id === "string" && node.body === comment.body && typeof node.author?.id === "string" && node.author.id === comment.user?.node_id && (!node.lastEditedAt || node.editor?.id === node.author.id));
   }
 }
-module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_attempts, find_claude_approval, should_request_codex, notification_sent, current_findings };
+module.exports = { evaluate_review, current_evidence, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_attempts, find_claude_approval, should_request_codex, notification_sent, current_findings };

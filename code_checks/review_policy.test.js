@@ -95,15 +95,15 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   const script = inline_script(source);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction("github", "context", "core", "process", script);
-  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, mergeable = true } = {}) {
+  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, retargeted = false, mergeable = true } = {}) {
     const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable, html_url: "https://example.com/pr" };
     const comments = [summary("new")], updates = [], cursors = [];
     let reads = 0, posts = 0;
-    const listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
+    const listEvents = () => {}, listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
       pulls: { list: listPulls, get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
-      issues: { listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: app ? 456 : 41898282, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
+      issues: { listEvents, listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: app ? 456 : 41898282, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
       checks: { create: async ({ head_sha }) => { if (createError && head_sha === "broken") throw new Error("create unavailable"); return { data: { id: head_sha === "broken" ? 1 : 2 } }; }, update: async value => { updates.push(value); if (updateError && value.check_run_id === 1) throw new Error("update unavailable"); }, listForRef: listChecks },
       repos: { get: async () => ({ data: { allow_auto_merge: mergeError } }) },
     }, paginate: async (method, options) => {
@@ -112,6 +112,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
       if (apiError && (!multi || options.issue_number === 1)) throw new Error("API unavailable");
       if (method === listComments) return comments;
       if (method === listReviews) return [];
+      if (method === listEvents) return retargeted ? [{ event: "base_ref_changed", created_at: "2026-11-22T13:00:00Z" }] : [];
       if (method === listChecks) return [{ id: 2, name: "Required assurance", app: { id: 15368 }, status: "completed", conclusion: "success" }];
       throw new Error("Unexpected API");
     }, graphql: async (_query, { cursor }) => {
@@ -125,7 +126,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
     else { await invoke(); if (repeat) await invoke(); assert.ok(cursors.includes("next")); }
     return { updates, posts };
   }
-  for (const options of [{ moving: true }, { unresolved: true }, { apiError: true }]) assert.equal((await scenario(options)).updates.at(-1).conclusion, "failure");
+  for (const options of [{ moving: true }, { retargeted: true }, { unresolved: true }, { apiError: true }]) assert.equal((await scenario(options)).updates.at(-1).conclusion, "failure");
   for (const failure of [{ apiError: true }, { createError: true }, { apiError: true, updateError: true }]) {
     const isolated = await scenario({ ...failure, multi: true });
     assert.equal(isolated.updates.at(-1).check_run_id, 2);
@@ -356,4 +357,21 @@ test("a trusted Claude run counts only while Codex is out of usage and has no fi
     { comments: [summary("new", true), notice] }, { threads: [{ isResolved: false }] },
     { reviews: [{ id: 1, user: bot, state: "CHANGES_REQUESTED", commit_id: "old" }] },
   ]) assert.equal(policy.evaluate_review({ ...data, ...change }).ready, false, JSON.stringify(change));
+});
+
+test("a Codex approval from before the base branch changed does not count", () => {
+  const head = "a".repeat(40);
+  const approval = { id: 1, user: bot, commit_id: head, state: "APPROVED", submitted_at: "2026-11-22T12:00:00Z" };
+  const base_change = (created_at, event = "base_ref_changed") => ({ event, created_at });
+  const ready = (events, evidence) => policy.evaluate_review({ head, threads: [], ...policy.current_evidence({ comments: [], reviews: [], ...evidence, events }) }).ready;
+  for (const evidence of [{ comments: [summary(head)] }, { reviews: [approval] }]) {
+    assert.equal(ready([], evidence), true);
+    assert.equal(ready([base_change("2026-11-22T13:00:00Z", "renamed")], evidence), true);
+    assert.equal(ready([base_change("2026-11-22T11:00:00Z")], evidence), true);
+    assert.equal(ready([base_change("2026-11-22T13:00:00Z")], evidence), false);
+    assert.equal(ready([base_change("2026-11-22T13:00:00Z", "automatic_base_change_succeeded")], evidence), false);
+    assert.equal(ready([base_change("unreadable")], evidence), false);
+  }
+  const objection = { ...approval, state: "CHANGES_REQUESTED" };
+  assert.deepEqual(policy.current_evidence({ comments: [], reviews: [objection], events: [base_change("2026-11-22T13:00:00Z")] }).reviews, [objection]);
 });

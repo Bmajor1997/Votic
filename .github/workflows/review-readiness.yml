@@ -175,6 +175,18 @@ jobs:
               const last = [...attempts].sort((a, b) => b.time - a.time)[0];
               return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 21 * 60 * 1000);
             }
+            // A Codex review covers the difference from the base branch. After the base changes, its earlier results describe
+            // another change, so only later ones count. Requests for changes always count. Claude reviews only against main.
+            function current_evidence({ comments, reviews, events }) {
+              const changes = events.filter(item => ["base_ref_changed", "automatic_base_change_succeeded"].includes(item.event));
+              // An unreadable date counts as a change after every review.
+              const changed = Math.max(0, ...changes.map(item => Date.parse(item.created_at) || Infinity));
+              const outdated = (item, date) => changed > 0 && item.user?.id === BOT_ID && !(Date.parse(date) > changed);
+              return {
+                comments: comments.filter(item => !(/^<!-- codex-(pull-request-review-summary|review-receipt:v1) -->/.test(item.body || "") && outdated(item, item.updated_at))),
+                reviews: reviews.filter(item => !(item.state === "APPROVED" && outdated(item, item.submitted_at))),
+              };
+            }
             // Any workflow in this repository can comment as github-actions[bot], so the review text only
             // points to a run. GitHub's own record of that run is the evidence: this workflow file, on the
             // default branch, with an approval job named for this exact commit.
@@ -240,9 +252,11 @@ jobs:
               let check;
               try {
                 check = await automation.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
-                const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
-                await authenticate_comments(github, owner, repo, pr.number, comments);
-                const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
+                const all_comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
+                await authenticate_comments(github, owner, repo, pr.number, all_comments);
+                const all_reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
+                const events = await github.paginate(github.rest.issues.listEvents, { owner, repo, issue_number: pr.number, per_page: 100 });
+                const { comments, reviews } = current_evidence({ comments: all_comments, reviews: all_reviews, events });
                 const threads = [];
                 let cursor = null;
                 do {
@@ -277,7 +291,7 @@ jobs:
                 const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: head, per_page: 100 });
                 const assurance = required_checks(checks);
                 const latest = (await github.rest.pulls.get({ owner, repo, pull_number: pr.number })).data;
-                if (latest.head.sha !== head || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
+                if (latest.head.sha !== head || latest.base.ref !== "main" || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
                 const summary = [`Votic: ${result.reviewer || "Automated"} review ${result.ready ? "passed" : "has not passed"} for ${head}.`, ...result.reasons, `Required assurance: ${assurance ? "passed" : "pending or failed"}.`].join("\n\n");
                 try {
                   let outcome = result.findings || result.unresolved ? "issues" : result.ready && assurance ? "passed" : fallback && !claudeConfigured ? "unavailable" : fallback && last && now - last.time > 4 * 60 * 60 * 1000 ? "unavailable" : null;
