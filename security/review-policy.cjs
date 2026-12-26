@@ -56,17 +56,21 @@ function current_findings({ head, comments, reviews, claudeId = 0 }) {
   const summary = state?.commit_sha === head && !codex_unavailable({ head, comments, reviews }) && summary_findings(state);
   return Boolean(summary || [BOT_ID, claudeId].some(id => decisive_review(reviews, id, head)?.state === "CHANGES_REQUESTED"));
 }
-function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false }) {
+function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false, claude_run = false }) {
   validate_review_evidence(comments, reviews, threads);
   const state = codex_state(comments, head);
   const current = state?.commit_sha === head;
   const codex = decisive_review(reviews, BOT_ID, head), claude = decisive_review(reviews, claudeId, head);
   const unresolved = threads.filter(thread => thread.isResolved !== true).length;
-  const unavailable = codex_unavailable({ head, comments, reviews });
+  // claude_run comes from find_claude_approval. It counts only while Codex itself says that it is out of usage and has
+  // not reviewed this commit. Codex does not repeat that notice for each new commit.
+  const out_of_usage = comments.some(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("You have reached your Codex usage limits for code reviews."));
+  const claude_reviewed = claude_run === true && out_of_usage && !(current && state.status === "completed");
+  const unavailable = claude_reviewed || codex_unavailable({ head, comments, reviews });
   const findings = (current && !unavailable && summary_findings(state)) || codex_outstanding({ head, comments, reviews }) || decisive_review(reviews, claudeId)?.state === "CHANGES_REQUESTED";
   const clean = clean_summary(state, current);
   const codexApproved = clean || codex?.state === "APPROVED";
-  const claudeApproved = fallback && claude?.state === "APPROVED";
+  const claudeApproved = claude_reviewed || fallback && claude?.state === "APPROVED";
   const reviewer = approved_reviewer(codexApproved, claudeApproved);
   const completed = Boolean(reviewer) && !findings;
   const reasons = [];
@@ -109,9 +113,19 @@ function should_request_codex({ completed, findings, fallback, claudeConfigured,
   const last = [...attempts].sort((a, b) => b.time - a.time)[0];
   return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 21 * 60 * 1000);
 }
-function should_dispatch_claude(runs, number, head) {
-  const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);
-  return relevant.length < 3 && !relevant.some(run => run.status !== "completed" || run.conclusion === "success");
+// Any workflow in this repository can comment as github-actions[bot], so the review text only
+// points to a run. GitHub's own record of that run is the evidence: this workflow file, on the
+// default branch, with an approval job named for this exact commit.
+async function find_claude_approval({ head, reviews, repository, default_branch, get_run, list_jobs }) {
+  const latest = reviews.filter(item => item.user?.login === "github-actions[bot]" && item.user?.type === "Bot" && item.commit_id === head && item.body?.startsWith("<!-- claude-fallback-review:v1 "))
+    .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at))[0];
+  const run_id = Number(latest?.body.match(/^<!-- claude-fallback-review:v1 run=(\d+) head=[0-9a-f]{40} -->/)?.[1]);
+  if (!run_id) return false;
+  const run = await get_run(run_id);
+  if (run.path?.split("@")[0] !== ".github/workflows/claude-review.yml" || run.head_branch !== default_branch ||
+    run.head_repository?.full_name !== repository || !["workflow_run", "issue_comment", "workflow_dispatch"].includes(run.event) ||
+    run.status !== "completed" || run.conclusion !== "success") return false;
+  return (await list_jobs(run_id)).some(job => job.name === `Claude approval ${head}` && job.conclusion === "success");
 }
 function required_checks(checks, required = ["Required assurance"]) {
   const latest = new Map();
@@ -150,4 +164,4 @@ async function authenticate_comments(github, owner, repo, number, comments) {
     comment.authentic = Boolean(node && typeof comment.node_id === "string" && node.body === comment.body && typeof node.author?.id === "string" && node.author.id === comment.user?.node_id && (!node.lastEditedAt || node.editor?.id === node.author.id));
   }
 }
-module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_attempts, should_dispatch_claude, should_request_codex, notification_sent, current_findings };
+module.exports = { evaluate_review, fallback_allowed, required_checks, eligible_branch, notification_key, authenticate_comments, codex_unavailable, request_attempts, find_claude_approval, should_request_codex, notification_sent, current_findings };

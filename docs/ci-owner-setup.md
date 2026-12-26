@@ -60,25 +60,9 @@ Get-Content -Raw -LiteralPath 'C:\path\to\votic-ci-private-key.pem' | gh secret 
 
 The private key stays out of shell arguments and committed files. The pinned token action outputs the App's slug; the controller resolves its bot through GitHub users.getByUsername. Set the repository variable `AUTOMATION_APP_SLUG` to this App's slug (the App settings URL ends with the slug). Set `AUTOMATION_BOT_ID` to the numeric ID returned by `users/<slug>[bot]`. The Claude verifier resolves that bot identity and checks it against `AUTOMATION_BOT_ID`; shared github-actions[bot] comments cannot authorize fallback. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
 
-## 4. Optional independent Claude fallback
+## 4. Claude fallback reviewer
 
-This is optional and requires separately authorized Anthropic **API** billing/model access. A personal chat subscription is not assumed to provide API credentials. Do not enable it until that API account's owner approves usage.
-
-Create/install a **different** App, for example **Votic Claude Reviewer**, on only Votic. Give it **Pull requests: Read and write** and automatic Metadata read; no Contents write, Checks write, Actions write, Administration or bypass permission. A separate identity cannot approve PRs created by itself and cannot mint successful assurance checks.
-
-Create these repository variables:
-
-- `CLAUDE_REVIEW_APP_ID`: this second App's numeric ID.
-- `CLAUDE_REVIEW_BOT_ID`: its numeric bot **user** ID. Obtain it with `gh api 'users/YOUR_APP_SLUG[bot]' --jq .id` after installing the App.
-- `CLAUDE_REVIEW_MODEL`: an exact Messages API model ID that your Anthropic API account can use with structured JSON output (`output_config.format`).
-- `CLAUDE_FALLBACK_ENABLED`: `true`, only after the credentials and owner authorization are complete.
-
-Create environment **ci-reviewer** under **Settings → Environments**, select **Selected branches and tags → Add rule → Branch → main**, with no tag rules, and store these **environment secrets** there. Remove repository-wide copies. No required-reviewer approval is needed for this environment:
-
-- `CLAUDE_REVIEW_APP_PRIVATE_KEY`: the second App's PEM key.
-- `ANTHROPIC_API_KEY`: the approved Anthropic API key. Enter it directly into GitHub's secret form or use `gh secret set ANTHROPIC_API_KEY --env ci-reviewer --repo Bmajor1997/Votic` and its secure interactive input. Never use EXPO_PUBLIC variables.
-
-The trusted Claude workflow must first land on main through independent review. It will then dispatch only after authenticated Codex unavailability or to recheck its own outstanding fallback findings. No checkout, shell tools or production accounts are exposed to the model. Missing credentials, oversized/incomplete diffs, findings or unverifiable results keep merging blocked.
+When Codex is out of usage, Claude Code reviews the commit on the owner's Claude subscription. It needs one token in an environment that only `main` can use. No API key, second App or repository variable is needed. Follow [REVIEW_FALLBACK.md](REVIEW_FALLBACK.md).
 
 ## 5. Native auto-merge and branch protection
 
