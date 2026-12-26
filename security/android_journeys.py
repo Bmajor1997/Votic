@@ -182,7 +182,7 @@ def launch():
 def restart():
     """Ends the app's process, then opens it again."""
     launch()
-    tap(re.compile("^Documents"), 60)
+    tap("Documents", 60)
 
 
 def begin():
@@ -199,7 +199,7 @@ def begin():
             return
         control = next((node for label in steps if (node := find(root, label)) is not None), None)
         if control is None:
-            control = find(root, re.compile("^Documents"))
+            control = find(root, "Documents")
         if control is not None:
             tap_node(control)
         time.sleep(1)
