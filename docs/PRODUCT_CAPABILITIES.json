@@ -3,7 +3,7 @@
     "id": "VOTIC-ACCOUNT-001",
     "area": "ACCOUNT",
     "name": "Sign in and switch accounts",
-    "requirement_source": "README.md",
+    "requirement_source": "AGENTS.md",
     "criticality": "P0",
     "user": "Reader",
     "platforms": [
@@ -29,6 +29,16 @@
         "path": "code_checks/ai_usage_api.test.js",
         "case": "unauthenticated and unverifiable requests never get a percentage",
         "runner": "node"
+      },
+      {
+        "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
+        "case": "isolates documents, notes, collections and pending activity saves when accounts switch",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
+        "case": "does not show the previous library while the new account's storage read is delayed",
+        "runner": "separate"
       }
     ],
     "dimensions": [
@@ -115,6 +125,16 @@
         "path": "apps/mobile/tests/integration/activityRecovery.test.tsx",
         "case": "preserves history after a failed read, then recovers it and queued activity on retry",
         "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+        "case": "clears a save error once a later save succeeds",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+        "case": "opens the rest of the library when one document's text cannot be read",
+        "runner": "separate"
       }
     ],
     "dimensions": [
@@ -196,6 +216,31 @@
         "path": "code_checks/document_tools.test.js",
         "case": "tracks word offsets for speech boundary events",
         "runner": "node"
+      },
+      {
+        "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
+        "case": "starts the full native queue, handles external next/pause, and keeps narration when the Reader closes",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
+        "case": "stops native playback on sign-out so another account cannot control or hear the old document",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
+        "case": "keeps the interrupted position and waits for an explicit Play after external audio pauses narration",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "resumes after pause from the highlighted word and keeps the mapping",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "tells the listener when the device's reading voice never starts, instead of staying silent",
+        "runner": "separate"
       }
     ],
     "dimensions": [
@@ -213,7 +258,7 @@
     "id": "VOTIC-ASK-001",
     "area": "ASK",
     "name": "Ask about the active document then retry a failed question",
-    "requirement_source": "README.md",
+    "requirement_source": "AGENTS.md",
     "criticality": "P1",
     "user": "Reader",
     "platforms": [
@@ -244,6 +289,11 @@
         "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
         "case": "keeps a failed question and retries the same question",
         "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "points the chip at the exact passage the answer quotes, and labels answers without one",
+        "runner": "separate"
       }
     ],
     "dimensions": [
@@ -260,7 +310,7 @@
     "id": "VOTIC-PLUS-001",
     "area": "PLUS",
     "name": "Check subscription and credit balance",
-    "requirement_source": "README.md",
+    "requirement_source": "AGENTS.md",
     "criticality": "P1",
     "user": "Reader",
     "platforms": [

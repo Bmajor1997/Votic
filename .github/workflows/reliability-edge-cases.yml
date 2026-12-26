@@ -47,11 +47,11 @@ jobs:
       - name: Run mobile component tests
         if: ${{ !cancelled() }}
         working-directory: apps/mobile
-        run: npm run test:components:coverage -- --json --outputFile=ui-results.json
+        run: npm run test:components:coverage -- --json --outputFile="$RUNNER_TEMP/ui-results.json"
       - name: Check product journeys (ui)
         if: always()
         working-directory: .
-        run: python3 scripts/check-functional.py --suite ui --log apps/mobile/ui-results.json
+        run: python3 scripts/check-functional.py --suite ui --log "$RUNNER_TEMP/ui-results.json"
       - name: Keep functional evidence (ui)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
