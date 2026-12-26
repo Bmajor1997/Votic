@@ -14,6 +14,7 @@ import {
   validate_import,
 } from "../src/documents/importDocument";
 import { read_imported_text } from "../src/documents/readImportedText";
+import { show_pictures_notice } from "../src/documents/picturesNotice";
 import { useOcrReview } from "../src/documents/OcrReviewProvider";
 import { useImportSession } from "../src/documents/useImportSession";
 import { remove_import_temp } from "../src/documents/importCache";
@@ -75,12 +76,15 @@ export default function HandleShare() {
         const bytes = await response.arrayBuffer();
 
         setStatus(`Reading ${name}…`);
-        const text = await read_imported_text(name, bytes, job.signal);
+        let picture_pages = 0;
+        const text = await read_imported_text(name, bytes, job.signal, (pages) => {
+          picture_pages = pages;
+        });
         if (!job.current()) return;
 
         const saved = await saveImported(name, text, defaultPlaybackRate);
         clearSharedPayloads();
-        open_shared_import(name, Boolean(saved), job.current);
+        open_shared_import(name, Boolean(saved), picture_pages, job.current);
       } catch (caught) {
         if (!job.current()) return;
         clearSharedPayloads();
@@ -171,8 +175,10 @@ function check_shared_import(details: Parameters<typeof validate_import>[0], ens
 }
 
 /** A canceled duplicate returns to the library; a photo's review manages its own navigation. */
-function open_shared_import(name: string, saved: boolean, current: () => boolean) {
+function open_shared_import(name: string, saved: boolean, picture_pages: number, current: () => boolean) {
   if (!current()) return;
-  if (saved) router.replace("/reader");
-  else if (!is_page_photo(name)) router.replace("/documents");
+  if (saved) {
+    router.replace("/reader");
+    show_pictures_notice(picture_pages);
+  } else if (!is_page_photo(name)) router.replace("/documents");
 }

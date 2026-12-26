@@ -156,7 +156,13 @@ export async function check_account_status() {
   await api_fetch("/api/account-status", { method: "POST" });
 }
 
-export async function extract_document(name: string, bytes: ArrayBuffer, signal?: AbortSignal) {
+/** `on_picture_pages` is given how many pages have pictures whose words, if any, are not in the text. */
+export async function extract_document(
+  name: string,
+  bytes: ArrayBuffer,
+  signal?: AbortSignal,
+  on_picture_pages?: (pages: number) => void,
+) {
   const response = await api_fetch(
     "/api/extract",
     {
@@ -171,6 +177,8 @@ export async function extract_document(name: string, bytes: ArrayBuffer, signal?
   if (!response.ok) throw new Error(server_error(result, "Votic could not read this document."));
   if (typeof result.text !== "string" || !result.text.trim())
     throw new Error("This document does not contain readable text.");
+  const pages = result.picturePages;
+  if (typeof pages === "number" && Number.isSafeInteger(pages) && pages > 0) on_picture_pages?.(pages);
   return result.text;
 }
 
