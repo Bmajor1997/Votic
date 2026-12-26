@@ -6,11 +6,12 @@ on:
 
 permissions:
   contents: read
-  security-events: write
-
 
 jobs:
   android-module:
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     # Cold native builds plus CodeQL, emulator checks and artifact upload exceeded 45 minutes.
     timeout-minutes: 60
