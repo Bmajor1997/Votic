@@ -84,6 +84,11 @@
         "path": "apps/mobile/tests/components/documentImport.component.test.tsx",
         "case": "imports BOM UTF-16 text through the picker without silently replacing Unicode",
         "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "an imported document keeps every language's words and is still in the library after a restart",
+        "runner": "device"
       }
     ],
     "dimensions": [
@@ -135,6 +140,11 @@
         "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
         "case": "opens the rest of the library when one document's text cannot be read",
         "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "an imported document keeps every language's words and is still in the library after a restart",
+        "runner": "device"
       }
     ],
     "dimensions": [
@@ -175,6 +185,11 @@
         "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
         "case": "resumes at the saved position",
         "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "large text, high contrast and the reading position are kept after a restart",
+        "runner": "device"
       }
     ],
     "dimensions": [
@@ -241,6 +256,11 @@
         "path": "apps/mobile/tests/components/reader.component.test.tsx",
         "case": "tells the listener when the device's reading voice never starts, instead of staying silent",
         "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "pausing from Android's media controls while Votic is in the background keeps the place after a restart",
+        "runner": "device"
       }
     ],
     "dimensions": [
