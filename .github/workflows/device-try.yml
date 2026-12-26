@@ -25,4 +25,4 @@ jobs:
           profile: pixel_6
           disable-animations: true
           enable-hw-keyboard: true
-          script: bash security/android-journeys.sh "$(find app -name '*.apk' | head -n 1)"
+          script: bash security/android-journeys.sh "$(find app -name '*.apk' | head -n 1)" "large text" "pausing"
