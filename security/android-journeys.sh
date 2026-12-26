@@ -4,7 +4,7 @@ set -euo pipefail
 apk=$1
 shift
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-trap 'adb logcat -d > device-logcat.txt || true; adb shell dumpsys media_session | head -60; grep -iE "tts|votic|speech" device-logcat.txt | tail -60' EXIT
+trap 'adb logcat -d > device-logcat.txt || true; adb shell dumpsys media_session | head -60; grep -v AccessibilityNodeInfoDumper device-logcat.txt | grep -iE "tts|texttospeech|votic|speech|audiofocus|foreground" | tail -60' EXIT
 adb wait-for-device
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard

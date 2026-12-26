@@ -293,12 +293,12 @@ def reader_settings():
         time.sleep(0.5)
     reached = progress()
     assert reached > 0
-    reading = next(text for text in shown(screen()) if text.startswith("Passage "))
+    reading = re.search(r"Passage \d+ describes", "\n".join(shown(screen())[::-1]))[0]
     tap("Close reader")
     restart()
     open_document("Read")
     assert abs(progress() - reached) <= 1, (reached, progress())
-    wait_for(reading)
+    wait_for(re.compile(reading))
     tap("Show reading tools")
     tap("Color")
     assert checked("High contrast")
