@@ -72,18 +72,31 @@ it("resynchronizes the native position after JS was suspended and refuses anothe
   expect(mockLibrary.update_progress).not.toHaveBeenCalled();
 });
 
-it("keeps narrating while Premium is still being confirmed at launch, and stops once access is lost", async () => {
-  // Opening Votic from the notification: the subscription check has not finished yet.
-  mockSubscription = { access: false, checking: true };
-  mockState = { ...state, playing: true };
+it("keeps narrating and saves progress on Votic Free, passage after passage, whatever the plan check says", async () => {
+  // Listening has no plan limit, so neither a pending check nor Votic Free stops it.
+  mockState = { ...state, passageIndex: 0, playing: true };
   const view = await render(<NotificationPlaybackSync />);
-  await act(async () => mock_receive({ ...state, playing: true }));
+  for (const subscription of [
+    { access: false, checking: true },
+    { access: false, checking: false },
+  ]) {
+    mockSubscription = subscription;
+    await act(async () => view.rerender(<NotificationPlaybackSync />));
+    for (const passageIndex of [0, 1]) {
+      mockLibrary.update_progress.mockClear();
+      await act(async () => mock_receive({ ...state, passageIndex, playing: true }));
+      await act(async () => mock_receive({ ...state, passageIndex }));
+      expect(mockLibrary.update_progress).toHaveBeenCalledWith("book", expect.any(Number), passageIndex, 0);
+    }
+  }
   expect(mockPlayer.stop).not.toHaveBeenCalled();
+});
+
+it("stops when the account signs out or the document is deleted", async () => {
+  await render(<NotificationPlaybackSync />);
+  await act(async () => mock_receive({ ...state, documentId: "deleted", playing: true }));
+  expect(mockPlayer.stop).toHaveBeenCalledTimes(1);
+  await act(async () => mock_receive({ ...state, accountId: "signed-out", playing: true }));
+  expect(mockPlayer.stop).toHaveBeenCalledTimes(2);
   expect(mockLibrary.update_progress).not.toHaveBeenCalled();
-  mockSubscription = { access: true, checking: false };
-  await act(async () => view.rerender(<NotificationPlaybackSync />));
-  expect(mockPlayer.stop).not.toHaveBeenCalled();
-  mockSubscription = { access: false, checking: false };
-  await act(async () => view.rerender(<NotificationPlaybackSync />));
-  expect(mockPlayer.stop).toHaveBeenCalled();
 });
