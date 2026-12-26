@@ -49,6 +49,18 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Safeguards were not weakened without a reason
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.event.repository.default_branch }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # Always the default branch and its copy of the check: a pull request cannot loosen the rules it is checked
+        # against, or pass against another branch and then be pointed at this one.
+        run: |
+          if ! git show "$BASE:scripts/check-safeguards.mjs" > "$RUNNER_TEMP/check-safeguards.mjs"; then
+            cp scripts/check-safeguards.mjs "$RUNNER_TEMP/check-safeguards.mjs"
+          fi
+          node "$RUNNER_TEMP/check-safeguards.mjs" "$BASE" "$HEAD"
       - name: Install Votic dependencies
         run: npm ci
       - name: Install mobile dependencies for Knip configuration loading
@@ -67,6 +79,16 @@ jobs:
         run: |
           set -euo pipefail
           npm run test:coverage | tee backend-coverage.txt
+      - name: Run the tests as if it were 45 days from now
+        # Catches a test with a fixed date before that date passes and blocks every pull request.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        # The skipped test passes times to worker threads, which keep the real clock.
+        env:
+          AHEAD_DAYS: "45"
+          NODE_OPTIONS: --import ${{ github.workspace }}/scripts/days-ahead.mjs
+        run: >-
+          node --test --test-isolation=none --test-skip-pattern="parallel workers contend"
+          "code_checks/**/*.test.js" "app_parts/**/*.test.js" "*.test.js"
       - name: Check dependencies for vulnerabilities
         if: always()
         run: |

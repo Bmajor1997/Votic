@@ -15,7 +15,7 @@
     "lint:html": "npx --yes html-validate@10.17.0 votic_home_page.html",
     "lint:css": "npx --yes stylelint@16.26.1 \"*.css\" --config .stylelintrc.json",
     "quality": "npm run lint && npm run lint:html && npm run lint:css",
-    "test:coverage": "node --test --test-isolation=none --experimental-test-coverage --test-coverage-include=\"app_parts/*.js\" --test-coverage-include=\"votic_server.js\" --test-reporter=spec \"code_checks/**/*.test.js\" \"app_parts/**/*.test.js\" \"*.test.js\""
+    "test:coverage": "node --test --test-isolation=none --experimental-test-coverage --test-coverage-include=\"app_parts/*.js\" --test-coverage-include=\"votic_server.js\" --test-coverage-lines=94 --test-coverage-branches=85 --test-coverage-functions=90 --test-reporter=spec \"code_checks/**/*.test.js\" \"app_parts/**/*.test.js\" \"*.test.js\""
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
@@ -27,7 +27,7 @@
     "jszip": "^3.10.1",
     "mammoth": "^1.12.3",
     "office-oxide": "^0.1.8",
-    "parse5": "7.3.0",
+    "parse5": "8.1.1",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "5.4.296",
     "pngjs": "7.0.0"

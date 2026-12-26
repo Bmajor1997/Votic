@@ -32,7 +32,7 @@ jobs:
       pull-requests: write
       issues: write
       checks: write
-      actions: write
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,7 +53,6 @@ jobs:
           APP_TOKEN: ${{ steps.app.outputs.token }}
           AUTOMATION_APP_SLUG: ${{ steps.app.outputs.app-slug }}
           CLAUDE_BOT_ID: ${{ vars.CLAUDE_REVIEW_BOT_ID }}
-          CLAUDE_ENABLED: ${{ vars.CLAUDE_FALLBACK_ENABLED }}
         with:
           retries: 3
           script: |
@@ -116,17 +115,24 @@ jobs:
               const summary = state?.commit_sha === head && !codex_unavailable({ head, comments, reviews }) && summary_findings(state);
               return Boolean(summary || [BOT_ID, claudeId].some(id => decisive_review(reviews, id, head)?.state === "CHANGES_REQUESTED"));
             }
-            function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false }) {
+            // claude_run comes from find_claude_approval. It counts only while Codex itself says that it is out of usage and has
+            // not reviewed this commit. Codex does not repeat that notice for each new commit.
+            function claude_counts({ claude_run, comments, state, current }) {
+              const out_of_usage = comments.some(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("You have reached your Codex usage limits for code reviews."));
+              return claude_run === true && out_of_usage && !(current && state.status === "completed");
+            }
+            function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false, claude_run = false }) {
               validate_review_evidence(comments, reviews, threads);
               const state = codex_state(comments, head);
               const current = state?.commit_sha === head;
               const codex = decisive_review(reviews, BOT_ID, head), claude = decisive_review(reviews, claudeId, head);
               const unresolved = threads.filter(thread => thread.isResolved !== true).length;
-              const unavailable = codex_unavailable({ head, comments, reviews });
+              const claude_reviewed = claude_counts({ claude_run, comments, state, current });
+              const unavailable = claude_reviewed || codex_unavailable({ head, comments, reviews });
               const findings = (current && !unavailable && summary_findings(state)) || codex_outstanding({ head, comments, reviews }) || decisive_review(reviews, claudeId)?.state === "CHANGES_REQUESTED";
               const clean = clean_summary(state, current);
               const codexApproved = clean || codex?.state === "APPROVED";
-              const claudeApproved = fallback && claude?.state === "APPROVED";
+              const claudeApproved = claude_reviewed || fallback && claude?.state === "APPROVED";
               const reviewer = approved_reviewer(codexApproved, claudeApproved);
               const completed = Boolean(reviewer) && !findings;
               const reasons = [];
@@ -169,9 +175,33 @@ jobs:
               const last = [...attempts].sort((a, b) => b.time - a.time)[0];
               return !completed && !findings && !(fallback && claudeConfigured) && attempts.length < 3 && (!last || now - last.time >= 21 * 60 * 1000);
             }
-            function should_dispatch_claude(runs, number, head) {
-              const relevant = runs.filter(run => run.display_title === `Claude review PR ${number} at ${head}`);
-              return relevant.length < 3 && !relevant.some(run => run.status !== "completed" || run.conclusion === "success");
+            // A Codex review covers the difference from the base branch. After the base changes, its earlier results describe
+            // another change, so an approval counts only if it is later. Findings always count. Claude reviews only against main.
+            function current_evidence({ comments, reviews, events }) {
+              const changes = events.filter(item => ["base_ref_changed", "automatic_base_change_succeeded"].includes(item.event));
+              // An unreadable date counts as a change after every review.
+              const changed = Math.max(0, ...changes.map(item => Date.parse(item.created_at) || Infinity));
+              const outdated = (item, date) => changed > 0 && item.user?.id === BOT_ID && !(Date.parse(date) > changed);
+              const approves = body => body.startsWith("<!-- codex-review-receipt:v1 -->") ? /Didn't find any major issues/.test(body)
+                : body.startsWith("<!-- codex-pull-request-review-summary -->") && /"has_any_findings"\s*:\s*false/.test(body) && !/"has_unresolved_findings"\s*:\s*true/.test(body);
+              return {
+                comments: comments.filter(item => !(approves(item.body || "") && outdated(item, item.updated_at))),
+                reviews: reviews.filter(item => !(item.state === "APPROVED" && outdated(item, item.submitted_at))),
+              };
+            }
+            // Any workflow in this repository can comment as github-actions[bot], so the review text only
+            // points to a run. GitHub's own record of that run is the evidence: this workflow file, on the
+            // default branch, with an approval job named for this exact commit.
+            async function find_claude_approval({ head, reviews, repository, default_branch, get_run, list_jobs }) {
+              const latest = reviews.filter(item => item.user?.login === "github-actions[bot]" && item.user?.type === "Bot" && item.commit_id === head && item.body?.startsWith("<!-- claude-fallback-review:v1 "))
+                .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at))[0];
+              const run_id = Number(latest?.body.match(/^<!-- claude-fallback-review:v1 run=(\d+) head=[0-9a-f]{40} -->/)?.[1]);
+              if (!run_id) return false;
+              const run = await get_run(run_id);
+              if (run.path?.split("@")[0] !== ".github/workflows/claude-review.yml" || run.head_branch !== default_branch ||
+                run.head_repository?.full_name !== repository || !["workflow_run", "issue_comment", "workflow_dispatch"].includes(run.event) ||
+                run.status !== "completed" || run.conclusion !== "success") return false;
+              return (await list_jobs(run_id)).some(job => job.name === `Claude approval ${head}` && job.conclusion === "success");
             }
             function required_checks(checks, required = ["Required assurance"]) {
               const latest = new Map();
@@ -224,9 +254,11 @@ jobs:
               let check;
               try {
                 check = await automation.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
-                const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
-                await authenticate_comments(github, owner, repo, pr.number, comments);
-                const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
+                const all_comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
+                await authenticate_comments(github, owner, repo, pr.number, all_comments);
+                const all_reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
+                const events = await github.paginate(github.rest.issues.listEvents, { owner, repo, issue_number: pr.number, per_page: 100 });
+                const { comments, reviews } = current_evidence({ comments: all_comments, reviews: all_reviews, events });
                 const threads = [];
                 let cursor = null;
                 do {
@@ -244,9 +276,14 @@ jobs:
                 const automated = item => item.authentic === true && trusted(item.user, automationId);
                 const attempts = request_attempts(comments, head, automationId);
                 const now = Date.now();
-                const claudeConfigured = process.env.CLAUDE_ENABLED === "true" && Number(process.env.CLAUDE_BOT_ID) > 0;
+                const claudeConfigured = true; // claude-review.yml starts by itself; without its token it fails visibly.
                 const fallback = fallback_allowed({ head, comments, reviews, attempts, now, claudeId: Number(process.env.CLAUDE_BOT_ID) });
-                const result = evaluate_review({ head, comments, reviews, threads, fallback, claudeId: Number(process.env.CLAUDE_BOT_ID) });
+                const claude_run = await find_claude_approval({
+                  head, reviews, repository: `${owner}/${repo}`, default_branch: "main",
+                  get_run: async run_id => (await github.rest.actions.getWorkflowRun({ owner, repo, run_id })).data,
+                  list_jobs: run_id => github.paginate(github.rest.actions.listJobsForWorkflowRun, { owner, repo, run_id, filter: "latest", per_page: 100 }),
+                });
+                const result = evaluate_review({ head, comments, reviews, threads, claude_run, fallback, claudeId: Number(process.env.CLAUDE_BOT_ID) });
                 const requests = attempts.filter(item => item.head === head);
                 const last = requests.sort((a, b) => b.time - a.time)[0];
                 if (should_request_codex({ completed: result.completed || result.reviewer === "Codex", findings: current_findings({ head, comments, reviews, claudeId: Number(process.env.CLAUDE_BOT_ID) }), fallback, claudeConfigured, attempts, now })) {
@@ -254,13 +291,9 @@ jobs:
                   await automation.rest.issues.createComment({ owner, repo, issue_number: pr.number, body, request: { retries: 0 } });
                 }
                 const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: head, per_page: 100 });
-                if (fallback && claudeConfigured) {
-                  const runs = await github.paginate(github.rest.actions.listWorkflowRuns, { owner, repo, workflow_id: "claude-review.yml", event: "workflow_dispatch", branch: "main", per_page: 100 });
-                  if (should_dispatch_claude(runs, pr.number, head)) await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: "claude-review.yml", ref: "main", inputs: { pr_number: String(pr.number), head } });
-                }
                 const assurance = required_checks(checks);
                 const latest = (await github.rest.pulls.get({ owner, repo, pull_number: pr.number })).data;
-                if (latest.head.sha !== head || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
+                if (latest.head.sha !== head || latest.base.ref !== "main" || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
                 const summary = [`Votic: ${result.reviewer || "Automated"} review ${result.ready ? "passed" : "has not passed"} for ${head}.`, ...result.reasons, `Required assurance: ${assurance ? "passed" : "pending or failed"}.`].join("\n\n");
                 try {
                   let outcome = result.findings || result.unresolved ? "issues" : result.ready && assurance ? "passed" : fallback && !claudeConfigured ? "unavailable" : fallback && last && now - last.time > 4 * 60 * 60 * 1000 ? "unavailable" : null;

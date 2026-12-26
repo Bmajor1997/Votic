@@ -24,3 +24,7 @@ apps/mobile/.env.*
 coverage/
 quality-evidence/
 apps/mobile/native-test-results/
+
+# Mutation test output
+.mutation-tmp/
+mutation/reports/

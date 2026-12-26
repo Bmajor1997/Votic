@@ -95,15 +95,15 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   const script = inline_script(source);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction("github", "context", "core", "process", script);
-  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, mergeable = true } = {}) {
+  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, retargeted = false, mergeable = true } = {}) {
     const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable, html_url: "https://example.com/pr" };
     const comments = [summary("new")], updates = [], cursors = [];
     let reads = 0, posts = 0;
-    const listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
+    const listEvents = () => {}, listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
       pulls: { list: listPulls, get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
-      issues: { listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: app ? 456 : 41898282, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
+      issues: { listEvents, listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: app ? 456 : 41898282, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
       checks: { create: async ({ head_sha }) => { if (createError && head_sha === "broken") throw new Error("create unavailable"); return { data: { id: head_sha === "broken" ? 1 : 2 } }; }, update: async value => { updates.push(value); if (updateError && value.check_run_id === 1) throw new Error("update unavailable"); }, listForRef: listChecks },
       repos: { get: async () => ({ data: { allow_auto_merge: mergeError } }) },
     }, paginate: async (method, options) => {
@@ -112,6 +112,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
       if (apiError && (!multi || options.issue_number === 1)) throw new Error("API unavailable");
       if (method === listComments) return comments;
       if (method === listReviews) return [];
+      if (method === listEvents) return retargeted ? [{ event: "base_ref_changed", created_at: "2026-11-22T13:00:00Z" }] : [];
       if (method === listChecks) return [{ id: 2, name: "Required assurance", app: { id: 15368 }, status: "completed", conclusion: "success" }];
       throw new Error("Unexpected API");
     }, graphql: async (_query, { cursor }) => {
@@ -125,7 +126,7 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
     else { await invoke(); if (repeat) await invoke(); assert.ok(cursors.includes("next")); }
     return { updates, posts };
   }
-  for (const options of [{ moving: true }, { unresolved: true }, { apiError: true }]) assert.equal((await scenario(options)).updates.at(-1).conclusion, "failure");
+  for (const options of [{ moving: true }, { retargeted: true }, { unresolved: true }, { apiError: true }]) assert.equal((await scenario(options)).updates.at(-1).conclusion, "failure");
   for (const failure of [{ apiError: true }, { createError: true }, { apiError: true, updateError: true }]) {
     const isolated = await scenario({ ...failure, multi: true });
     assert.equal(isolated.updates.at(-1).check_run_id, 2);
@@ -142,18 +143,6 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   assert.match(source, /group: review-readiness-repository/);
   assert.doesNotMatch(source, /^  pull_request_review:/m);
 });
-test("Claude workflow compiles and embeds the same authenticated fallback policy without checkout", async () => {
-  const { readFileSync } = await import("node:fs");
-  const workflow = readFileSync(new URL("../.github/workflows/claude-review.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  const policySource = readFileSync(new URL("../security/review-policy.cjs", import.meta.url), "utf8").replaceAll("\r\n", "\n").split("module.exports")[0].trim();
-  const script = inline_script(workflow);
-  assert.ok(script.includes(policySource));
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", script));
-  assert.doesNotMatch(workflow, /uses: actions\/checkout/);
-  assert.match(workflow, /CLAUDE_FALLBACK_ENABLED == 'true'/);
-});
-
 test("comment authentication paginates and rejects edited-by-another-user or mismatched bodies", async () => {
   const comments = [{ ...summary("new"), id: 7783245341 }, { ...summary("new"), id: 7783245342, node_id: "COMMENT_2" }, { ...summary("new"), id: 7783245343, node_id: "COMMENT_3" }];
   const github = { graphql: async (_query, { cursor }) => ({ repository: { pullRequest: { comments: {
@@ -162,35 +151,6 @@ test("comment authentication paginates and rejects edited-by-another-user or mis
   } } } }) };
   await policy.authenticate_comments(github, "owner", "repo", 1, comments);
   assert.deepEqual(comments.map(item => item.authentic), [true, false, false]);
-});
-
-test("Claude API review is mocked end to end: approvals, malformed responses, outages and moving heads", async () => {
-  const { readFileSync } = await import("node:fs");
-  const source = readFileSync(new URL("../.github/workflows/claude-review.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const execute = new AsyncFunction("github", "context", "process", "fetch", "setTimeout", inline_script(source));
-  async function scenario({ malformed = false, unavailable = false, moving = false, findings = false, fenced = false } = {}) {
-    const head = "a".repeat(40), published = [];
-    let calls = 0, reads = 0;
-    const now = Date.now();
-    const comments = [now - 61 * 60000, now - 41 * 60000, now - 21 * 60000].map((time, index) => ({ id: index + 7, node_id: `COMMENT_${index + 7}`, user: { id: 456, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" }, created_at: new Date(time).toISOString(), body: `<!-- votic-review-request:v3 ${head} ${index + 1} -->\n@codex review the latest commit ${head}.` }));
-    if (findings) comments.push(summary(head, true));
-    const listComments = () => {}, listReviews = () => {}, listFiles = () => {};
-    const github = { constructor: class { constructor() { this.rest = { pulls: { createReview: async review => { published.push(review); } } }; } },
-      rest: { apps: { getBySlug: async () => ({ data: { id: 789, slug: "votic-auto" } }) }, users: { getByUsername: async ({ username }) => ({ data: { id: username === "votic-auto[bot]" ? 456 : 123, type: "Bot" } }) },
-        pulls: { get: async () => ({ data: { number: 1, changed_files: 1, state: "open", draft: false, base: { ref: "main" }, head: { sha: moving && ++reads > 1 ? "different" : head, repo: { full_name: "owner/repo" } } } }), listReviews, listFiles }, issues: { listComments } },
-      paginate: async method => method === listComments ? comments : method === listReviews ? [] : [{ filename: "app.js", status: "modified", patch: "@@ -1 +1 @@\n-old\n+new" }],
-      graphql: async () => ({ repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } }),
-    };
-    const fetch = async (_url, options) => { assert.equal(options.headers["anthropic-version"], "2026-10-21"); const request = JSON.parse(options.body); assert.equal(request.output_config.format.type, "json_schema"); assert.deepEqual(request.output_config.format.schema.required, ["head", "result", "findings"]); calls++; return { ok: !unavailable, status: unavailable ? 503 : 200, json: async () => ({ stop_reason: malformed ? "max_tokens" : "end_turn", content: [{ type: "text", text: fenced ? "```json\n{}\n```" : JSON.stringify({ head, result: "approved", findings: [] }) }] }) }; };
-    const promise = execute(github, { repo: { owner: "owner", repo: "repo" } }, { env: { PR_NUMBER: "1", REVIEW_HEAD: head, CLAUDE_BOT_ID: "123", CLAUDE_MODEL: "mock-model", ANTHROPIC_API_KEY: "mock-key", REVIEW_APP_SLUG: "mock-reviewer", AUTOMATION_APP_ID: "789", AUTOMATION_APP_SLUG: "votic-auto", AUTOMATION_BOT_ID: "456" } }, fetch, callback => callback());
-    if (malformed || unavailable || moving || findings || fenced) await assert.rejects(promise);
-    else { await promise; assert.equal(published[0].event, "APPROVE"); assert.equal(published[0].commit_id, head); }
-    return { calls, published };
-  }
-  assert.equal((await scenario()).published.length, 1);
-  for (const options of [{ malformed: true }, { moving: true }, { findings: true }, { fenced: true }]) assert.equal((await scenario(options)).published.length, 0);
-  const outage = await scenario({ unavailable: true }); assert.equal(outage.calls, 3); assert.equal(outage.published.length, 0);
 });
 
 test("verified Codex quota failures permit fallback but never masquerade as approval or bypass findings", () => {
@@ -239,22 +199,12 @@ test("assurance outcome notifications cannot run for a requested or in-progress 
 
 test("privileged App keys are confined to named main-only deployment environments", async () => {
   const { readFileSync } = await import("node:fs");
-  for (const [name, environment] of [["review-readiness.yml", "ci-automation"], ["branch-pull-request.yml", "ci-automation"], ["claude-review.yml", "ci-reviewer"]]) {
+  for (const [name, environment] of [["review-readiness.yml", "ci-automation"], ["branch-pull-request.yml", "ci-automation"], ["claude-review.yml", "claude-review"]]) {
     const source = readFileSync(new URL("../.github/workflows/" + name, import.meta.url), "utf8");
     assert.ok(source.includes("    environment: " + environment));
   }
 });
 
-
-test("fallback dispatch retries failed runs within a bound but does not duplicate active or successful runs", () => {
-  const make = (status, conclusion, head = "new") => ({ display_title: `Claude review PR 64 at ${head}`, status, conclusion });
-  assert.equal(policy.should_dispatch_claude([], 64, "new"), true);
-  assert.equal(policy.should_dispatch_claude([make("completed", "failure")], 64, "new"), true);
-  assert.equal(policy.should_dispatch_claude([make("completed", "failure"), make("completed", "cancelled")], 64, "new"), true);
-  assert.equal(policy.should_dispatch_claude(Array(3).fill(make("completed", "failure")), 64, "new"), false);
-  for (const item of [make("queued", null), make("in_progress", null), make("completed", "success")]) assert.equal(policy.should_dispatch_claude([item], 64, "new"), false);
-  assert.equal(policy.should_dispatch_claude([make("completed", "success", "old")], 64, "new"), true);
-});
 
 test("one-shot assurance notices do not share the review pending-run concurrency group", async () => {
   const { readFileSync } = await import("node:fs");
@@ -388,4 +338,50 @@ test("main push assurance runs cannot evict another commit's pending artifact bu
   assert.equal(group({ number: 64, event: "pull_request", sha: "a" }), group({ number: 64, event: "pull_request", sha: "b" }));
   const review = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8");
   assert.ok(review.includes("run.event === 'push' && run.conclusion === 'cancelled') return"));
+});
+
+test("a trusted Claude run counts only while Codex is out of usage and has no findings of its own", () => {
+  const failed = summary("old", true); failed.body = failed.body.replace('"status":"completed"', '"status":"failed"');
+  const notice = { user: bot, authentic: true, created_at: failed.updated_at, body: "You have reached your Codex usage limits for code reviews. See your dashboard." };
+  const data = { head: "new", comments: [failed, notice], reviews: [], threads: [], claude_run: true };
+  const result = policy.evaluate_review(data);
+  assert.equal(result.ready, true);
+  assert.equal(result.reviewer, "Claude");
+  assert.equal(result.reviewed, "new");
+  // Codex marks a commit that it had no usage left to review as having findings.
+  const same = summary("new", true); same.body = same.body.replace('"status":"completed"', '"status":"failed"');
+  assert.equal(policy.evaluate_review({ ...data, comments: [same, notice] }).ready, true);
+  for (const change of [
+    { claude_run: false }, { claude_run: undefined }, { comments: [failed] },
+    { comments: [failed, { ...notice, authentic: false }] }, { comments: [failed, { ...notice, user: { id: 1, type: "User" } }] },
+    { comments: [summary("new", true), notice] }, { threads: [{ isResolved: false }] },
+    { reviews: [{ id: 1, user: bot, state: "CHANGES_REQUESTED", commit_id: "old" }] },
+  ]) assert.equal(policy.evaluate_review({ ...data, ...change }).ready, false, JSON.stringify(change));
+});
+
+test("a Codex approval from before the base branch changed does not count", () => {
+  const head = "a".repeat(40);
+  const approval = { id: 1, user: bot, commit_id: head, state: "APPROVED", submitted_at: "2026-11-22T12:00:00Z" };
+  const base_change = (created_at, event = "base_ref_changed") => ({ event, created_at });
+  const ready = (events, evidence) => policy.evaluate_review({ head, threads: [], ...policy.current_evidence({ comments: [], reviews: [], ...evidence, events }) }).ready;
+  for (const evidence of [{ comments: [summary(head)] }, { reviews: [approval] }]) {
+    assert.equal(ready([], evidence), true);
+    assert.equal(ready([base_change("2026-11-22T13:00:00Z", "renamed")], evidence), true);
+    assert.equal(ready([base_change("2026-11-22T11:00:00Z")], evidence), true);
+    assert.equal(ready([base_change("2026-11-22T13:00:00Z")], evidence), false);
+    assert.equal(ready([base_change("2026-11-22T13:00:00Z", "automatic_base_change_succeeded")], evidence), false);
+    assert.equal(ready([base_change("unreadable")], evidence), false);
+  }
+  const objection = { ...approval, state: "CHANGES_REQUESTED" };
+  assert.deepEqual(policy.current_evidence({ comments: [], reviews: [objection], events: [base_change("2026-11-22T13:00:00Z")] }).reviews, [objection]);
+});
+
+test("changing the base branch and back does not discard what Codex found", () => {
+  const head = "a".repeat(40);
+  const notice = { id: 2, user: bot, authentic: true, created_at: "2026-11-22T09:00:00Z", updated_at: "2026-11-22T09:00:00Z", body: "You have reached your Codex usage limits for code reviews. See the dashboard." };
+  const events = ["2026-11-22T13:00:00Z", "2026-11-22T14:00:00Z"].map(created_at => ({ event: "base_ref_changed", created_at }));
+  const ready = (found, happened) => policy.evaluate_review({ head, threads: [], claude_run: true, ...policy.current_evidence({ comments: [notice, summary(head, found)], reviews: [], events: happened }) }).ready;
+  assert.equal(ready(true, []), false);
+  assert.equal(ready(true, events), false);
+  assert.equal(ready(false, events), true, "Claude's own approval of this commit still counts");
 });

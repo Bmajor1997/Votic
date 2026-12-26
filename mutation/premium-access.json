@@ -1,0 +1,36 @@
+{
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test --test-isolation=none code_checks/premium_decisions.test.js"
+  },
+  "mutate": [
+    "app_parts/premium_access.js"
+  ],
+  "ignorePatterns": [
+    "/apps",
+    "/store",
+    "/docs",
+    "/remotion"
+  ],
+  "concurrency": 2,
+  "timeoutMS": 20000,
+  "disableTypeChecks": false,
+  "plugins": [],
+  "reporters": [
+    "clear-text",
+    "json"
+  ],
+  "clearTextReporter": {
+    "logTests": false,
+    "reportTests": false
+  },
+  "jsonReporter": {
+    "fileName": "mutation/reports/premium-access.json"
+  },
+  "tempDirName": ".mutation-tmp",
+  "thresholds": {
+    "high": 95,
+    "low": 85,
+    "break": 85
+  }
+}
