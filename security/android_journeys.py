@@ -235,6 +235,13 @@ def progress():
     return int(text_of(READ).split("%")[0])
 
 
+def passages_on_page():
+    """The numbered passages on the page in front. One that began on the page before still counts."""
+    page = next(text for text in shown(screen())[::-1] if re.search(r"Passage \d+ describes", text))
+    numbers = [int(number) for number in re.findall(r"Passage (\d+) describes", page)]
+    return numbers if page.startswith("Passage") else [numbers[0] - 1, *numbers]
+
+
 def text_of(label):
     return next(text for text in words(wait_for(label)) if fits(text, label))
 
@@ -293,12 +300,12 @@ def reader_settings():
         time.sleep(0.5)
     reached = progress()
     assert reached > 0
-    reading = re.search(r"Passage \d+ describes", "\n".join(shown(screen())[::-1]))[0]
+    reading = passages_on_page()[0]
     tap("Close reader")
     restart()
     open_document("Read")
     assert abs(progress() - reached) <= 1, (reached, progress())
-    wait_for(re.compile(reading))
+    assert reading in passages_on_page(), (reading, passages_on_page())
     tap("Show reading tools")
     tap("Color")
     assert checked("High contrast")
@@ -320,8 +327,10 @@ def background_pause():
     shell("input keyevent 3")
     time.sleep(5)
     wait_player(("3", "PLAYING"))
-    shell("cmd media_session dispatch pause")
+    shell("cmd statusbar expand-notifications")
+    tap("Pause")
     wait_player(("2", "PAUSED"))
+    shell("cmd statusbar collapse")
     shell(f"am start -W -n {PACKAGE}/.MainActivity")
     reached = progress()
     assert reached > 0
