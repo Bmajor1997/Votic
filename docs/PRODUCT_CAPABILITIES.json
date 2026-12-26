@@ -1,0 +1,370 @@
+[
+  {
+    "id": "VOTIC-ACCOUNT-001",
+    "area": "ACCOUNT",
+    "name": "Sign in and switch accounts",
+    "requirement_source": "AGENTS.md",
+    "criticality": "P0",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Keep private documents and preferences isolated across sessions"
+    ],
+    "implementation": [
+      "apps/mobile/app/sign-in.tsx",
+      "apps/mobile/src/storage/accountStorage.ts",
+      "votic_server.js"
+    ],
+    "verification": [
+      {
+        "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
+        "case": "migrates old device preferences into the restored session without copying them into the next account",
+        "runner": "separate"
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "unauthenticated and unverifiable requests never get a percentage",
+        "runner": "node"
+      },
+      {
+        "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
+        "case": "isolates documents, notes, collections and pending activity saves when accounts switch",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
+        "case": "does not show the previous library while the new account's storage read is delayed",
+        "runner": "separate"
+      }
+    ],
+    "dimensions": [
+      "persistence",
+      "contract"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-IMPORT-001",
+    "area": "IMPORT",
+    "name": "Import a supported document and open its text",
+    "requirement_source": "README.md",
+    "criticality": "P0",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Preserve multilingual text and PDF column reading order"
+    ],
+    "implementation": [
+      "apps/mobile/app/reader.tsx",
+      "app_parts/document_file_tools.js"
+    ],
+    "verification": [
+      {
+        "path": "code_checks/import_accuracy.test.js",
+        "case": "strict UTF-8 and BOM UTF-16 imports preserve multilingual content",
+        "runner": "node"
+      },
+      {
+        "path": "code_checks/import_accuracy.test.js",
+        "case": "PDF columns read in order around spanning headings, including uneven and RTL columns",
+        "runner": "node"
+      },
+      {
+        "path": "apps/mobile/tests/components/documentImport.component.test.tsx",
+        "case": "imports BOM UTF-16 text through the picker without silently replacing Unicode",
+        "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "an imported document keeps every language's words and is still in the library after a restart",
+        "runner": "device"
+      }
+    ],
+    "dimensions": [
+      "controls",
+      "contract",
+      "integration"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-LIBRARY-001",
+    "area": "LIBRARY",
+    "name": "Reopen the library after an interrupted read",
+    "requirement_source": "README.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Preserve unreadable data and recover prior history on retry"
+    ],
+    "implementation": [
+      "apps/mobile/src/storage/AccountDataProvider.tsx",
+      "apps/mobile/src/storage/libraryBackup.ts"
+    ],
+    "verification": [
+      {
+        "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+        "case": "does not overwrite a library it could not read",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/activityRecovery.test.tsx",
+        "case": "preserves history after a failed read, then recovers it and queued activity on retry",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+        "case": "clears a save error once a later save succeeds",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+        "case": "opens the rest of the library when one document's text cannot be read",
+        "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "an imported document keeps every language's words and is still in the library after a restart",
+        "runner": "device"
+      }
+    ],
+    "dimensions": [
+      "persistence",
+      "recovery"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-READ-001",
+    "area": "READ",
+    "name": "Open Reader and navigate with accessible settings",
+    "requirement_source": "README.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Save high contrast and resume at the saved passage with large text"
+    ],
+    "implementation": [
+      "apps/mobile/app/reader.tsx",
+      "apps/mobile/src/reader/readerText.ts"
+    ],
+    "verification": [
+      {
+        "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
+        "case": "saves High contrast from the Color panel",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
+        "case": "resumes at the saved position",
+        "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "large text, high contrast and the reading position are kept after a restart",
+        "runner": "device"
+      }
+    ],
+    "dimensions": [
+      "accessibility",
+      "controls",
+      "persistence"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-AUDIO-001",
+    "area": "AUDIO",
+    "name": "Listen then pause in background and restart",
+    "requirement_source": "README.md",
+    "criticality": "P0",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Notification pause saves progress without an open Reader and resume uses the same document"
+    ],
+    "implementation": [
+      "apps/mobile/src/playback/NotificationPlaybackSync.tsx",
+      "apps/mobile/app/reader.tsx"
+    ],
+    "verification": [
+      {
+        "path": "apps/mobile/tests/integration/notificationPlaybackSync.test.tsx",
+        "case": "saves progress when the notification is paused without mounting the Reader",
+        "runner": "separate"
+      },
+      {
+        "path": "code_checks/document_tools.test.js",
+        "case": "tracks word offsets for speech boundary events",
+        "runner": "node"
+      },
+      {
+        "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
+        "case": "starts the full native queue, handles external next/pause, and keeps narration when the Reader closes",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
+        "case": "stops native playback on sign-out so another account cannot control or hear the old document",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
+        "case": "keeps the interrupted position and waits for an explicit Play after external audio pauses narration",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "resumes after pause from the highlighted word and keeps the mapping",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "tells the listener when the device's reading voice never starts, instead of staying silent",
+        "runner": "separate"
+      },
+      {
+        "path": "security/android_journeys.py",
+        "case": "pausing from Android's media controls while Votic is in the background keeps the place after a restart",
+        "runner": "device"
+      }
+    ],
+    "dimensions": [
+      "integration",
+      "persistence",
+      "controls",
+      "accessibility"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-ASK-001",
+    "area": "ASK",
+    "name": "Ask about the active document then retry a failed question",
+    "requirement_source": "AGENTS.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Charge each answered question once and leave failed answers free"
+    ],
+    "implementation": [
+      "apps/mobile/app/assistant.tsx",
+      "app_parts/ai_usage.js",
+      "votic_server.js"
+    ],
+    "verification": [
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "each answered document question is charged once; failures and fallbacks are free",
+        "runner": "node"
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "concurrent questions can't overspend the allowance",
+        "runner": "node"
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "keeps a failed question and retries the same question",
+        "runner": "separate"
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "points the chip at the exact passage the answer quotes, and labels answers without one",
+        "runner": "separate"
+      }
+    ],
+    "dimensions": [
+      "contract",
+      "recovery",
+      "integration"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-PLUS-001",
+    "area": "PLUS",
+    "name": "Check subscription and credit balance",
+    "requirement_source": "AGENTS.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      "Use the verified billing period and withhold paid benefits after expiry"
+    ],
+    "implementation": [
+      "apps/mobile/app/subscription.tsx",
+      "app_parts/premium_access.js",
+      "app_parts/credit_wallet.js"
+    ],
+    "verification": [
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "expired or absent subscriptions receive the Free allowance and pay the standard credit cost",
+        "runner": "node"
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "AI Usage reports the verified period with a full allowance and never trusts identity or plan from the request",
+        "runner": "node"
+      }
+    ],
+    "dimensions": [
+      "contract",
+      "persistence"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  }
+]

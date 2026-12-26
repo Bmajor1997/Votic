@@ -416,8 +416,9 @@ export function create_votic_handler(options = {}) {
       const body = await read_body(request, config.max_document_bytes, Math.min(config.body_timeout_ms, remaining()));
       if (!body.length) throw new HttpError(400, "The uploaded document is empty.");
       if (!valid_signature(name, body)) throw new HttpError(415, "The document contents do not match its filename.");
-      let result;
-      try { result = await (options.extract_document || parse_document_isolated)(name, body, { signal, timeoutMs: Math.min(config.parser_timeout_ms, remaining()), workerUrl: options.parserWorkerUrl }); }
+      let result, picture_pages = 0;
+      const on_pictures_skipped = (pages) => { picture_pages = pages; };
+      try { result = await (options.extract_document || parse_document_isolated)(name, body, { signal, on_pictures_skipped, timeoutMs: Math.min(config.parser_timeout_ms, remaining()), workerUrl: options.parserWorkerUrl }); }
       catch (error) {
         rethrow_parser_failure(error, signal, name, logger);
         if (!/\.pdf$/i.test(name) || !(error.code === "PDF_OCR_REQUIRED" || /no selectable text|scanned pdf/i.test(String(error?.message || "")))) throw error;
@@ -441,7 +442,7 @@ export function create_votic_handler(options = {}) {
         }
         if (!result) throw new HttpError(422, "No readable text was found in this scanned PDF.");
       }
-      send_json(response, 200, { text: result });
+      send_json(response, 200, { text: result, ...(picture_pages ? { picturePages: picture_pages } : {}) });
     } catch (error) {
       if (error instanceof HttpError) throw error;
       throw new HttpError(400, extraction_error_message(error));

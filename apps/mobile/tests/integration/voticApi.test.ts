@@ -75,6 +75,17 @@ describe("Votic API requests", () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("reports how many PDF pages have pictures that weren't read, and nothing for a PDF without any", async () => {
+    const seen = jest.fn();
+    for (const extra of [{ picturePages: 3 }, {}, { picturePages: "3" }]) {
+      global.fetch = jest.fn(
+        async () => new Response(JSON.stringify({ text: "Words", ...extra })),
+      ) as typeof fetch;
+      expect(await extract_document("report.pdf", new ArrayBuffer(4), undefined, seen)).toBe("Words");
+    }
+    expect(seen.mock.calls).toEqual([[3]]);
+  });
+
   it("authenticates reports and sends only the bounded answer, reason and consent", async () => {
     const fetchMock = jest.fn(
       async (_url: unknown, _init?: RequestInit) =>
