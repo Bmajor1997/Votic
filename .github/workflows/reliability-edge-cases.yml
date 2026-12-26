@@ -18,6 +18,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -46,7 +47,18 @@ jobs:
       - name: Run mobile component tests
         if: ${{ !cancelled() }}
         working-directory: apps/mobile
-        run: npm run test:components:coverage
+        run: npm run test:components:coverage -- --json --outputFile=ui-results.json
+      - name: Check product journeys (ui)
+        if: always()
+        working-directory: .
+        run: python3 scripts/check-functional.py --suite ui --log apps/mobile/ui-results.json
+      - name: Keep functional evidence (ui)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: functional-ui
+          path: functional-report.json
+          if-no-files-found: error
 
       - name: Lint mobile code
         if: ${{ !cancelled() }}
