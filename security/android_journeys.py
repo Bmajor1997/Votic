@@ -248,8 +248,9 @@ def text_of(label):
 
 def checked(label):
     """Whether a switch or choice is on, as a screen reader is told."""
-    node = wait_for(label)
-    return node.get("checked") == "true" or node.get("selected") == "true"
+    wait_for(label)
+    return any(node.get("checked") == "true" or node.get("selected") == "true" for node in screen().iter("node")
+               if bounds(node) and any(fits(text, label) for text in words(node)))
 
 
 def player():
@@ -332,9 +333,10 @@ def background_pause():
     wait_player(("2", "PAUSED"))
     shell("cmd statusbar collapse")
     shell(f"am start -W -n {PACKAGE}/.MainActivity")
+    wait_for("Play")
+    time.sleep(3)
     reached = progress()
     assert reached > 0
-    wait_for("Play")
     restart()
     open_document("Listen")
     assert abs(progress() - reached) <= 1, (reached, progress())
