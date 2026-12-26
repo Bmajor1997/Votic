@@ -338,8 +338,10 @@ def background_pause():
     reached = progress()
     assert reached > 0
     restart()
-    open_document("Listen")
-    assert abs(progress() - reached) <= 1, (reached, progress())
+    open_document("Read")
+    kept = progress()
+    assert abs(kept - reached) <= 1, (reached, kept)
+    tap("Listen")
     if player() not in ("3", "PLAYING"):
         tap("Play")
     wait_player(("3", "PLAYING"), 60)
