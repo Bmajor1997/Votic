@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: gh run download 51987899401 --pattern 'android-verified-preview-*' --dir app && find app
+      - run: gh run download 51991278056 --pattern 'android-verified-preview-*' --dir app && find app
         env:
           GH_TOKEN: ${{ github.token }}
       - run: sudo chmod 666 /dev/kvm

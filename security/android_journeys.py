@@ -168,8 +168,8 @@ def back():
 
 
 def dismiss_tour(root):
-    """Closes the optional walkthrough, which can appear over any first visit to a screen."""
-    node = find(root, re.compile("^(I'll explore on my own|Skip walkthrough)$"))
+    """Closes the optional walkthrough and the one-time tips that can cover a screen."""
+    node = find(root, re.compile("^(I'll explore on my own|Skip walkthrough|Got it)$"))
     if node is None:
         return False
     tap_node(node)
