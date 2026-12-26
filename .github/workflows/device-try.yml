@@ -1,0 +1,28 @@
+name: Try device journeys
+on:
+  push:
+    branches: [claude/device-journeys]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: gh run download 51987899401 --pattern 'android-verified-preview-*' --dir app && find app
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: sudo chmod 666 /dev/kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          enable-hw-keyboard: true
+          script: bash security/android-journeys.sh "$(find app -name '*.apk' | head -n 1)"
