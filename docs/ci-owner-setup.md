@@ -58,7 +58,7 @@ gh variable set AUTOMATION_BOT_ID --repo Bmajor1997/Votic --body $automationBotI
 Get-Content -Raw -LiteralPath 'C:\path\to\votic-ci-private-key.pem' | gh secret set AUTOMATION_APP_PRIVATE_KEY --env ci-automation --repo Bmajor1997/Votic
 ```
 
-The private key stays out of shell arguments and committed files. The pinned token action outputs the App's slug; the controller resolves its bot through GitHub users.getByUsername. Set the repository variable `AUTOMATION_APP_SLUG` to this App's slug (the App settings URL ends with the slug). Set `AUTOMATION_BOT_ID` to the numeric ID returned by `users/<slug>[bot]`. The Claude verifier resolves that bot identity and checks it against `AUTOMATION_BOT_ID`; shared github-actions[bot] comments cannot authorize fallback. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
+The private key stays out of shell arguments and committed files. The pinned token action outputs the App's slug; the controller resolves its bot through GitHub users.getByUsername. Set the repository variable `AUTOMATION_APP_SLUG` to this App's slug (the App settings URL ends with the slug). Set `AUTOMATION_BOT_ID` to the numeric ID returned by `users/<slug>[bot]`. The Claude reviewer does not use this App. No PAT is needed. The installation token is what lets newly created PRs start CI normally.
 
 ## 4. Claude fallback reviewer
 
@@ -83,9 +83,9 @@ The Android workflows provision NDK **27.1.12297006** and CMake **3.31.6**. Thei
 A successful CI Android job must publish `android-verified-preview-<SHA>` after installing and exercising the actual bundled app. Diagnostic build artifacts alone do not prove smoke success. macOS runner acquisition failures are GitHub capacity issues: rerun the failed iOS job when capacity returns; do not remove or reduce iOS coverage.
 
 
-## Bootstrap constraint for this implementation PR
+## Merging the first reviewer
 
-The currently deployed main-branch review policy recognizes only Codex, and the new authenticated Claude/App verifier is part of this unmerged PR. A local Claude Code review is useful independent analysis but cannot create a trusted approval under the existing main policy. To merge this implementation without bypassing review, restore Codex review on the connected account and obtain its current-SHA approval. After the protected merge deploys the verifier, run it on a test/current PR and use the GitHub Actions check source for built-in-token mode, or the dedicated App source if configured. Do not execute the new privileged PR-branch verifier to self-certify its own implementation or manually fabricate a successful check.
+The Claude reviewer runs only from `main`, so it cannot review the pull request that adds it. That one needs a Codex review or the owner's decision. Never add a passing check by hand.
 
 If organizational required workflows are available, additionally enforce Assurance from a trusted workflow source; status name plus the shared Actions App alone does not prevent a collaborator from supplying a different workflow. Keep existing native review and code-scanning protections enabled. This repository's connected App cannot administer these settings.
 
@@ -94,7 +94,7 @@ If organizational required workflows are available, additionally enforce Assuran
 
 The trusted main controller also wakes after the no-privilege Review evidence changed signal and after Claude fallback review completes. Workflow-run and scheduled wake-ups reconcile all current open PRs, while targeted comment/manual runs can displace a pending sweep; other PRs then wait for the next scheduled or manual sweep. Thread resolution without a supported Actions event is reconciled by the scheduled sweep or manual main dispatch; native branch protection must continue requiring resolved conversations.
 
-Claude fallback is opt-in AI review over untrusted diffs. Source can contain prompt-injection attempts. The App authenticates the reviewer identity and exact-SHA result; it does not prove the model's semantic judgment correct. A valid independent Claude approval can enable native auto-merge after required assurance and repository rules pass. Enable fallback only when accepting that review model. API output is constrained to a JSON schema with no tool execution; malformed, refused or incomplete output remains blocked.
+Claude fallback is AI review over untrusted diffs, which can contain prompt-injection attempts. GitHub's record of the run proves which workflow reviewed which commit; it does not prove that the model's judgement was correct. A Claude approval can enable native auto-merge after required assurance and repository rules pass. It works only while the token is in the `claude-review` environment, so remove the token to turn it off. Claude can only read files, and a malformed, refused or incomplete result leaves the gate closed.
 
 Primary retry evidence uses at most three new App-authored request comments per head, with immutable GitHub creation timestamps separated by at least 20 minutes. Editing a previous mention did not retrigger the live Codex integration. Missing or unauthenticated request/notice history fails closed, preventing self-triggering comment loops.
 

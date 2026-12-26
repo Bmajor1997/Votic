@@ -115,16 +115,19 @@ jobs:
               const summary = state?.commit_sha === head && !codex_unavailable({ head, comments, reviews }) && summary_findings(state);
               return Boolean(summary || [BOT_ID, claudeId].some(id => decisive_review(reviews, id, head)?.state === "CHANGES_REQUESTED"));
             }
+            // claude_run comes from find_claude_approval. It counts only while Codex itself says that it is out of usage and has
+            // not reviewed this commit. Codex does not repeat that notice for each new commit.
+            function claude_counts({ claude_run, comments, state, current }) {
+              const out_of_usage = comments.some(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("You have reached your Codex usage limits for code reviews."));
+              return claude_run === true && out_of_usage && !(current && state.status === "completed");
+            }
             function evaluate_review({ head, comments, reviews, threads, claudeId = 0, fallback = false, claude_run = false }) {
               validate_review_evidence(comments, reviews, threads);
               const state = codex_state(comments, head);
               const current = state?.commit_sha === head;
               const codex = decisive_review(reviews, BOT_ID, head), claude = decisive_review(reviews, claudeId, head);
               const unresolved = threads.filter(thread => thread.isResolved !== true).length;
-              // claude_run comes from find_claude_approval. It counts only while Codex itself says that it is out of usage and has
-              // not reviewed this commit. Codex does not repeat that notice for each new commit.
-              const out_of_usage = comments.some(item => trusted(item.user, BOT_ID) && item.authentic === true && item.body?.startsWith("You have reached your Codex usage limits for code reviews."));
-              const claude_reviewed = claude_run === true && out_of_usage && !(current && state.status === "completed");
+              const claude_reviewed = claude_counts({ claude_run, comments, state, current });
               const unavailable = claude_reviewed || codex_unavailable({ head, comments, reviews });
               const findings = (current && !unavailable && summary_findings(state)) || codex_outstanding({ head, comments, reviews }) || decisive_review(reviews, claudeId)?.state === "CHANGES_REQUESTED";
               const clean = clean_summary(state, current);
