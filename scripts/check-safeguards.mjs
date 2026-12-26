@@ -47,9 +47,9 @@ const SKIPPED =
 // The option form, whatever its value, unless the value is empty, a new object or a function: "only: null" and
 // "only: new Set(ids)" are ordinary data.
 const SKIP_OPTION =
-  /(?:^|[{,])\s*(?:skip|only|todo):\s*(?:$|(?!(?:false|null|undefined|new|string|boolean|number|\d+)\b|[[{]|\([^)]*\)\s*=>)\S)/;
+  /(?:^|[{,])\s*(?:skip|only|todo):\s*(?:$|(?!(?:false|null|undefined|new|string|boolean|number|0|\d{2,})\b|[[{]|\([^)]*\)\s*=>)\S)/;
 // Attributes can span lines, so these are counted in the whole file.
-const SKIPPED_RUST = /#\[(?:ignore\b|cfg_attr\([^\]]*\bignore\b)/g;
+const SKIPPED_RUST = /#\[(?:ignore\b|cfg_attr\([^\]]*\bignore\b)[^\]]*\]/g;
 const SILENCED_RUST =
   /#!?\[(?:(?:allow|expect)\(|cfg_attr\([^\]]*\b(?:allow|expect)\()[^\]]*\]/g;
 const RUST_ASSERTION = /\b(?:debug_)?assert\w*!\s*\(/g;
@@ -189,8 +189,7 @@ export function find_weakened(changes) {
     }
     if (RUST_FILE.test(path) && status !== "D") {
       const [was, now] = [live(before, old_path), live(after, path)];
-      if (total(now, SKIPPED_RUST) > total(was, SKIPPED_RUST))
-        report(path, "test skipped");
+      if (extra(was, now, SKIPPED_RUST).length) report(path, "test skipped");
       if (
         extra(was, now, SILENCED_RUST).some((a) => !/reason = ".{10,}"/.test(a))
       )

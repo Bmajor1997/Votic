@@ -55,6 +55,9 @@ test("Claude reviews only when Codex is out of usage and the checks have passed"
   assert.equal(due({}), true, 'Codex is out of usage');
   assert.equal(due({comments: [limit, state('failed')]}), true, 'a failed Codex review is not a review');
   assert.equal(due({comments: [limit, state('completed')]}), false, 'Codex reviewed it');
+  const receipt = commit => ({user: codex, created_at: '2026-12-24T11:30:00Z', body: '<!-- codex-review-receipt:v1 -->\n\n**Reviewed commit:** `' + commit + '`'});
+  assert.equal(due({comments: [limit, receipt(sha.slice(0, 10))]}), false, 'Codex reviewed it, by receipt');
+  assert.equal(due({comments: [limit, receipt('b'.repeat(10))]}), true, 'a receipt for another commit');
   assert.equal(due({comments: []}), false, 'no outage');
   assert.equal(due({comments: [{...limit, user: {id: 1, type: 'User'}}]}), false, 'an outage a person claims');
   assert.equal(due({now: now + 86400000}), false, 'an old notice');

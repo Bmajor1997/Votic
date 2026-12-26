@@ -439,6 +439,16 @@ test("losses that a count alone would hide are caught", () => {
       "x();\n",
       "/* eslint no-un~def: off */\nx();\n",
     ],
+    "a number as a skip option": [
+      t,
+      js,
+      js + "test('n', { sk~ip: 1 }, () => {});\n",
+    ],
+    "Rust ignore widened": [
+      "src/x.rs",
+      "#[cfg_attr(windows, ig~nore)]\nfn a() {}\n",
+      "#[cfg_attr(any(windows, unix), ig~nore)]\nfn a() {}\n",
+    ],
     "Rust allow widened": [
       "src-tauri/src/x.rs",
       rs,
