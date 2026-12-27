@@ -191,8 +191,6 @@
       "class": "noncritical",
       "reason": "Tools for the administrator and optional failure counts, not part of reading. code_checks tests check who may use them.",
       "surfaces": [
-        "endpoint:/api/admin/",
-        "endpoint:/api/admin/feedback",
         "endpoint:/api/admin/feedback/details",
         "endpoint:/api/admin/feedback/list",
         "endpoint:/api/admin/feedback/mutate",
@@ -228,11 +226,6 @@
       "rule": "endpoint the app never asks",
       "text": "/api/revenuecat-webhook",
       "reason": "The subscription service calls this address. The app never does."
-    },
-    {
-      "rule": "endpoint the app never asks",
-      "text": "/api/admin/feedback",
-      "reason": "The administrator's page, opened in a web browser."
     },
     {
       "rule": "screen nothing opens",
