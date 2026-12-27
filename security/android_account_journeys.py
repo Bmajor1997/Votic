@@ -56,12 +56,17 @@ def sign_in(name, password):
     wait_for("Forgot password?")
     fields = [node for node in screen().iter("node") if node.get("class") == "android.widget.EditText"]
     assert len(fields) == 2, shown(screen())
-    for node, text in zip(fields, (f"{name}@example.com", password)):
-        tap_node(node)
-        time.sleep(0.5)
-        shell("input keyevent 123")
-        shell("input keyevent " + " ".join(["67"] * 40))
-        phone.keyboard(text)
+    email = f"{name}@example.com"
+    for node, text in zip(fields, (email, password)):
+        for _ in range(3):
+            tap_node(node)
+            time.sleep(0.5)
+            shell("input keyevent 123")
+            shell("input keyevent " + " ".join(["67"] * 40))
+            phone.keyboard(text)
+            # A busy emulator can lose a key. What a password box holds can't be read.
+            if text != email or find(screen(), email) is not None:
+                break
     phone.back()
     time.sleep(0.5)
     tap("Sign in")

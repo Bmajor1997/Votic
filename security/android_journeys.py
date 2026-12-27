@@ -378,6 +378,9 @@ def main(wanted):
         except (AssertionError, subprocess.SubprocessError, StopIteration) as problem:
             error = f"{type(problem).__name__}: {problem}"
             traceback.print_exc()
+            # A crash of native code: its reason and first frames, which the general log below would push out.
+            crash = adb("logcat", "-d", "-b", "crash", "-v", "time").splitlines()
+            print("Android's crash log:", *[line[:260] for line in crash if re.search(r"signal \d|Abort message|Cause:|FATAL|Exception|name: |#[01]\d pc", line)][:40], sep="\n")
             log = adb("logcat", "-d", "-v", "time", "-s", "ActivityManager:I", "AndroidRuntime:E", "ReactNativeJS:W", "libc:F", "DEBUG:F")
             print("Android's log:", *[line for line in log.splitlines() if re.search(PACKAGE + "|FATAL|ReactNativeJS|signal", line)][-25:], sep="\n")
             try:
