@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.request import Request, urlopen
 
 import android_journeys as phone
 from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, restart, scroll_tap,
@@ -21,6 +22,7 @@ from android_journeys import (absent, add_document, agree_to_ai, choose_file, fi
 
 PASSWORD = "Journey-password-1"
 STATE = Path("device-state.json")
+SERVER = "http://127.0.0.1:4173"
 REPORT = "two-column-mixed-fonts.pdf"
 SETUP = ["Skip this step", "Continue", "Start using Votic", "Done"]
 phone.JOURNEYS.clear()
@@ -110,6 +112,18 @@ def credits_left():
     return int(label.split("%")[0])
 
 
+def month_on_server(name, password):
+    """The month's AI credits as the server counts them for this account: used, and the share that is left."""
+    def post(path, headers, body):
+        request = Request(SERVER + path, json.dumps(body).encode(), {"Content-Type": "application/json", **headers})
+        with urlopen(request, timeout=30) as answer:
+            return json.load(answer)
+    account = {"email": f"{name}@example.com", "password": password}
+    token = post("/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword", {}, account)["idToken"]
+    month = post("/api/ai-usage", {"Authorization": f"Bearer {token}"}, {})["monthly"]
+    return month["used"], month["percentRemaining"]
+
+
 @journey("a wrong password opens nothing, and one account's documents never reach the next account")
 def two_accounts():
     begin()
@@ -158,7 +172,8 @@ def ask_again():
     finish_setup()
     add_document()
     tap("Close reader")
-    before = credits_left()
+    before, whole = month_on_server("ada", PASSWORD)
+    assert credits_left() == whole
     services(answers=False)
     open_document("Read")
     question = "How does it begin?"
@@ -169,14 +184,16 @@ def ask_again():
     wait_for(re.compile("(could not|couldn.t|unavailable|try again)", re.I), 60)
     wait_for(question)
     absent(re.compile("It begins with"))
+    assert month_on_server("ada", PASSWORD) == (before, whole), "A question that failed was charged"
     services(answers=True)
     fill("Ask Votic a question", question)
     tap("Send question")
     wait_for(re.compile("It begins with: The Votic journey document"), 60)
     tap("Close Ask Votic")
     tap("Close reader")
-    after = credits_left()
-    assert after < before, (before, after)
+    after, left = month_on_server("ada", PASSWORD)
+    assert after == before + 1, (before, after)
+    assert credits_left() == left < whole, (whole, left)
 
 
 @journey("the plan and its allowance follow the verified subscription, not the phone")
