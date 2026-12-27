@@ -27,7 +27,7 @@ A text-to-speech document reader prototype focused on making documents easier to
   - `app/(tabs)/` contains the Home, Documents, Notes, and Settings tabs, plus a hidden Ask tab.
   - `app/reader.tsx` is the Reader: reading, optional listening with synchronized highlighting, and saving passages and notes.
   - `app/assistant.tsx` is Ask Votic, which answers questions about the open document or selected notes.
-  - `app/review.tsx` and `app/recap.tsx` are the end-of-document review and the weekly recap.
+  - The Reader's end card (`src/reader/components/CompletionModal.tsx`) offers the end-of-document summary. `app/recap.tsx` is a weekly recap that nothing opens yet.
   - `src/ask/` builds Ask Votic requests: which document or notes to send, relevant excerpts of long documents, conversation history, and where answers link and save.
   - `src/documents/` contains the document library, its on-device storage, and import validation.
   - `src/reader/` contains the Reader's text, progress, and voice helpers, and its sheets and controls.
@@ -91,9 +91,9 @@ Votic requires an account in production. The app signs people in with Firebase A
 
 Settings includes **Sign out** and **Delete account**. Documents and notes stay on the device either way.
 
-### Votic Premium
+### Votic Plus
 
-Votic requires the Votic Premium subscription, sold through the App Store and Google Play with RevenueCat. Without RevenueCat keys (and always in Expo Go) the subscription screen says purchases aren't available, and only development builds can continue past it. Set `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY`, and optionally `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` (default `pro`), `EXPO_PUBLIC_VOTIC_TERMS_URL`, and `EXPO_PUBLIC_VOTIC_PRIVACY_URL`. The backend also requires `REVENUECAT_SECRET_API_KEY` and optionally `REVENUECAT_ENTITLEMENT_ID` (default `pro`) to verify Premium for the signed-in account before API work. Keep this secret on the backend. Store, RevenueCat, and trial setup are in [apps/mobile/docs/ACCOUNTS_AND_SUBSCRIPTIONS.md](apps/mobile/docs/ACCOUNTS_AND_SUBSCRIPTIONS.md).
+Votic Free includes five saved documents and 25 notes. Votic Plus is a subscription, sold through the App Store and Google Play with RevenueCat. Without RevenueCat keys (and always in Expo Go) the subscription screen says purchases aren't available, and only development builds can continue past it. Set `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY`, and optionally `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` (default `premium`), `EXPO_PUBLIC_VOTIC_TERMS_URL`, and `EXPO_PUBLIC_VOTIC_PRIVACY_URL`. The backend also requires `REVENUECAT_SECRET_API_KEY` and optionally `REVENUECAT_ENTITLEMENT_ID` (default `pro`) to verify Premium for the signed-in account before API work. Keep this secret on the backend. Store, RevenueCat, and trial setup are in [apps/mobile/docs/ACCOUNTS_AND_SUBSCRIPTIONS.md](apps/mobile/docs/ACCOUNTS_AND_SUBSCRIPTIONS.md).
 
 ### Home-screen widgets
 
@@ -333,18 +333,7 @@ If those questions cannot be answered, the feature should probably wait.
 
 ## Project Stage
 
-**Current phase:** Problem discovery / validation planning
-
-Immediate next steps:
-
-1. Continue competitor and user-complaint research.
-2. Identify 5–10 potential prototype testers.
-3. Conduct short problem-discovery conversations or written interviews.
-4. Rank the recurring problems discovered.
-5. Select one primary problem for v0.
-6. Define the smallest prototype that can test that problem.
-7. Build and release that prototype to testers.
-8. Measure actual usage and willingness to continue or pay.
+**Current phase:** The mobile app and its server are built and tested. What still needs a person, a real device or a store account is listed in [docs/FUNCTIONAL_GAPS.json](docs/FUNCTIONAL_GAPS.json).
 
 ## Long-Term Vision
 
@@ -354,7 +343,7 @@ Those are future possibilities—not commitments.
 
 ---
 
-This repository intentionally begins with the product problem and validation plan before implementation code.
+This document began with the product problem and validation plan, which stay above for reference.
 
 ## Software assurance
 

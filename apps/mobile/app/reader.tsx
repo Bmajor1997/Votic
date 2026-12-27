@@ -277,6 +277,8 @@ function ReaderContent() {
   const askInputRef = useRef<TextInput>(null);
   useWebAutoGrow(askInputRef, askQuestion, ASK_INPUT_MIN_HEIGHT, ASK_INPUT_MAX_HEIGHT);
   const [askError, setAskError] = useState("");
+  /** The question that got no answer, so it can be asked again without typing it. */
+  const [unanswered, setUnanswered] = useState("");
   const [conversationSummary, setConversationSummary] = useState<ConversationSummary | null>(null);
   const summaryAt = conversationSummary?.after ?? 0;
   const [conversationSaved, setConversationSaved] = useState(false);
@@ -584,29 +586,33 @@ function ReaderContent() {
 
   // Android can deliver Return twice before React re-renders, so a ref (not state) blocks a second send at once.
   const askLock = useRef(false);
-  /** Sends the typed question, or `spoken`: the words a voice question just put in the box. */
-  async function send_ask_votic(spoken?: string) {
+  /** Sends the typed question, a retry of `retry`, or `spoken`: the words a voice question just put in the box. */
+  async function send_ask_votic(spoken?: string, retry?: string) {
     if (askLock.current) return;
     askLock.current = true;
     try {
-      await submit_ask_question(spoken);
+      await submit_ask_question(spoken, retry);
     } finally {
       askLock.current = false;
     }
   }
-  async function submit_ask_question(spoken?: string) {
-    const clean = (spoken ?? askQuestion).trim();
+  async function submit_ask_question(spoken?: string, retry?: string) {
+    const clean = (retry ?? spoken ?? askQuestion).trim();
     // A spoken question arrives as the microphone finishes, before its "done" has reached this screen.
     if (!can_submit_question(clean, askSending || summarizing, askVoiceBusy, spoken) || !activeDocument)
       return;
     Keyboard.dismiss();
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
-    const history = askMessages;
-    record_ask(ask_event_for(clean, { newConversation: history.length === 0 }));
-    setAskQuestion("");
+    // The question that failed is already the last message, and is not counted again.
+    const history = retry ? askMessages.slice(0, -1) : askMessages;
+    if (!retry) {
+      record_ask(ask_event_for(clean, { newConversation: history.length === 0 }));
+      setAskQuestion("");
+      setAskMessages((current) => [...current, { role: "user", text: clean }]);
+    }
     setAskError("");
-    setAskMessages((current) => [...current, { role: "user", text: clean }]);
+    setUnanswered("");
     setAskSending(true);
     try {
       const request = prepare_ask_request(context, clean, history);
@@ -638,8 +644,10 @@ function ReaderContent() {
           : { role: "votic", text: answer.answer, fallback: true },
       ]);
     } catch (error) {
-      if (generation === askGeneration.current)
+      if (generation === askGeneration.current) {
         setAskError(error instanceof Error ? error.message : "Votic could not answer right now.");
+        setUnanswered(clean);
+      }
     } finally {
       if (generation === askGeneration.current) setAskSending(false);
     }
@@ -804,6 +812,7 @@ function ReaderContent() {
     const context = resolve_ask_votic_context(documents, activeDocument, {});
     setSummarizing(true);
     setAskError("");
+    setUnanswered("");
     try {
       const request = conversation_summary_request(askMessages, explanationStyle);
       const answer = await ask_votic(
@@ -1852,6 +1861,19 @@ function ReaderContent() {
                             {askError}
                           </Text>
                         ) : null}
+                        {askError && unanswered ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Retry question"
+                            accessibilityState={{ disabled: askSending }}
+                            disabled={askSending}
+                            onPress={() => void send_ask_votic(undefined, unanswered)}
+                            style={({ pressed }) => [s.askRetry, { opacity: pressed ? 0.72 : 1 }]}
+                          >
+                            <Ionicons name="refresh" size={18} color={theme.accent} />
+                            <Text style={[s.askRetryText, { color: theme.accent }]}>Try again</Text>
+                          </Pressable>
+                        ) : null}
                         <UsageLimitNoticeCard {...usageLimitNotice} />
                       </ScrollView>
                     ) : null}
@@ -2124,6 +2146,14 @@ const s = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  askRetry: {
+    minHeight: 48,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  askRetryText: { fontSize: 14, fontWeight: "700" },
   summaryCard: { borderWidth: 1, borderRadius: 16, padding: spacing.md, gap: spacing.md },
   catchUpCard: { borderLeftWidth: 4, borderRadius: 12, padding: spacing.md, gap: spacing.xs },
   summaryTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },

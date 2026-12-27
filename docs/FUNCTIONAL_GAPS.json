@@ -179,8 +179,9 @@
     "impact": "Importing a document while the library could not be read replaces the saved library with only that document and deletes the text of the others. The screen says that nothing was overwritten",
     "reproduce": "Save a document, make the stored library list unreadable, open Votic, import a file, and open Votic again. Only the new file is left. The existing check uses add_text_document, but imports use add_text_document_durably, which saves without looking at hydrated",
     "correction": "Refuse to add a document while the library is loaded but not hydrated, in ensure_can_add_document, and give the durable import its own test",
-    "status": "open",
-    "issue": null
+    "status": "resolved",
+    "issue": null,
+    "resolution": "Nothing can be added until the library has been read: imports, scans, web pages and notes are refused with the reason, and a shared file waits. apps/mobile/tests/integration/documentLibrary.test.tsx runs \"never writes an import over a library it could not read\" and \"asks to wait while the library is still being read, then adds the import beside what was there\"."
   },
   {
     "id": "DEFECT-VOTIC-LIBRARY-002",
@@ -192,7 +193,8 @@
     "impact": "The Android app can close by itself as it opens. It happened twice in about 30 openings of the development build. Whether the released build does it is not known",
     "reproduce": "Run the signed-in journeys repeatedly. Android's crash log names MountingCoordinator::pullTransaction calling into react-native-screens 4.26.2, whose screen listener can be used after it was freed",
     "correction": "Update react-native-screens to 4.28 or later, which keeps the listener alive (its change 4413). Relish already uses 4.30.1. Expo 57 suggests 4.26, so its version check needs an exception",
-    "status": "open",
-    "issue": null
+    "status": "resolved",
+    "issue": null,
+    "resolution": "react-native-screens is 4.28.0, which keeps the listener alive. The signed-in Android journeys open the app about 30 times in each run and fail on any crash."
   }
 ]

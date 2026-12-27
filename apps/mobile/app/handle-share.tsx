@@ -29,7 +29,7 @@ function fallback_name(mimeType: string | null) {
 export default function HandleShare() {
   const { theme } = useVoticTheme();
   const saveImported = useImportSave();
-  const { ensure_can_add_document } = useDocumentLibrary();
+  const { ensure_can_add_document, loaded } = useDocumentLibrary();
   const checkLimit = useRef(ensure_can_add_document);
   useEffect(() => {
     checkLimit.current = ensure_can_add_document;
@@ -44,7 +44,8 @@ export default function HandleShare() {
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isResolving || started.current || error || !resolvedSharedPayloads.length) return;
+    // Sharing can open Votic: the library is read first, so the import joins what is already there.
+    if (!loaded || isResolving || started.current || error || !resolvedSharedPayloads.length) return;
     started.current = true;
 
     const import_shared_document = async () => {
@@ -103,6 +104,7 @@ export default function HandleShare() {
 
     void import_shared_document();
   }, [
+    loaded,
     saveImported,
     ensure_available,
     defaultPlaybackRate,

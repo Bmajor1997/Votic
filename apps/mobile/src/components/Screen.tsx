@@ -19,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { FadingScrollView } from "./FadingScrollView";
 import { ScreenHeader, ScreenHeaderVariant } from "./ScreenHeader";
+import { useSettingsSaveFailed } from "../storage/settingsSaves";
 import { useDocumentLibrary } from "../documents/DocumentLibraryProvider";
 import { useDocumentTransition } from "../navigation/DocumentTransitionProvider";
 
@@ -52,7 +53,13 @@ export function Screen({
   focusTitle?: boolean;
 }>) {
   const { theme } = useVoticTheme();
-  const { persistenceError } = useDocumentLibrary();
+  const { persistenceError: libraryError } = useDocumentLibrary();
+  const settingsFailed = useSettingsSaveFailed();
+  const persistenceError =
+    libraryError ??
+    (settingsFailed
+      ? "Votic could not save your latest settings. They work until you close Votic. Free device storage and change the setting again."
+      : null);
   const transition = useDocumentTransition();
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);

@@ -17,9 +17,58 @@ describe("document library persistence", () => {
     await AsyncStorage.setItem(account_storage_key(LIBRARY_KEY, "test-user"), "{not json");
     const { result } = await render_library();
     expect(result.current.persistenceError).toMatch(/Your stored data has not been overwritten/);
-    await act(async () => result.current.add_text_document("new.txt", "New text."));
+    expect(() => result.current.ensure_can_add_document()).toThrow(/could not read its saved library/);
+    expect(() => result.current.add_text_document("new.txt", "New text.")).toThrow(
+      /could not read its saved library/,
+    );
     await act(async () => jest.advanceTimersByTime(2000));
     expect(await AsyncStorage.getItem(account_storage_key(LIBRARY_KEY, "test-user"))).toBe("{not json");
+  });
+
+  it("never writes an import over a library it could not read", async () => {
+    await AsyncStorage.setItem(account_storage_key(LIBRARY_KEY, "test-user"), "{not json");
+    const { result } = await render_library();
+    await expect(result.current.add_text_document_durably("new.txt", "New text.")).rejects.toThrow(
+      /could not read its saved library/,
+    );
+    expect(await AsyncStorage.getItem(account_storage_key(LIBRARY_KEY, "test-user"))).toBe("{not json");
+    // A note could not be kept either, so its editor stays open instead of saying it was saved.
+    const note = { id: "note-1", sentenceIndex: 0, text: "", note: "Kept?", createdAt: 1, updatedAt: 1 };
+    let saved = true;
+    await act(async () => {
+      saved = result.current.add_quick_note(note);
+    });
+    expect(saved).toBe(false);
+    expect(result.current.documents).toEqual([]);
+  });
+
+  it("asks to wait while the library is still being read, then adds the import beside what was there", async () => {
+    const first = await render_library();
+    await act(async () => first.result.current.add_text_document("old.txt", "Old text."));
+    await act(async () => jest.advanceTimersByTime(1500));
+    await act(async () => first.unmount());
+
+    let answer = () => {};
+    const read = jest.mocked(AsyncStorage.getItem).getMockImplementation()!;
+    jest.mocked(AsyncStorage.getItem).mockImplementation(async (key, ...rest) => {
+      if (key === account_storage_key(LIBRARY_KEY, "test-user"))
+        await new Promise<void>((done) => (answer = done));
+      return read(key, ...rest);
+    });
+    try {
+      const { result } = await render_library();
+      const add = result.current.add_text_document_durably;
+      await expect(add("new.txt", "New text.")).rejects.toThrow(/still opening your library/);
+      await act(async () => answer());
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+      // The same action, begun before the library had loaded, now sees that it has.
+      await act(async () => {
+        await add("new.txt", "New text.");
+      });
+      expect(result.current.documents.map((document) => document.title).sort()).toEqual(["new", "old"]);
+    } finally {
+      jest.mocked(AsyncStorage.getItem).mockImplementation(read);
+    }
   });
 
   it("shows an error when saving fails", async () => {
