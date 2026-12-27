@@ -6,6 +6,7 @@ Needs the development app installed, its bundler, and security/device_server.mjs
 in with Firebase's own code and uses the real Votic server. The sign-in, subscription and AI services are stand-ins, so
 real accounts, store purchases and the quality of AI answers are not covered here.
 """
+from http.client import HTTPConnection
 import json
 from pathlib import Path
 import re
@@ -14,7 +15,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import Request, urlopen
 
 import android_journeys as phone
 from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, restart, scroll_tap,
@@ -22,7 +22,7 @@ from android_journeys import (absent, add_document, agree_to_ai, choose_file, fi
 
 PASSWORD = "Journey-password-1"
 STATE = Path("device-state.json")
-SERVER = "http://127.0.0.1:4173"
+SERVER = ("127.0.0.1", 4173)
 REPORT = "two-column-mixed-fonts.pdf"
 SETUP = ["Skip this step", "Continue", "Start using Votic", "Done"]
 phone.JOURNEYS.clear()
@@ -115,9 +115,11 @@ def credits_left():
 def month_on_server(name, password):
     """The month's AI credits as the server counts them for this account: used, and the share that is left."""
     def post(path, headers, body):
-        request = Request(SERVER + path, json.dumps(body).encode(), {"Content-Type": "application/json", **headers})
-        with urlopen(request, timeout=30) as answer:
-            return json.load(answer)
+        server = HTTPConnection(*SERVER, timeout=30)
+        server.request("POST", path, json.dumps(body), {"Content-Type": "application/json", **headers})
+        answer = server.getresponse()
+        assert answer.status == 200, (path, answer.status)
+        return json.load(answer)
     account = {"email": f"{name}@example.com", "password": password}
     token = post("/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword", {}, account)["idToken"]
     month = post("/api/ai-usage", {"Authorization": f"Bearer {token}"}, {})["monthly"]
