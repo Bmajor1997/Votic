@@ -596,6 +596,17 @@ function ReaderContent() {
       askLock.current = false;
     }
   }
+  function show_unanswered(text: string, error: unknown) {
+    setAskError(error instanceof Error ? error.message : "Votic could not answer right now.");
+    setUnanswered(text);
+  }
+  /** Shows a new question and counts it. A retry's question is already the last message, and was counted. */
+  function add_question(text: string) {
+    record_ask(ask_event_for(text, { newConversation: askMessages.length === 0 }));
+    setAskQuestion("");
+    setAskMessages((current) => [...current, { role: "user", text }]);
+    return askMessages;
+  }
   async function submit_ask_question(spoken?: string, retry?: string) {
     const clean = (retry ?? spoken ?? askQuestion).trim();
     // A spoken question arrives as the microphone finishes, before its "done" has reached this screen.
@@ -604,13 +615,7 @@ function ReaderContent() {
     Keyboard.dismiss();
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
-    // The question that failed is already the last message, and is not counted again.
-    const history = retry ? askMessages.slice(0, -1) : askMessages;
-    if (!retry) {
-      record_ask(ask_event_for(clean, { newConversation: history.length === 0 }));
-      setAskQuestion("");
-      setAskMessages((current) => [...current, { role: "user", text: clean }]);
-    }
+    const history = retry ? askMessages.slice(0, -1) : add_question(clean);
     setAskError("");
     setUnanswered("");
     setAskSending(true);
@@ -644,10 +649,7 @@ function ReaderContent() {
           : { role: "votic", text: answer.answer, fallback: true },
       ]);
     } catch (error) {
-      if (generation === askGeneration.current) {
-        setAskError(error instanceof Error ? error.message : "Votic could not answer right now.");
-        setUnanswered(clean);
-      }
+      if (generation === askGeneration.current) show_unanswered(clean, error);
     } finally {
       if (generation === askGeneration.current) setAskSending(false);
     }
