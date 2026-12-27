@@ -1,0 +1,363 @@
+{
+  "read": {
+    "parser": [
+      "apps/mobile"
+    ],
+    "screens": "apps/mobile/app",
+    "endpoints": [
+      "votic_server.js"
+    ],
+    "requests": {
+      "files": [
+        "apps/mobile/app",
+        "apps/mobile/src",
+        "admin"
+      ]
+    },
+    "source": [
+      "apps/mobile/app",
+      "apps/mobile/src",
+      "votic_server.js",
+      "app_parts"
+    ],
+    "tables": [
+      "app_parts"
+    ],
+    "native": [
+      "apps/mobile/modules"
+    ]
+  },
+  "groups": [
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-ACCOUNT-001",
+      "surfaces": [
+        "endpoint:/api/access",
+        "endpoint:/api/account-status",
+        "screen:/account",
+        "screen:/create-account",
+        "screen:/sign-in"
+      ]
+    },
+    {
+      "class": "sub-capability",
+      "capability": "VOTIC-ACCOUNT-001",
+      "surfaces": [
+        "screen:/forgot-password",
+        "screen:/intro",
+        "screen:/personalize",
+        "screen:/ready",
+        "screen:/settings",
+        "screen:/settings/[category]",
+        "screen:/welcome"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-IMPORT-001",
+      "surfaces": [
+        "endpoint:/api/extract",
+        "endpoint:/api/import-url",
+        "endpoint:/api/scan",
+        "screen:/documents",
+        "screen:/handle-share",
+        "screen:/import-web",
+        "screen:/scan"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-LIBRARY-001",
+      "surfaces": [
+        "screen:/",
+        "screen:/recently-deleted"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-READ-001",
+      "surfaces": [
+        "screen:/reader"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-AUDIO-001",
+      "surfaces": [
+        "native:votic-playback"
+      ]
+    },
+    {
+      "class": "sub-capability",
+      "capability": "VOTIC-AUDIO-001",
+      "surfaces": [
+        "screen:/pronunciations",
+        "screen:/voices"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-ASK-001",
+      "surfaces": [
+        "endpoint:/api/review",
+        "screen:/ask"
+      ]
+    },
+    {
+      "class": "sub-capability",
+      "capability": "VOTIC-ASK-001",
+      "surfaces": [
+        "endpoint:/api/ai-usage",
+        "endpoint:/api/help",
+        "endpoint:/api/report-answer",
+        "endpoint:/api/transcribe-question",
+        "endpoint:/api/voice-question-status",
+        "screen:/ai-usage",
+        "table:ai_reports",
+        "table:ai_usage"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-PLUS-001",
+      "surfaces": [
+        "endpoint:/api/revenuecat-webhook",
+        "endpoint:/api/subscription-options",
+        "screen:/paywall",
+        "table:credit_charges",
+        "table:credit_grants",
+        "table:credit_periods",
+        "table:credit_refund_states",
+        "table:credit_spends",
+        "table:founder_beta_testers",
+        "table:founder_purchases"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-DELETE-001",
+      "surfaces": [
+        "endpoint:/api/delete-account",
+        "table:account_deletions"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-NOTES-001",
+      "surfaces": [
+        "screen:/note-drafts",
+        "screen:/notes"
+      ]
+    },
+    {
+      "class": "established critical capability",
+      "capability": "VOTIC-BACKUP-001",
+      "surfaces": [
+        "screen:/library-backup"
+      ]
+    },
+    {
+      "class": "existing verification coverage",
+      "reason": "Home-screen widgets. homeWidgets tests check their content. README.md describes them as an addition to the app.",
+      "surfaces": [
+        "native:votic-widgets",
+        "screen:/home-screen-widgets",
+        "screen:/widget",
+        "screen:/widgets-intro",
+        "screen:/widgets-tip"
+      ]
+    },
+    {
+      "class": "existing verification coverage",
+      "reason": "Reading statistics. README.md describes them and activityRecovery and statistics tests check them. Losing them would not stop a reader.",
+      "surfaces": [
+        "screen:/statistics"
+      ]
+    },
+    {
+      "class": "existing verification coverage",
+      "reason": "Feedback. code_checks/native_feedback.test.js checks it. Losing it would not stop a reader.",
+      "surfaces": [
+        "endpoint:/api/feedback",
+        "screen:/feedback",
+        "screen:/feedback/bug",
+        "screen:/feedback/feature",
+        "table:feedback_groups",
+        "table:feedback_rates",
+        "table:feedback_submissions"
+      ]
+    },
+    {
+      "class": "noncritical",
+      "reason": "Tools for the administrator and optional failure counts, not part of reading. code_checks tests check who may use them.",
+      "surfaces": [
+        "endpoint:/api/admin/feedback/details",
+        "endpoint:/api/admin/feedback/list",
+        "endpoint:/api/admin/feedback/mutate",
+        "endpoint:/api/client-event",
+        "table:client_events"
+      ]
+    },
+    {
+      "class": "noncritical",
+      "reason": "The address of Ask Votic. The app shows the same page in its hidden Ask tab, and no button opens this address.",
+      "surfaces": [
+        "screen:/assistant"
+      ]
+    },
+    {
+      "class": "ambiguous, owner to decide",
+      "reason": "README.md says the weekly recap is implemented, but no button, link or notice in the app opens it. Statistics now shows the same week. Decide whether to open it again or remove it.",
+      "surfaces": [
+        "screen:/recap"
+      ]
+    },
+    {
+      "class": "ambiguous, owner to decide",
+      "reason": "No button opens this page. The upgrade page and Settings show the same options. Decide whether to remove it.",
+      "surfaces": [
+        "screen:/subscription",
+        "screen:/support"
+      ]
+    }
+  ],
+  "reviewed": [
+    {
+      "rule": "endpoint the app never asks",
+      "text": "/api/revenuecat-webhook",
+      "reason": "The subscription service calls this address. The app never does."
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/assistant",
+      "reason": "The same page is reachable as the hidden Ask tab and inside the Reader.",
+      "path": "apps/mobile/app/assistant.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/recap",
+      "reason": "Listed in docs/PRODUCT_SURFACES.json as a decision for the owner.",
+      "path": "apps/mobile/app/recap.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/subscription",
+      "reason": "Listed in docs/PRODUCT_SURFACES.json as a decision for the owner.",
+      "path": "apps/mobile/app/subscription.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/support",
+      "reason": "Listed in docs/PRODUCT_SURFACES.json as a decision for the owner.",
+      "path": "apps/mobile/app/support.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/widget",
+      "reason": "The home-screen widgets open this address from outside the app.",
+      "path": "apps/mobile/app/widget.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/intro",
+      "reason": "The first-launch steps in app/_layout.tsx show this page by themselves.",
+      "path": "apps/mobile/app/intro.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/welcome",
+      "reason": "The first-launch steps in app/_layout.tsx show this page by themselves.",
+      "path": "apps/mobile/app/welcome.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/personalize",
+      "reason": "The first-launch steps in app/_layout.tsx show this page by themselves.",
+      "path": "apps/mobile/app/personalize.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/ready",
+      "reason": "The first-launch steps in app/_layout.tsx show this page by themselves.",
+      "path": "apps/mobile/app/ready.tsx"
+    },
+    {
+      "rule": "screen nothing opens",
+      "text": "/widgets-intro",
+      "reason": "The first-launch steps in app/_layout.tsx show this page by themselves.",
+      "path": "apps/mobile/app/widgets-intro.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "AsyncStorage.removeItem(EXPLORE_SESSION_KEY).catch(() => {})",
+      "reason": "Only remembers a look around without an account. Signing out itself does not depend on it.",
+      "path": "apps/mobile/src/auth/AuthProvider.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "AsyncStorage.removeItem(legacyKey).catch(() => {})",
+      "reason": "Removes an old copy after its content was moved. If it stays, it is removed the next time.",
+      "path": "apps/mobile/src/documents/documentStorage.ts"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "remove_orphaned_texts(stored).catch(() => {})",
+      "reason": "Tidies text that no document uses. If it stays, it is removed the next time.",
+      "path": "apps/mobile/src/documents/documentStorage.ts"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "delete_scan_photo(uid, id).catch(() => {})",
+      "reason": "The comment above the function says that a failed delete is cleaned up when the scan is cleared.",
+      "path": "apps/mobile/src/documents/useScanDraft.ts"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "save_account_setup(uid, state).catch(() => {})",
+      "reason": "Progress of the first steps. If it is lost, the steps are offered again.",
+      "path": "apps/mobile/src/onboarding/AccountSetupProvider.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "save_account_setup(uid, next).catch(() => {})",
+      "reason": "Progress of the first steps. If it is lost, the steps are offered again.",
+      "path": "apps/mobile/src/onboarding/AccountSetupProvider.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "save_walkthrough_state(previous.uid, next).catch(() => {})",
+      "reason": "Progress of the tips. If it is lost, a tip appears again.",
+      "path": "apps/mobile/src/walkthrough/WalkthroughProvider.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "store_deadline(service.get_plans()) .then((plans) => { if (alive.current) setTarget(other_billing_plan(plans, entitlemen",
+      "reason": "Without the price list the page offers no change of plan. The current plan is not affected.",
+      "path": "apps/mobile/src/subscription/BillingSwitch.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "store_deadline(service.refresh()) .then((next) => { if (uidRef.current === uid && next.status !== \"unknown\") set_entitle",
+      "reason": "The comment behind it says that known access is kept when a refresh fails.",
+      "path": "apps/mobile/src/subscription/SubscriptionProvider.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "write_account_data(uid, () => AsyncStorage.setItem(account_storage_key(DEVELOPMENT_BYPASS_KEY, uid), \"yes\"), ).catch(() ",
+      "reason": "Only exists in development builds.",
+      "path": "apps/mobile/src/subscription/SubscriptionProvider.tsx"
+    },
+    {
+      "rule": "failure is hidden",
+      "text": "delete_account().catch(() => {})",
+      "reason": "The page itself shows the error and keeps the retry button.",
+      "path": "apps/mobile/src/storage/AccountDataProvider.tsx"
+    },
+    {
+      "rule": "handler does nothing",
+      "text": "onRequestClose={() => {}}",
+      "reason": "Deliberate: a deletion that has begun cannot be closed, only finished.",
+      "path": "apps/mobile/src/storage/AccountDataProvider.tsx"
+    }
+  ]
+}

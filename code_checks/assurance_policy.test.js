@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import policy from "../security/assurance-policy.cjs";
-const valid = () => Object.fromEntries(["changes", "security", "mobile", "android", "ios", "browser", "motion"].map(job => [job, { result: "success", ...(job === "changes" ? { outputs: { mobile: "true", web: "true", motion: "true" } } : {}) }]));
+const valid = () => Object.fromEntries(["changes", "security", "mobile", "android", "ios", "browser", "motion", "functional-report"].map(job => [job, { result: "success", ...(job === "changes" ? { outputs: { mobile: "true", web: "true", motion: "true" } } : {}) }]));
 test("applicable suites reject every non-success outcome including absent results", () => {
   for (const job of Object.keys(valid())) for (const result of ["skipped", "failure", "cancelled", "timed_out", undefined]) {
     const results = valid(); results[job].result = result;

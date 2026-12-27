@@ -1,0 +1,38 @@
+[
+  {
+    "name": "The server starts and answers",
+    "capability": "VOTIC-IMPORT-001",
+    "revision": "7bd1d5ea7d9ac481c5fe0f941489285aace5ded2",
+    "date": "2026-12-27",
+    "platform": "Linux 6.18.44-fc-v5796, Node v24.24.0",
+    "runner": "Intel(R) Xeon(R) Processor @ 2.80GHz, 4 threads, 16 GB",
+    "method": "Start votic_server.js and wait for /healthz",
+    "data": "no stored data",
+    "unit": "ms",
+    "samples": [140.61, 136.44, 128.65, 139.92, 126.25, 125.42, 140.84, 157.91, 139.9, 134.1, 129.23, 125.43]
+  },
+  {
+    "name": "A PDF is read",
+    "capability": "VOTIC-IMPORT-001",
+    "revision": "7bd1d5ea7d9ac481c5fe0f941489285aace5ded2",
+    "date": "2026-12-27",
+    "platform": "Linux 6.18.44-fc-v5796, Node v24.24.0",
+    "runner": "Intel(R) Xeon(R) Processor @ 2.80GHz, 4 threads, 16 GB",
+    "method": "parse_document_isolated, in its own process as on the server",
+    "data": "code_checks/fixtures/pdf/two-column-mixed-fonts.pdf",
+    "unit": "ms",
+    "samples": [397.17, 396.72, 406.76, 405.74, 400.83, 542.1, 402.72, 408.64, 401.83, 412.99, 425.58, 405.01]
+  },
+  {
+    "name": "A long book is prepared for reading",
+    "capability": "VOTIC-READ-001",
+    "revision": "7bd1d5ea7d9ac481c5fe0f941489285aace5ded2",
+    "date": "2026-12-27",
+    "platform": "Linux 6.18.44-fc-v5796, Node v24.24.0",
+    "runner": "Intel(R) Xeon(R) Processor @ 2.80GHz, 4 threads, 16 GB",
+    "method": "split_passages, as the app does when a document opens",
+    "data": "100,000 words in sentences of 12",
+    "unit": "ms",
+    "samples": [8.57, 5.98, 7.19, 8.06, 5.23, 5.15, 5.9, 9.6, 6.43, 5.76, 4.81, 4.88, 5.46, 4.86, 4.99, 5.73, 6.16, 4.84, 5.34, 4.83]
+  }
+]

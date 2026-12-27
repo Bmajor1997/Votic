@@ -68,6 +68,23 @@ describe("document library persistence", () => {
     ).toHaveLength(2);
   });
 
+  it("keeps a new name and reading position when the app opens again", async () => {
+    const first = await render_library();
+    await act(async () => first.result.current.add_text_document("new.txt", "One. Two. Three."));
+    await act(async () => jest.advanceTimersByTime(1500));
+    const { id } = first.result.current.documents[0]!;
+    await act(async () => {
+      first.result.current.rename_document(id, "My book");
+      first.result.current.update_progress(id, 0.5, 1, 0);
+    });
+    await act(async () => jest.advanceTimersByTime(1500));
+    await first.unmount();
+    const { result } = await render_library();
+    expect(result.current.documents).toMatchObject([
+      { id, title: "My book", progress: 0.5, sentenceIndex: 1, plainText: "One. Two. Three." },
+    ]);
+  });
+
   it("opens the rest of the library when one document's text cannot be read", async () => {
     const stored = (id: string, title: string) => ({
       id,
