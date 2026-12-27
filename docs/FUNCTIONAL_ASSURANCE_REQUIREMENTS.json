@@ -170,15 +170,22 @@
       "security/android_journeys.py"
     ],
     "verification": [
+      "journey:VOTIC-ACCOUNT-001",
       "capability:VOTIC-ACCOUNT-001",
+      "journey:VOTIC-IMPORT-001",
       "capability:VOTIC-IMPORT-001",
+      "journey:VOTIC-LIBRARY-001",
       "capability:VOTIC-LIBRARY-001",
+      "journey:VOTIC-READ-001",
       "capability:VOTIC-READ-001",
+      "journey:VOTIC-AUDIO-001",
       "capability:VOTIC-AUDIO-001",
+      "journey:VOTIC-ASK-001",
       "capability:VOTIC-ASK-001",
+      "journey:VOTIC-PLUS-001",
       "capability:VOTIC-PLUS-001"
     ],
-    "remaining": ""
+    "remaining": "Added with the coverage and platform change: a journey for VOTIC-ACCOUNT-001, VOTIC-ASK-001, VOTIC-PLUS-001"
   },
   {
     "id": "VOTIC-REQ-09-01",
@@ -378,6 +385,7 @@
       "control:test_a_trusted_report_is_found_and_used",
       "control:test_a_report_from_an_untrusted_run_is_refused",
       "control:test_a_damaged_or_foreign_report_is_refused",
+      "control:test_an_older_trusted_report_is_found_behind_many_newer_runs",
       "control:test_without_a_report_the_first_run_starts_safely",
       "control:test_a_github_failure_is_not_a_missing_report"
     ],
@@ -763,10 +771,12 @@
     "evidence": "Review readiness on the merged change",
     "capabilities": [],
     "implementation": [
-      ".github/workflows/review-readiness.yml"
+      ".github/workflows/review-readiness.yml",
+      "scripts/check_evidence.py"
     ],
     "verification": [
-      "job:security"
+      "event:review",
+      "control:test_only_an_accepted_review_proves_a_review"
     ],
     "remaining": ""
   },
