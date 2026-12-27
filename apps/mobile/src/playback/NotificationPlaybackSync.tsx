@@ -5,23 +5,22 @@ import { split_passages } from "../documents/passages";
 import { create_throttled_saver } from "../documents/throttledSaver";
 import { progress_for_location } from "../reader/readerText";
 import { useAccountData } from "../storage/AccountDataProvider";
-import { useSubscription } from "../subscription/SubscriptionProvider";
 import {
   notification_player,
   valid_playback_state,
   type NotificationPlaybackState,
 } from "./notificationPlayback";
 
-/** Lives above the Reader so notification commands still save progress after that screen closes. */
+/**
+ * Lives above the Reader so notification commands still save progress after that screen closes. Listening is part of
+ * every plan, so narration stops only when the account changes or its document is gone, never because of the plan.
+ */
 export function NotificationPlaybackSync() {
   const { uid } = useAccountData();
   const library = useDocumentLibrary();
-  const { access, checking } = useSubscription();
-  // While Votic is still confirming Premium at launch, access is unknown, not lost: never stop narration then.
-  const denied = !access && !checking;
-  const latest = useRef({ uid, library, access, denied });
+  const latest = useRef({ uid, library });
   useEffect(() => {
-    latest.current = { uid, library, access, denied };
+    latest.current = { uid, library };
   });
   const sync = useRef<(state: Partial<NotificationPlaybackState>) => void>(() => {});
 
@@ -31,8 +30,8 @@ export function NotificationPlaybackSync() {
     let cached: { id: string; text: string; passages: string[] } | null = null;
     let completed: string | null = null;
     const saver = create_throttled_saver<NotificationPlaybackState>((state) => {
-      const { uid: accountId, library: current, access: allowed } = latest.current;
-      if (!allowed || !valid_playback_state(state, accountId)) return;
+      const { uid: accountId, library: current } = latest.current;
+      if (!valid_playback_state(state, accountId)) return;
       const doc = current.documents.find((item) => item.id === state.documentId);
       if (!doc) return;
       if (!cached || cached.id !== doc.id || cached.text !== doc.plainText)
@@ -55,10 +54,8 @@ export function NotificationPlaybackSync() {
     const receive = (state: Partial<NotificationPlaybackState>) => {
       const current = latest.current;
       if (!state.documentId) return;
-      if (!current.denied && !current.access) return;
       if (
         !valid_playback_state(state, current.uid) ||
-        current.denied ||
         (current.library.loaded && !current.library.documents.some((item) => item.id === state.documentId))
       ) {
         void player.stop().catch(() => {});
@@ -91,19 +88,18 @@ export function NotificationPlaybackSync() {
       if (state) sync.current(state);
     });
     return () => cancelAnimationFrame(frame);
-  }, [library.loaded, uid, access, denied]);
+  }, [library.loaded, uid]);
 
   useEffect(() => {
     const player = notification_player();
     const state = player?.get_state();
     if (
       state?.documentId &&
-      (denied ||
-        !valid_playback_state(state, uid) ||
+      (!valid_playback_state(state, uid) ||
         (library.loaded && !library.documents.some((doc) => doc.id === state.documentId)))
     )
       void player?.stop().catch(() => {});
-  }, [uid, denied, library.loaded, library.documents]);
+  }, [uid, library.loaded, library.documents]);
   const activeDocumentId = library.activeDocument?.id;
   useEffect(() => {
     const player = notification_player();

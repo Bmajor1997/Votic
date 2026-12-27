@@ -7,6 +7,7 @@ import { useDocumentTransition } from "../navigation/DocumentTransitionProvider"
 import { useVoticPurpose } from "../personalization/PurposeProvider";
 import { IMPORT_TYPES, is_page_photo, validate_import } from "./importDocument";
 import { read_imported_text } from "./readImportedText";
+import { show_pictures_notice } from "./picturesNotice";
 import { UnfinishedScanError, useOcrReview } from "./OcrReviewProvider";
 import { useImportSession } from "./useImportSession";
 import { remove_import_temp } from "./importCache";
@@ -71,10 +72,16 @@ export function useDocumentImport(sourceRef: RefObject<View | null>, { inlineErr
       const response = await fetch(asset.uri, { signal: job.signal });
       if (!response.ok)
         throw new Error("Votic could not access this file. Please choose it again from your device.");
-      const text = await read_imported_text(asset.name, await response.arrayBuffer(), job.signal);
+      let picture_pages = 0;
+      const text = await read_imported_text(asset.name, await response.arrayBuffer(), job.signal, (pages) => {
+        picture_pages = pages;
+      });
       if (!job.current()) return;
       const saved = await saveImported(asset.name, text, defaultPlaybackRate);
-      if (saved && job.current()) open_from(sourceRef, transition);
+      if (saved && job.current()) {
+        open_from(sourceRef, transition);
+        show_pictures_notice(picture_pages);
+      }
     } catch (error) {
       if (job.current()) report_failure(error, name);
     } finally {

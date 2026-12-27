@@ -17,7 +17,7 @@ function child_env() {
  * process, a crash only ends the parser, and the upload gets a clear error instead. The process is killed before
  * settling, so abandoned work never outlives its capacity slot.
  */
-export function parse_document_isolated(name, bytes, { timeoutMs = 15_000, signal, workerUrl = new URL("./document_parser_child.js", import.meta.url) } = {}) {
+export function parse_document_isolated(name, bytes, { timeoutMs = 15_000, signal, on_pictures_skipped, workerUrl = new URL("./document_parser_child.js", import.meta.url) } = {}) {
   if (signal?.aborted) return Promise.reject(new Error("Document processing canceled."));
   return new Promise((resolve, reject) => {
     const child = fork(fileURLToPath(workerUrl), [], {
@@ -48,7 +48,10 @@ export function parse_document_isolated(name, bytes, { timeoutMs = 15_000, signa
         const error = new Error(result.error.message);
         error.code = result.error.code;
         complete(error);
-      } else if (typeof result?.text === "string") complete(null, result.text);
+      } else if (typeof result?.text === "string") {
+        if (result.pictures_skipped) on_pictures_skipped?.(result.pictures_skipped);
+        complete(null, result.text);
+      }
       else complete(new Error("Document parsing failed."));
     });
     child.once("error", (error) => complete(error));

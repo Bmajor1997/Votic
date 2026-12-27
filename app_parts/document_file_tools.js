@@ -56,16 +56,88 @@ async function safe_archive_text(file) {
   return text;
 }
 
-async function pdf_page_needs_ocr(page) {
-  const { fnArray } = await page.getOperatorList();
-  const images = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject,
-    OPS.paintInlineImageXObjectGroup, OPS.paintImageMaskXObjectGroup, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObjectRepeat]);
-  // Neither selectable-character count nor image area proves an image has no additional text.
-  // Until per-page OCR is available, conservatively OCR even small illustrations/logos.
-  return fnArray.some((op) => images.has(op));
+const page_area = ([left, bottom, right, top]) => Math.abs((right - left) * (top - bottom)) || 1;
+const area_scale = (transform) => Math.abs(transform[0] * transform[3] - transform[1] * transform[2]);
+
+const item_sizes = (items) => items.map((item) => area_scale(item.transform));
+/** For each operator that draws pictures, the area of each one before the current transform. */
+const PICTURE_SIZES = {
+  [OPS.paintImageXObject]: () => [1],
+  [OPS.paintInlineImageXObject]: () => [1],
+  [OPS.paintImageMaskXObject]: () => [1],
+  [OPS.paintImageXObjectRepeat]: (args) => [Math.abs(args[1] * args[2]) * (args[3].length / 2)],
+  [OPS.paintImageMaskXObjectRepeat]: (args) => [area_scale(args.slice(1, 5)) * (args[5].length / 2)],
+  [OPS.paintInlineImageXObjectGroup]: (args) => item_sizes(args[1]),
+  [OPS.paintImageMaskXObjectGroup]: (args) => item_sizes(args[0]),
+};
+
+/** The share of a PDF page its pictures cover, from 0 (none) to 1. Overlapping pictures count twice. */
+async function pdf_picture_share(page) {
+  const { fnArray, argsArray } = await page.getOperatorList();
+  // A picture fills the unit square of the current transform, so only the transform's area is followed.
+  let scale = 1, area = 0, pictures = 0;
+  const saved = [];
+  fnArray.forEach((op, index) => {
+    const args = argsArray[index] || [];
+    if (op === OPS.save) saved.push(scale);
+    else if (op === OPS.restore || op === OPS.paintFormXObjectEnd) scale = saved.pop() ?? 1;
+    else if (op === OPS.transform) scale *= area_scale(args);
+    else if (op === OPS.paintFormXObjectBegin) { saved.push(scale); if (args[0]) scale *= area_scale(args[0]); }
+    else for (const size of PICTURE_SIZES[op]?.(args) ?? []) { pictures++; area += scale * size; }
+  });
+  if (!pictures) return 0;
+  return Math.min(1, area / page_area(page.view)) || Number.MIN_VALUE;
 }
 
-export async function extract_document(name, buffer) {
+// A page is a scan when a picture stands where its text should be: nearly no selectable text beside anything larger
+// than a logo, or only a heading or watermark beside a large picture. Any other page keeps its selectable text, and the
+// person is told that words inside its pictures weren't read.
+const PAGE_NUMBER_CHARACTERS = 20, HEADING_CHARACTERS = 200;
+const LOGO_SHARE = 0.01, LARGE_PICTURE_SHARE = 0.25;
+function is_scanned_page(text, picture_share) {
+  const characters = text.replace(/\s/g, "").length;
+  if (characters < PAGE_NUMBER_CHARACTERS) return picture_share >= LOGO_SHARE;
+  return characters < HEADING_CHARACTERS && picture_share >= LARGE_PICTURE_SHARE;
+}
+// A cover or a photo page doesn't make a text PDF a scan, so more than this share of its pages must be scanned.
+const SCANNED_PAGES_SHARE = 0.1;
+// A PDF that opens with this many scanned pages is treated as a scan without reading the rest.
+const SCANNED_OPENING_PAGES = 3;
+
+async function extract_pdf(buffer, on_pictures_skipped) {
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const document = await parser.load();
+    const pages = [];
+    let scanned_pages = 0, picture_pages = 0;
+    for (let page_number = 1; page_number <= document.numPages; page_number++) {
+      const page = await document.getPage(page_number);
+      try {
+        const content = await page.getTextContent({ includeMarkedContent: false, disableNormalization: false });
+        const text = reconstruct_pdf_page_text(content.items);
+        const picture_share = await pdf_picture_share(page);
+        if (picture_share) picture_pages++;
+        if (is_scanned_page(text, picture_share)) scanned_pages++;
+        if (scanned_pages > document.numPages * SCANNED_PAGES_SHARE || (scanned_pages === SCANNED_OPENING_PAGES && page_number === scanned_pages)) {
+          const error = new Error("This PDF contains scanned pages that need OCR.");
+          error.code = "PDF_OCR_REQUIRED";
+          throw error;
+        }
+        pages.push(text);
+      } finally { page.cleanup(); }
+    }
+    const text = pages.join("\f");
+    if (!text.trim()) throw new Error("This PDF has no selectable text and needs OCR.");
+    if (picture_pages) on_pictures_skipped?.(picture_pages);
+    return clean_extracted_text(text, { removeRepeatedPageArtifacts: true });
+  } finally { await parser.destroy(); }
+}
+
+/**
+ * The document's text. `on_pictures_skipped` is given how many pages of a PDF have pictures whose words, if any, are not
+ * in that text.
+ */
+export async function extract_document(name, buffer, { on_pictures_skipped } = {}) {
   // An uploaded HTML file is usually a saved web page, so its site navigation and page furniture are left out.
   if (/\.html?$/i.test(name)) return clean_extracted_text(html_file_text(decode_text_file(buffer, declared_html_charset(buffer)), { chrome: true }));
   if (/\.rtf$/i.test(name)) return extract_rtf(buffer);
@@ -87,27 +159,7 @@ export async function extract_document(name, buffer) {
     if (!text.trim()) throw new Error("This Word document does not contain readable text.");
     return text;
   }
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const document = await parser.load();
-    const pages = [];
-    for (let page_number = 1; page_number <= document.numPages; page_number++) {
-      const page = await document.getPage(page_number);
-      try {
-        const content = await page.getTextContent({ includeMarkedContent: false, disableNormalization: false });
-        const text = reconstruct_pdf_page_text(content.items);
-        if (await pdf_page_needs_ocr(page)) {
-          const error = new Error("This PDF contains scanned pages that need OCR.");
-          error.code = "PDF_OCR_REQUIRED";
-          throw error;
-        }
-        pages.push(text);
-      } finally { page.cleanup(); }
-    }
-    const text = pages.join("\f");
-    if (!text.trim()) throw new Error("This PDF has no selectable text and needs OCR.");
-    return clean_extracted_text(text, { removeRepeatedPageArtifacts: true });
-  } finally { await parser.destroy(); }
+  return extract_pdf(buffer, on_pictures_skipped);
 }
 
 export function extract_legacy_powerpoint(buffer) {

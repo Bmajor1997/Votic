@@ -64,7 +64,12 @@ describe("document import", () => {
     expect(type).not.toContain("*/*");
     expect(type.every((mime) => !mime.includes("*"))).toBe(true);
     await waitFor(() =>
-      expect(extract_document).toHaveBeenCalledWith("Votic test.rtf", expect.anything(), expect.anything()),
+      expect(extract_document).toHaveBeenCalledWith(
+        "Votic test.rtf",
+        expect.anything(),
+        expect.anything(),
+        expect.any(Function),
+      ),
     );
     await waitFor(() => expect(screen.getByText("Added to your library")).toBeTruthy());
   });
@@ -174,4 +179,30 @@ it("does not send a picked photo for text recognition while a scan review is unf
   await fireEvent.press(screen.getByRole("button", { name: "Choose file or cloud storage" }));
   expect(await screen.findByText(/unfinished scan review/)).toBeTruthy();
   expect(scan_document_image).not.toHaveBeenCalled();
+});
+
+it("adds a text PDF and says when words in its pictures weren't read", async () => {
+  jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({
+    canceled: false,
+    assets: [{ name: "report.pdf", uri: "file:///report.pdf", mimeType: "application/pdf", lastModified: 1 }],
+  } as DocumentPicker.DocumentPickerResult);
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    arrayBuffer: async () => new TextEncoder().encode("%PDF-1.4").buffer,
+  })) as unknown as typeof fetch;
+  jest.mocked(extract_document).mockImplementation(async (_name, _bytes, _signal, on_picture_pages) => {
+    on_picture_pages?.(2);
+    return "The quarterly report explains the plan.";
+  });
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  await render_with_providers(<Documents />);
+  await fireEvent.press(screen.getByRole("button", { name: "Add document" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Choose file or cloud storage" }));
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      "Pictures weren't read",
+      expect.stringContaining("2 pages have pictures"),
+    ),
+  );
+  expect(screen.getByText("Added to your library")).toBeTruthy();
 });
