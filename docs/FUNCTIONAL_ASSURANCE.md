@@ -26,6 +26,9 @@ promises, using the inventory of the base commit. That run's report can become t
 | authorized retirement or requirement change | The same, with such a reason | No, the reviewer judges the reason |
 | newly verified, newly unverified, new capability, configuration change | Information | No |
 
+The combined report must hold exactly the checks this commit lists, once each and only from suites that ran. A report that
+differs, or suites that contradict each other, are refused. A criterion without any result counts as not run.
+
 A suite that a change did not need keeps its earlier proof with that commit and date, so a partial run cannot replace a
 complete one. A reason never excuses a failed check.
 
