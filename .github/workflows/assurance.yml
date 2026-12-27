@@ -94,9 +94,9 @@ jobs:
           COMPARISON_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           GITHUB_TOKEN: ${{ github.token }}
           RESULTS: ${{ toJSON(needs) }}
-          SUITES: node ${{ needs.changes.outputs.mobile == 'true' && 'ui' || '' }} ${{ (needs.changes.outputs.mobile == 'true' || github.event_name == 'push') && 'device' || '' }}
+          NEEDED: node ${{ needs.changes.outputs.mobile == 'true' && 'ui' || '' }} ${{ (needs.changes.outputs.mobile == 'true' || github.event_name == 'push') && 'device' || '' }}
         run: |
-          read -ra suites <<< "$SUITES"
+          read -ra suites <<< "$NEEDED"
           python3 scripts/check_evidence.py --workflow .github/workflows/assurance.yml --controls controls.json --jobs "$RESULTS" --expect "${suites[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
