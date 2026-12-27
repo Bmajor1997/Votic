@@ -1,0 +1,38 @@
+[
+  {
+    "kind": "entitlement",
+    "criterion": "VOTIC-PLUS-001-A1",
+    "file": "app_parts/premium_access.js",
+    "find": "return access_end(entitlement) > now;",
+    "replace": "return true;",
+    "path": "code_checks/ai_usage_api.test.js",
+    "case": "expired or absent subscriptions receive the Free allowance and pay the standard credit cost"
+  },
+  {
+    "kind": "persistence",
+    "criterion": "VOTIC-LIBRARY-001-A5",
+    "file": "apps/mobile/src/documents/documentStorage.ts",
+    "find": "} else await AsyncStorage.setItem(libraryKey, serialized);",
+    "replace": "}",
+    "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+    "case": "keeps a new name and reading position when the app opens again"
+  },
+  {
+    "kind": "recovery",
+    "criterion": "VOTIC-BACKUP-001-A3",
+    "file": "apps/mobile/src/storage/libraryBackup.ts",
+    "find": "    await AsyncStorage.setItem(entry.target, value);",
+    "replace": "",
+    "path": "apps/mobile/tests/integration/libraryBackup.test.ts",
+    "case": "replays a committed restore after storage interruption without losing another account"
+  },
+  {
+    "kind": "accessibility",
+    "criterion": "VOTIC-READ-001-A1",
+    "file": "apps/mobile/src/accessibility/AccessibilityProvider.tsx",
+    "find": "    if (hydrated)\n      save_accessibility_preferences(",
+    "replace": "    if (!hydrated)\n      save_accessibility_preferences(",
+    "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
+    "case": "saves High contrast from the Color panel"
+  }
+]

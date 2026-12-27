@@ -231,6 +231,14 @@
         ]
       },
       {
+        "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
+        "case": "keeps a new name and reading position when the app opens again",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A5"
+        ]
+      },
+      {
         "path": "apps/mobile/tests/integration/activityRecovery.test.tsx",
         "case": "preserves history after a failed read, then recovers it and queued activity on retry",
         "runner": "separate",
@@ -654,6 +662,307 @@
     ],
     "status": "implemented, runtime unverified",
     "limitations": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-DELETE-001",
+    "area": "DELETE",
+    "name": "Delete the account and its data",
+    "requirement_source": "README.md",
+    "criticality": "P0",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      {
+        "id": "VOTIC-DELETE-001-A1",
+        "text": "Deleting needs a recent, verified sign-in before anything is erased",
+        "covers": [
+          "server",
+          "access"
+        ],
+        "method": "contract"
+      },
+      {
+        "id": "VOTIC-DELETE-001-A2",
+        "text": "Only the account's own data is erased, and its old sessions are refused, also after a restart",
+        "covers": [
+          "server",
+          "storage"
+        ],
+        "method": "contract"
+      },
+      {
+        "id": "VOTIC-DELETE-001-A3",
+        "text": "Nothing is deleted before the last confirmation",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-DELETE-001-A4",
+        "text": "An interrupted deletion can be finished, and no late save brings data back",
+        "covers": [
+          "screen",
+          "storage",
+          "recovery"
+        ],
+        "method": "component"
+      }
+    ],
+    "implementation": [
+      "app_parts/account_deletion.js",
+      "apps/mobile/src/storage/accountDeletion.ts",
+      "apps/mobile/src/settings/AccountSettings.tsx"
+    ],
+    "verification": [
+      {
+        "path": "code_checks/account_deletion.test.js",
+        "case": "account deletion requires recent verified identity, an exact schema and ready services before erasure",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-DELETE-001-A1"
+        ]
+      },
+      {
+        "path": "code_checks/account_deletion.test.js",
+        "case": "deletion erases only the authenticated account's reports, anonymizes costs, blocks stale tokens and survives restart",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-DELETE-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/accountDeletion.test.ts",
+        "case": "erases account-owned data and owned legacy backups while preserving another account",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-DELETE-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/accountSettings.component.test.tsx",
+        "case": "only final confirmation deletes the account and erases its documents and notes",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-DELETE-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/accountSettings.component.test.tsx",
+        "case": "keeps interrupted deletion retryable and never lets a late save restore erased data",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-DELETE-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/accountDeletion.test.ts",
+        "case": "drains an in-flight writer and retries erasure after a process restart",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-DELETE-001-A4"
+        ]
+      }
+    ],
+    "dimensions": [
+      "contract",
+      "persistence",
+      "recovery",
+      "controls"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Checked in the server and the app's own code. No journey deletes an account in an installed app, because builds for checks have no sign-in.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-NOTES-001",
+    "area": "NOTES",
+    "name": "Keep notes with their passages",
+    "requirement_source": "README.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      {
+        "id": "VOTIC-NOTES-001-A1",
+        "text": "A saved passage can carry a note, and the note opens the Reader at that passage",
+        "covers": [
+          "screen",
+          "integration"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-NOTES-001-A2",
+        "text": "An edited note opens again with its saved text",
+        "covers": [
+          "screen",
+          "storage"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-NOTES-001-A3",
+        "text": "Only the chosen notes are deleted, after a question, and they go to Recently Deleted",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
+      }
+    ],
+    "implementation": [
+      "apps/mobile/app/(tabs)/notes.tsx",
+      "apps/mobile/src/notes/notesList.ts"
+    ],
+    "verification": [
+      {
+        "path": "apps/mobile/tests/components/notes.component.test.tsx",
+        "case": "adds a note to a saved passage",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A1"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/notes.component.test.tsx",
+        "case": "opens a note's passage in the Reader",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A1"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/notes.component.test.tsx",
+        "case": "edits in place and reopens the workspace with saved content",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/notes.component.test.tsx",
+        "case": "deletes only the chosen notes, after asking, and moves them to Recently Deleted",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A3"
+        ]
+      }
+    ],
+    "dimensions": [
+      "controls",
+      "persistence",
+      "integration"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Checked on the app's own screens and storage, not in an installed app.",
+    "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
+    "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-BACKUP-001",
+    "area": "BACKUP",
+    "name": "Back up and restore the library",
+    "requirement_source": "docs/settings-library-storage.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
+    "acceptance": [
+      {
+        "id": "VOTIC-BACKUP-001-A1",
+        "text": "A backup restores documents, notes and progress into another account, without credentials",
+        "covers": [
+          "storage",
+          "access"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-BACKUP-001-A2",
+        "text": "Restoring never overwrites work that differs",
+        "covers": [
+          "storage"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-BACKUP-001-A3",
+        "text": "An interrupted restore finishes later without losing another account's data",
+        "covers": [
+          "storage",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-BACKUP-001-A4",
+        "text": "A damaged or unknown backup is refused",
+        "covers": [
+          "storage"
+        ],
+        "method": "component"
+      }
+    ],
+    "implementation": [
+      "apps/mobile/app/library-backup.tsx",
+      "apps/mobile/src/storage/libraryBackup.ts",
+      "apps/mobile/src/storage/libraryBackupModel.ts"
+    ],
+    "verification": [
+      {
+        "path": "apps/mobile/tests/integration/libraryBackup.test.ts",
+        "case": "round trips chunked documents, notes and progress into another account without credentials",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-BACKUP-001-A1"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/libraryBackup.test.ts",
+        "case": "keeps differing existing work and makes a stable copy on conflict",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-BACKUP-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/libraryBackup.test.ts",
+        "case": "replays a committed restore after storage interruption without losing another account",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-BACKUP-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/libraryBackup.test.ts",
+        "case": "rejects unknown versions, invalid metadata, duplicate documents and unsafe keys",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-BACKUP-001-A4"
+        ]
+      }
+    ],
+    "dimensions": [
+      "persistence",
+      "recovery"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Checked with the app's own storage code. The system's file picker and share sheet are not driven.",
     "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
     "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
   }

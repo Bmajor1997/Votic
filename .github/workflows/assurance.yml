@@ -72,7 +72,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [changes, security, mobile, android, ios, browser, motion]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
       actions: read # the last successful report of main
@@ -89,8 +89,20 @@ jobs:
           path: functional-reports
       - name: Show every capability in one table
         run: python3 scripts/check-functional.py --combine functional-reports/*/functional-report.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: apps/mobile
       - name: Show that lost evidence would be noticed
         run: python3 scripts/check_evidence_test.py --save controls.json
+      - name: Show that a disconnected screen, endpoint or control would be noticed
+        run: python3 scripts/check_surfaces_test.py --save controls.json
+      - name: Compare the product with its inventory
+        run: node scripts/check-surfaces.mjs
+      - name: Break the product in a copy and see the checks fail
+        run: python3 scripts/check_breaks_test.py --save controls.json
       - name: Judge every criterion against the last trusted report
         env:
           COMPARISON_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -99,7 +111,7 @@ jobs:
           NEEDED: node ${{ needs.changes.outputs.mobile == 'true' && 'ui' || '' }} ${{ (needs.changes.outputs.mobile == 'true' || github.event_name == 'push') && 'device' || '' }}
         run: |
           read -ra suites <<< "$NEEDED"
-          python3 scripts/check_evidence.py --workflow .github/workflows/assurance.yml --controls controls.json --jobs "$RESULTS" --expect "${suites[@]}"
+          python3 scripts/check_evidence.py --workflow .github/workflows/assurance.yml --controls controls.json --surfaces functional-surfaces.json --jobs "$RESULTS" --expect "${suites[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
         with:

@@ -78,9 +78,10 @@
       "scripts/check-functional.py"
     ],
     "verification": [
-      "job:security"
+      "job:security",
+      "surfaces:listed"
     ],
-    "remaining": "Added with the discovery and detection change: comparing the inventory with every route, endpoint and control"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-06-01",
@@ -164,7 +165,10 @@
       "VOTIC-READ-001",
       "VOTIC-AUDIO-001",
       "VOTIC-ASK-001",
-      "VOTIC-PLUS-001"
+      "VOTIC-PLUS-001",
+      "VOTIC-DELETE-001",
+      "VOTIC-NOTES-001",
+      "VOTIC-BACKUP-001"
     ],
     "implementation": [
       "security/android_journeys.py"
@@ -183,9 +187,15 @@
       "journey:VOTIC-ASK-001",
       "capability:VOTIC-ASK-001",
       "journey:VOTIC-PLUS-001",
-      "capability:VOTIC-PLUS-001"
+      "capability:VOTIC-PLUS-001",
+      "journey:VOTIC-DELETE-001",
+      "capability:VOTIC-DELETE-001",
+      "journey:VOTIC-NOTES-001",
+      "capability:VOTIC-NOTES-001",
+      "journey:VOTIC-BACKUP-001",
+      "capability:VOTIC-BACKUP-001"
     ],
-    "remaining": "Added with the coverage and platform change: a journey for VOTIC-ACCOUNT-001, VOTIC-ASK-001, VOTIC-PLUS-001"
+    "remaining": "Added with the coverage and platform change: a journey for VOTIC-ACCOUNT-001, VOTIC-ASK-001, VOTIC-PLUS-001, VOTIC-DELETE-001, VOTIC-NOTES-001, VOTIC-BACKUP-001"
   },
   {
     "id": "VOTIC-REQ-09-01",
@@ -195,10 +205,14 @@
     "evidence": "Fixture results and the list of candidates",
     "capabilities": [],
     "implementation": [
-      "scripts/check-functional.py"
+      "scripts/check-surfaces.mjs"
     ],
-    "verification": [],
-    "remaining": "Added with the discovery and detection change"
+    "verification": [
+      "control:test_unfinished_code_is_found_by_its_structure",
+      "control:test_finished_code_gives_no_false_alarm",
+      "control:test_a_check_that_proves_little_is_a_hint"
+    ],
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-10-01",
@@ -211,7 +225,9 @@
       "VOTIC-LIBRARY-001",
       "VOTIC-READ-001",
       "VOTIC-AUDIO-001",
-      "VOTIC-ASK-001"
+      "VOTIC-ASK-001",
+      "VOTIC-DELETE-001",
+      "VOTIC-NOTES-001"
     ],
     "implementation": [
       "security/android_journeys.py"
@@ -223,7 +239,12 @@
       "criterion:VOTIC-AUDIO-001-A2",
       "criterion:VOTIC-AUDIO-001-A5",
       "criterion:VOTIC-ASK-001-A3",
-      "criterion:VOTIC-ASK-001-A4"
+      "criterion:VOTIC-ASK-001-A4",
+      "criterion:VOTIC-DELETE-001-A3",
+      "criterion:VOTIC-DELETE-001-A4",
+      "criterion:VOTIC-NOTES-001-A1",
+      "criterion:VOTIC-NOTES-001-A2",
+      "criterion:VOTIC-NOTES-001-A3"
     ],
     "remaining": ""
   },
@@ -235,7 +256,8 @@
     "evidence": "Criteria that cover integration",
     "capabilities": [
       "VOTIC-AUDIO-001",
-      "VOTIC-ASK-001"
+      "VOTIC-ASK-001",
+      "VOTIC-NOTES-001"
     ],
     "implementation": [
       "security/android_journeys.py"
@@ -243,7 +265,8 @@
     "verification": [
       "criterion:VOTIC-AUDIO-001-A1",
       "criterion:VOTIC-AUDIO-001-A2",
-      "criterion:VOTIC-ASK-001-A4"
+      "criterion:VOTIC-ASK-001-A4",
+      "criterion:VOTIC-NOTES-001-A1"
     ],
     "remaining": ""
   },
@@ -259,7 +282,10 @@
       "VOTIC-LIBRARY-001",
       "VOTIC-READ-001",
       "VOTIC-AUDIO-001",
-      "VOTIC-ASK-001"
+      "VOTIC-ASK-001",
+      "VOTIC-DELETE-001",
+      "VOTIC-NOTES-001",
+      "VOTIC-BACKUP-001"
     ],
     "implementation": [
       "security/android_journeys.py"
@@ -275,7 +301,14 @@
       "criterion:VOTIC-READ-001-A1",
       "criterion:VOTIC-READ-001-A2",
       "criterion:VOTIC-AUDIO-001-A1",
-      "criterion:VOTIC-ASK-001-A1"
+      "criterion:VOTIC-ASK-001-A1",
+      "criterion:VOTIC-DELETE-001-A2",
+      "criterion:VOTIC-DELETE-001-A4",
+      "criterion:VOTIC-NOTES-001-A2",
+      "criterion:VOTIC-BACKUP-001-A1",
+      "criterion:VOTIC-BACKUP-001-A2",
+      "criterion:VOTIC-BACKUP-001-A3",
+      "criterion:VOTIC-BACKUP-001-A4"
     ],
     "remaining": ""
   },
@@ -324,7 +357,10 @@
     "capabilities": [
       "VOTIC-LIBRARY-001",
       "VOTIC-AUDIO-001",
-      "VOTIC-ASK-001"
+      "VOTIC-ASK-001",
+      "VOTIC-DELETE-001",
+      "VOTIC-NOTES-001",
+      "VOTIC-BACKUP-001"
     ],
     "implementation": [
       "security/android_journeys.py"
@@ -338,7 +374,10 @@
       "criterion:VOTIC-AUDIO-001-A4",
       "criterion:VOTIC-AUDIO-001-A6",
       "criterion:VOTIC-ASK-001-A1",
-      "criterion:VOTIC-ASK-001-A3"
+      "criterion:VOTIC-ASK-001-A3",
+      "criterion:VOTIC-DELETE-001-A4",
+      "criterion:VOTIC-NOTES-001-A3",
+      "criterion:VOTIC-BACKUP-001-A3"
     ],
     "remaining": ""
   },
@@ -353,10 +392,13 @@
       "VOTIC-IMPORT-001",
       "VOTIC-AUDIO-001",
       "VOTIC-ASK-001",
-      "VOTIC-PLUS-001"
+      "VOTIC-PLUS-001",
+      "VOTIC-DELETE-001",
+      "VOTIC-BACKUP-001"
     ],
     "implementation": [
-      "scripts/check-functional.py"
+      "scripts/check-functional.py",
+      "scripts/check-surfaces.mjs"
     ],
     "verification": [
       "criterion:VOTIC-ACCOUNT-001-A1",
@@ -366,9 +408,13 @@
       "criterion:VOTIC-ASK-001-A1",
       "criterion:VOTIC-ASK-001-A2",
       "criterion:VOTIC-PLUS-001-A1",
-      "criterion:VOTIC-PLUS-001-A2"
+      "criterion:VOTIC-PLUS-001-A2",
+      "criterion:VOTIC-DELETE-001-A1",
+      "criterion:VOTIC-DELETE-001-A2",
+      "criterion:VOTIC-BACKUP-001-A1",
+      "surfaces:connected"
     ],
-    "remaining": "Added with the discovery and detection change: comparing every client request with the endpoints that exist"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-16-01",
@@ -434,10 +480,14 @@
     "evidence": "Negative controls",
     "capabilities": [],
     "implementation": [
-      "scripts/check_evidence.py"
+      "scripts/check_evidence.py",
+      "scripts/check-surfaces.mjs"
     ],
-    "verification": [],
-    "remaining": "Added with the discovery and detection change"
+    "verification": [
+      "control:test_a_surface_that_leads_nowhere_stops_a_merge",
+      "surfaces:connected"
+    ],
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-17-01",
@@ -500,19 +550,24 @@
   {
     "id": "VOTIC-REQ-21-01",
     "section": 21,
-    "obligation": "Authentication and document ownership",
+    "obligation": "Authentication, document ownership and account deletion",
     "done_when": "Every criterion of these capabilities passed",
     "evidence": "Criteria in the combined report",
     "capabilities": [
-      "VOTIC-ACCOUNT-001"
+      "VOTIC-ACCOUNT-001",
+      "VOTIC-DELETE-001"
     ],
     "implementation": [
       "apps/mobile/app/sign-in.tsx",
       "apps/mobile/src/storage/accountStorage.ts",
-      "votic_server.js"
+      "votic_server.js",
+      "app_parts/account_deletion.js",
+      "apps/mobile/src/storage/accountDeletion.ts",
+      "apps/mobile/src/settings/AccountSettings.tsx"
     ],
     "verification": [
-      "capability:VOTIC-ACCOUNT-001"
+      "capability:VOTIC-ACCOUNT-001",
+      "capability:VOTIC-DELETE-001"
     ],
     "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-ACCOUNT-001"
   },
@@ -537,36 +592,44 @@
   {
     "id": "VOTIC-REQ-21-03",
     "section": 21,
-    "obligation": "Document library and its recovery",
+    "obligation": "Document library, its backup and recovery",
     "done_when": "Every criterion of these capabilities passed",
     "evidence": "Criteria in the combined report",
     "capabilities": [
-      "VOTIC-LIBRARY-001"
+      "VOTIC-LIBRARY-001",
+      "VOTIC-BACKUP-001"
     ],
     "implementation": [
       "apps/mobile/src/storage/AccountDataProvider.tsx",
-      "apps/mobile/src/storage/libraryBackup.ts"
+      "apps/mobile/src/storage/libraryBackup.ts",
+      "apps/mobile/app/library-backup.tsx",
+      "apps/mobile/src/storage/libraryBackupModel.ts"
     ],
     "verification": [
-      "capability:VOTIC-LIBRARY-001"
+      "capability:VOTIC-LIBRARY-001",
+      "capability:VOTIC-BACKUP-001"
     ],
     "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-LIBRARY-001"
   },
   {
     "id": "VOTIC-REQ-21-04",
     "section": 21,
-    "obligation": "Reading with supported accessibility settings",
+    "obligation": "Reading with supported accessibility settings, and notes",
     "done_when": "Every criterion of these capabilities passed",
     "evidence": "Criteria in the combined report",
     "capabilities": [
-      "VOTIC-READ-001"
+      "VOTIC-READ-001",
+      "VOTIC-NOTES-001"
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
-      "apps/mobile/src/reader/readerText.ts"
+      "apps/mobile/src/reader/readerText.ts",
+      "apps/mobile/app/(tabs)/notes.tsx",
+      "apps/mobile/src/notes/notesList.ts"
     ],
     "verification": [
-      "capability:VOTIC-READ-001"
+      "capability:VOTIC-READ-001",
+      "capability:VOTIC-NOTES-001"
     ],
     "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-READ-002"
   },
@@ -811,9 +874,14 @@
       "control:test_a_weakened_criterion_needs_a_reason",
       "control:test_passed_to_failed_or_skipped_is_a_regression",
       "control:test_losing_a_platform_is_a_regression",
-      "control:test_a_damaged_or_foreign_report_is_refused"
+      "control:test_a_damaged_or_foreign_report_is_refused",
+      "control:test_a_surface_that_leads_nowhere_stops_a_merge",
+      "control:test_broken_entitlement",
+      "control:test_broken_persistence",
+      "control:test_broken_recovery",
+      "control:test_broken_accessibility"
     ],
-    "remaining": "Added with the discovery and detection change: breaking the product itself in a temporary copy"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-34-01",
