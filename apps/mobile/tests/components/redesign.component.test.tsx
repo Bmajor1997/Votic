@@ -472,8 +472,11 @@ describe("Statistics", () => {
   });
 
   it("explains insufficient data instead of showing misleading insights", async () => {
-    let log = empty_log(Date.now() - 86_400_000);
-    log = add_interval(log, report.id, "reading", Date.now() - 10 * MIN, Date.now() - 5 * MIN);
+    // Yesterday at noon: "10 minutes ago" falls on two days just after midnight.
+    const now = new Date();
+    const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).getTime();
+    let log = empty_log(noon - 86_400_000);
+    log = add_interval(log, report.id, "reading", noon, noon + 5 * MIN);
     await seed_activity(log);
     searchParams.current = { section: "insights" };
     await render_with_providers(<Statistics />, { documents: [report] });
