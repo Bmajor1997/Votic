@@ -68,6 +68,14 @@
         "criteria": [
           "VOTIC-ACCOUNT-001-A1"
         ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "a wrong password opens nothing, and one account's documents never reach the next account",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-ACCOUNT-001-A1"
+        ]
       }
     ],
     "dimensions": [
@@ -145,6 +153,14 @@
         "runner": "device",
         "criteria": [
           "VOTIC-IMPORT-001-A1"
+        ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "a PDF read by the server opens with its columns in order and is still there after a restart",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-IMPORT-001-A2"
         ]
       }
     ],
@@ -268,6 +284,16 @@
         "runner": "device",
         "criteria": [
           "VOTIC-LIBRARY-001-A5"
+        ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "a library that can't be read is left as it was, one damaged text hides no other, and a repair brings all back",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A1",
+          "VOTIC-LIBRARY-001-A2",
+          "VOTIC-LIBRARY-001-A3"
         ]
       }
     ],
@@ -589,6 +615,16 @@
         "criteria": [
           "VOTIC-ASK-001-A4"
         ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "a question that failed stays on the screen, is answered when asked again and costs credits once",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-ASK-001-A1",
+          "VOTIC-ASK-001-A3",
+          "VOTIC-ASK-001-A4"
+        ]
       }
     ],
     "dimensions": [
@@ -652,6 +688,15 @@
         "case": "AI Usage reports the verified period with a full allowance and never trusts identity or plan from the request",
         "runner": "node",
         "criteria": [
+          "VOTIC-PLUS-001-A2"
+        ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "the plan and its allowance follow the verified subscription, not the phone",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-PLUS-001-A1",
           "VOTIC-PLUS-001-A2"
         ]
       }
@@ -768,6 +813,16 @@
         "criteria": [
           "VOTIC-DELETE-001-A4"
         ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "deleting an account ends its sign-in, leaves nothing of it on the phone and keeps the other person's documents",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-DELETE-001-A2",
+          "VOTIC-DELETE-001-A3",
+          "VOTIC-DELETE-001-A4"
+        ]
       }
     ],
     "dimensions": [
@@ -856,6 +911,16 @@
         "case": "deletes only the chosen notes, after asking, and moves them to Recently Deleted",
         "runner": "separate",
         "criteria": [
+          "VOTIC-NOTES-001-A3"
+        ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "a saved passage keeps its edited note after a restart, opens the Reader, and comes back after it was deleted",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-NOTES-001-A1",
+          "VOTIC-NOTES-001-A2",
           "VOTIC-NOTES-001-A3"
         ]
       }
@@ -953,6 +1018,15 @@
         "case": "rejects unknown versions, invalid metadata, duplicate documents and unsafe keys",
         "runner": "separate",
         "criteria": [
+          "VOTIC-BACKUP-001-A4"
+        ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "a backup brings a document and its note into another account without a sign-in, and a damaged one changes nothing",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-BACKUP-001-A1",
           "VOTIC-BACKUP-001-A4"
         ]
       }

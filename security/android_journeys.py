@@ -4,7 +4,7 @@
 
 Needs the preview release installed, on an emulator image with Android's own reading voice. Every journey starts from
 a cleared app, uses "Explore Votic without an account" and the same controls a person does, and reads the result off
-the screen. Nothing reaches a server, so signed-in accounts, paid voices and AI answers are not covered here.
+the screen. Nothing reaches a server. android_account_journeys.py covers signed-in accounts.
 """
 import json
 from pathlib import Path
@@ -153,7 +153,7 @@ def keyboard(text):
         if index:
             shell("input keyevent 66")
         safe = line.replace(" ", "%s")
-        assert re.fullmatch(r"[\w%.,/-]+", safe), line
+        assert re.fullmatch(r"[\w%.,/@?-]+", safe), line
         shell(f"input text '{safe}'")
 
 
@@ -208,21 +208,35 @@ def begin():
     raise AssertionError("The Documents tab did not open")
 
 
-def add_document():
-    """Chooses the document in Android's own file picker, as a person would."""
-    tap("Add document")
-    tap("Choose file or cloud storage")
-    file = re.compile(rf"^{DOCUMENT}\.txt")
-    wait_for(re.compile(rf"^({DOCUMENT}\.txt|Show roots)"))
+def choose_file(name):
+    """Chooses a downloaded file in Android's own file picker, as a person would."""
+    file = re.compile(rf"^{re.escape(name)}")
+    wait_for(re.compile(rf"^({re.escape(name)}|Show roots)"))
     if find(screen(), file) is None:
         tap("Show roots")
         tap("Downloads")
     tap(file)
+
+
+def add_document(name=f"{DOCUMENT}.txt"):
+    tap("Add document")
+    tap("Choose file or cloud storage")
+    choose_file(name)
+    if not name.endswith(".txt"):
+        agree_to_ai()
     wait_for("Close reader", 60)
 
 
-def open_document(mode):
-    tap(re.compile(rf"^Open .*{DOCUMENT.replace('-', '.')}", re.I))
+def agree_to_ai():
+    """A PDF is read by the server and a question is answered there, so the app asks first. It asks an account once."""
+    if find(screen(), "Agree to AI sharing") is None:
+        wait_for(re.compile("^(Agree to AI sharing|Close reader)$"), 60)
+    if find(screen(), "Agree to AI sharing") is not None:
+        tap("Agree to AI sharing")
+
+
+def open_document(mode, name=DOCUMENT):
+    tap(re.compile(rf"^Open .*{name.replace('-', '.')}", re.I))
     if mode:
         tap(re.compile(rf"^{mode}\b"))
     wait_for("Close reader")
@@ -354,8 +368,9 @@ def background_pause():
 def main(wanted):
     chosen = [(name, run) for name, run in JOURNEYS if not wanted or any(part in name for part in wanted)]
     assert chosen, "No journey has that name"
-    results = []
-    for index, (name, run) in enumerate(chosen, 1):
+    # The signed-in journeys add to the results of the others.
+    results = json.loads(RESULTS.read_text()) if RESULTS.exists() else []
+    for name, run in chosen:
         started = time.monotonic()
         error = None
         try:
@@ -363,16 +378,18 @@ def main(wanted):
         except (AssertionError, subprocess.SubprocessError, StopIteration) as problem:
             error = f"{type(problem).__name__}: {problem}"
             traceback.print_exc()
+            log = adb("logcat", "-d", "-v", "time", "-s", "ActivityManager:I", "AndroidRuntime:E", "ReactNativeJS:W", "libc:F", "DEBUG:F")
+            print("Android's log:", *[line for line in log.splitlines() if re.search(PACKAGE + "|FATAL|ReactNativeJS|signal", line)][-25:], sep="\n")
             try:
                 print("On screen:", json.dumps(shown(screen()), ensure_ascii=False))
-                Path(f"device-failure-{index}.png").write_bytes(
+                Path(f"device-failure-{len(results) + 1}.png").write_bytes(
                     subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
             except (AssertionError, subprocess.SubprocessError) as other:
                 print("The screen could not be read:", other)
         print(f"{'FAILED' if error else 'passed'} {name} ({time.monotonic() - started:.0f} s)", flush=True)
-        results.append({"name": name, "ok": error is None, "error": error})
+        results.append({"path": f"security/{Path(sys.argv[0]).name}", "name": name, "ok": error is None, "error": error})
         RESULTS.write_text(json.dumps(results, indent=2) + "\n")
-    if any(not result["ok"] for result in results):
+    if any(not result["ok"] for result in results[-len(chosen):]):
         raise SystemExit(1)
 
 

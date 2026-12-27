@@ -47,6 +47,14 @@ reviewer, not defects. A reviewed one goes under `reviewed` with its reason, and
 `scripts/check_breaks_test.py` changes one line of the product in a temporary copy, for each entry of
 scripts/check_breaks.json, and expects the check of that criterion to fail and to pass again afterwards.
 
+## Journeys on Android
+
+The device suite completes journeys in the Android app on an emulator. Journeys with an account use a development build,
+because only that build can be told to sign in through `security/sign_in_service.mjs`. It stands in for Google's sign-in
+and knows made-up people only. `security/device_server.mjs` runs the real server with stand-ins for the subscription and
+AI services. They show what Votic does with an account, a plan and an answer, and nothing about signing in with Google or
+Apple, buying a plan or how good an answer is.
+
 ## Performance
 
 `node scripts/check_performance.mjs` measures the workloads in scripts/check_performance_workloads.mjs at least ten times
