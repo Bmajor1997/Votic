@@ -95,51 +95,63 @@ test("trusted verifier paginates threads, rejects moving heads and API failures,
   const script = inline_script(source);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction("github", "context", "core", "process", script);
-  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, retargeted = false, mergeable = true } = {}) {
+  async function scenario({ app = true, moving = false, apiError = false, unresolved = false, repeat = false, multi = false, createError = false, updateError = false, mergeError = false, notificationError = false, retargeted = false, mergeable = true, schedule = false, old_check = false, spoofed = false } = {}) {
     const pr = { number: 1, state: "open", head: { sha: "new", ref: "codex/fix", repo: { full_name: "owner/repo" } }, base: { ref: "main" }, draft: false, mergeable, html_url: "https://example.com/pr" };
     const comments = [summary("new")], updates = [], cursors = [];
+    const statuses = spoofed ? [{ context: "Review readiness", state: "success", description: "Latest commit explicitly approved", creator: { id: 1, type: "User" } }] : [];
     let reads = 0, posts = 0;
-    const listEvents = () => {}, listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {};
+    const listEvents = () => {}, listComments = () => {}, listReviews = () => {}, listChecks = () => {}, listPulls = () => {}, listStatuses = () => {};
     const github = { constructor: class { constructor() { this.rest = github.rest; this.graphql = github.graphql; } }, rest: {
       users: { getByUsername: async () => ({ data: { id: 456, type: "Bot" } }) },
       pulls: { list: listPulls, get: async () => ({ data: { ...pr, head: { ...pr.head, sha: moving && ++reads > 1 ? "changed" : "new" } } }), listReviews },
       issues: { listEvents, listComments, createComment: async ({ body }) => { if (notificationError) throw new Error("notification unavailable"); posts++; comments.push({ id: 10, node_id: "COMMENT_10", body, user: { id: app ? 456 : 41898282, node_id: "BOT_auto", type: "Bot", login: "votic-auto[bot]" } }); } },
-      checks: { create: async ({ head_sha }) => { if (createError && head_sha === "broken") throw new Error("create unavailable"); return { data: { id: head_sha === "broken" ? 1 : 2 } }; }, update: async value => { updates.push(value); if (updateError && value.check_run_id === 1) throw new Error("update unavailable"); }, listForRef: listChecks },
-      repos: { get: async () => ({ data: { allow_auto_merge: mergeError } }) },
+      checks: { listForRef: listChecks },
+      repos: { listCommitStatusesForRef: listStatuses, createCommitStatus: async value => {
+        assert.equal(value.context, "Review readiness");
+        if (value.sha === "broken" && (createError && value.state === "pending" || updateError && value.state === "failure")) throw new Error("status unavailable");
+        updates.push(value); statuses.unshift({ ...value, creator: { id: app ? 456 : 41898282, type: "Bot" } });
+      }, get: async () => ({ data: { allow_auto_merge: mergeError } }) },
     }, paginate: async (method, options) => {
       assert.equal(options.per_page, 100);
+      if (method === listStatuses) return options.ref === "broken" ? [] : [...statuses];
       if (method === listPulls) return [{ ...pr, head: { ...pr.head, sha: "broken" } }, { ...pr, number: 2 }];
       if (apiError && (!multi || options.issue_number === 1)) throw new Error("API unavailable");
       if (method === listComments) return comments;
       if (method === listReviews) return [];
       if (method === listEvents) return retargeted ? [{ event: "base_ref_changed", created_at: "2026-11-22T13:00:00Z" }] : [];
-      if (method === listChecks) return [{ id: 2, name: "Required assurance", app: { id: 15368 }, status: "completed", conclusion: "success" }];
+      if (method === listChecks) return [{ id: 2, name: "Required assurance", app: { id: 15368 }, status: "completed", conclusion: "success" },
+        ...old_check ? [{ id: 3, name: "Review readiness", app: { id: 15368 }, status: "completed", conclusion: "failure" }] : []];
       throw new Error("Unexpected API");
     }, graphql: async (_query, { cursor }) => {
-      if (_query.includes("enablePullRequestAutoMerge")) { assert.ok(!updates.some(item => item.conclusion === "success")); throw new Error("merge unavailable"); }
+      if (_query.includes("enablePullRequestAutoMerge")) { assert.ok(!updates.some(item => item.state === "success")); throw new Error("merge unavailable"); }
       if (_query.includes("comments(first:")) return { repository: { pullRequest: { comments: { nodes: comments.map(item => ({ id: item.node_id, body: item.body, author: { id: item.user?.node_id }, lastEditedAt: null })), pageInfo: { hasNextPage: false } } } } };
       cursors.push(cursor); return { repository: { pullRequest: { reviewThreads: { nodes: cursor ? [{ isResolved: !unresolved }] : [], pageInfo: { hasNextPage: !cursor, endCursor: cursor ? null : "next" } } } } }; } };
-    const context = { repo: { owner: "owner", repo: "repo" }, payload: multi ? {} : { pull_request: { number: 1 } }, serverUrl: "https://github.com", runId: 1 };
+    const context = { eventName: schedule ? "schedule" : "issue_comment", repo: { owner: "owner", repo: "repo" }, payload: multi ? {} : { pull_request: { number: 1 } }, serverUrl: "https://github.com", runId: 1 };
     const core = { summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} } };
     const invoke = () => run(github, context, core, { env: app ? { APP_TOKEN: "mock-token", AUTOMATION_APP_SLUG: "votic-auto" } : {} });
     if (apiError || createError || updateError || mergeError || notificationError) await assert.rejects(invoke, /unavailable/);
     else { await invoke(); if (repeat) await invoke(); assert.ok(cursors.includes("next")); }
     return { updates, posts };
   }
-  for (const options of [{ moving: true }, { retargeted: true }, { unresolved: true }, { apiError: true }]) assert.equal((await scenario(options)).updates.at(-1).conclusion, "failure");
+  for (const options of [{ moving: true }, { retargeted: true }, { unresolved: true }, { apiError: true }, { old_check: true }]) assert.equal((await scenario(options)).updates.at(-1).state, "failure");
   for (const failure of [{ apiError: true }, { createError: true }, { apiError: true, updateError: true }]) {
     const isolated = await scenario({ ...failure, multi: true });
-    assert.equal(isolated.updates.at(-1).check_run_id, 2);
-    assert.equal(isolated.updates.at(-1).conclusion, "success");
+    assert.equal(isolated.updates.at(-1).sha, "new");
+    assert.equal(isolated.updates.at(-1).state, "success");
   }
-  for (const effects of [{ mergeError: true }, { notificationError: true }]) assert.equal((await scenario(effects)).updates.at(-1).conclusion, "success");
+  for (const effects of [{ mergeError: true }, { notificationError: true }]) assert.equal((await scenario(effects)).updates.at(-1).state, "success");
   assert.equal((await scenario({ mergeable: null })).posts, 0);
   const success = await scenario({ repeat: true });
-  assert.equal(success.updates.at(-1).conclusion, "success"); assert.equal(success.posts, 1);
+  assert.equal(success.updates.at(-1).state, "success"); assert.equal(success.posts, 1);
+  // An event closes the last approval while it reads the review again. A quiet scheduled run writes nothing.
+  assert.deepEqual(success.updates.map(item => item.state), ["pending", "success", "pending", "success"]);
+  assert.deepEqual((await scenario({ repeat: true, schedule: true })).updates.map(item => item.state), ["pending", "success"]);
+  // A status from anyone else is not taken as the last result.
+  assert.deepEqual((await scenario({ schedule: true, spoofed: true })).updates.map(item => item.state), ["pending", "success"]);
   const builtin = await scenario({ app: false, repeat: true });
-  assert.equal(builtin.updates.at(-1).conclusion, "success"); assert.equal(builtin.posts, 1);
-  assert.equal((await scenario({ app: false, unresolved: true })).updates.at(-1).conclusion, "failure");
-  assert.equal((await scenario({ app: false, moving: true })).updates.at(-1).conclusion, "failure");
+  assert.equal(builtin.updates.at(-1).state, "success"); assert.equal(builtin.posts, 1);
+  assert.equal((await scenario({ app: false, unresolved: true })).updates.at(-1).state, "failure");
+  assert.equal((await scenario({ app: false, moving: true })).updates.at(-1).state, "failure");
   assert.match(source, /group: review-readiness-repository/);
   assert.doesNotMatch(source, /^  pull_request_review:/m);
 });
@@ -218,12 +230,12 @@ test("one-shot assurance notices do not share the review pending-run concurrency
 test("review readiness supports the built-in token while retaining optional App credentials", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8");
-  assert.match(source, /permission-checks: write/);
+  assert.match(source, /permission-statuses: write/);
   assert.doesNotMatch(source, /if \(!automation\) throw new Error/);
   assert.match(source, /: github;/);
-  assert.match(source, /      checks: write/);
-  assert.match(source, /automation.rest.checks.create/);
-  assert.doesNotMatch(source, /github.rest.checks.(create|update)/);
+  assert.match(source, /      statuses: write/);
+  assert.match(source, /automation.rest.repos.createCommitStatus/);
+  assert.doesNotMatch(source, /github.rest.repos.createCommitStatus|checks: write|checks.(create|update)/);
 });
 
 

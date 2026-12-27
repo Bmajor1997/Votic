@@ -31,7 +31,8 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      checks: write
+      checks: read
+      statuses: write
       actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,8 +47,8 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
-          permission-checks: write
-      # No checkout: untrusted PR code never receives the check-writing token.
+          permission-statuses: write
+      # No checkout: untrusted PR code never receives the status-writing token.
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           APP_TOKEN: ${{ steps.app.outputs.token }}
@@ -251,9 +252,20 @@ jobs:
             for (const pr of pulls) {
               if (pr.state !== "open" || pr.draft || pr.base.ref !== "main") continue;
               const head = pr.head.sha;
-              let check;
+              // GitHub files a check run under the commit's first group of runs. When a comment event started
+              // that group, the merge gate does not see the check. A commit status belongs to no group.
+              const publish_status = (state, description) => automation.rest.repos.createCommitStatus({
+                owner, repo, sha: head, context: "Review readiness", state, description,
+                target_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+              });
               try {
-                check = await automation.rest.checks.create({ owner, repo, name: "Review readiness", head_sha: head, status: "in_progress" });
+                const automationId = process.env.APP_TOKEN ? (await github.rest.users.getByUsername({ username: `${process.env.AUTOMATION_APP_SLUG}[bot]` })).data.id : 41898282;
+                // GitHub allows 1,000 statuses for a commit and context, so a scheduled run writes only a change.
+                const statuses = await github.paginate(github.rest.repos.listCommitStatusesForRef, { owner, repo, ref: head, per_page: 100 });
+                const newest = statuses.find(item => item.context === "Review readiness");
+                const previous = trusted(newest?.creator, automationId) ? newest : null;
+                const pending = !previous || context.eventName !== "schedule" && previous.state === "success";
+                if (pending) await publish_status("pending", "Verifying the review and conversations");
                 const all_comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
                 await authenticate_comments(github, owner, repo, pr.number, all_comments);
                 const all_reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
@@ -272,7 +284,6 @@ jobs:
                   threads.push(...connection.nodes);
                   cursor = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
                 } while (cursor);
-                const automationId = process.env.APP_TOKEN ? (await github.rest.users.getByUsername({ username: `${process.env.AUTOMATION_APP_SLUG}[bot]` })).data.id : 41898282;
                 const automated = item => item.authentic === true && trusted(item.user, automationId);
                 const attempts = request_attempts(comments, head, automationId);
                 const now = Date.now();
@@ -292,6 +303,9 @@ jobs:
                 }
                 const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: head, per_page: 100 });
                 const assurance = required_checks(checks);
+                // GitHub needs a check run and a status of the same name to pass, so an old failed check still blocks.
+                const old_check = checks.some(item => item.name === "Review readiness" && item.conclusion !== "success");
+                if (old_check) { result.ready = false; result.reasons.push("An old review check still blocks this commit. Push a new commit to the pull request."); }
                 const latest = (await github.rest.pulls.get({ owner, repo, pull_number: pr.number })).data;
                 if (latest.head.sha !== head || latest.base.ref !== "main" || latest.state !== "open" || latest.draft) { result.ready = false; result.reasons.push("The pull request changed during verification."); }
                 const summary = [`Votic: ${result.reviewer || "Automated"} review ${result.ready ? "passed" : "has not passed"} for ${head}.`, ...result.reasons, `Required assurance: ${assurance ? "passed" : "pending or failed"}.`].join("\n\n");
@@ -315,13 +329,15 @@ jobs:
                 } catch (effectError) {
                   failures.push(`PR #${pr.number} automation/notification: ${effectError.message}`);
                 }
-                await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: result.ready ? "success" : "failure", output: { title: result.ready ? "Latest commit explicitly approved" : "Review needs attention", summary } });
+                const state = result.ready ? "success" : "failure";
+                const description = old_check ? "An old review check blocks this commit; push a new one" : result.ready ? "Latest commit explicitly approved" : "Review needs attention";
+                if (pending || previous.state !== state || previous.description !== description) await publish_status(state, description);
               } catch (error) {
                 failures.push(`PR #${pr.number}: ${error.message}`);
                 try {
-                  if (check) await automation.rest.checks.update({ owner, repo, check_run_id: check.data.id, status: "completed", conclusion: "failure", output: { title: "Review could not be verified", summary: "The review verification failed. Inspect this workflow's logs and rerun it; a missing review must not count as approval." } });
-                } catch (checkError) {
-                  failures.push(`PR #${pr.number} check update: ${checkError.message}`);
+                  await publish_status("failure", "Review could not be verified");
+                } catch (statusError) {
+                  failures.push(`PR #${pr.number} status update: ${statusError.message}`);
                 }
               }
             }
