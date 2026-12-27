@@ -154,10 +154,17 @@ const address = (text) =>
     .split(/[?#]/)[0]
     .replace(/\/\([^)]*\)/g, "")
     .replace(/(.)\/$/, "$1") || "/";
-const same_screen = (screen, wanted) =>
-  new RegExp(
-    `^${screen.replace(/[.*+?^${}()|\\]/g, "\\$&").replace(/\[[^\]]+\]/g, "[^/]+")}$`,
-  ).test(wanted);
+/** A part in brackets stands for any one part of an address. */
+const same_screen = (screen, wanted) => {
+  const parts = screen.split("/"),
+    asked = wanted.split("/");
+  return (
+    parts.length === asked.length &&
+    parts.every((part, i) =>
+      /^\[.+\]$/.test(part) ? asked[i] !== "" : part === asked[i],
+    )
+  );
+};
 
 /** Code that may be unfinished. Each rule reads the structure of the code, and a comment that explains it is enough. */
 export function inspect(path, tree, text) {
@@ -224,8 +231,7 @@ export function inspect(path, tree, text) {
     if (node.type === "CatchClause") {
       if (nothing(node.body) && !explained(node.body))
         add("failure is hidden", node);
-      if (says_success(node.body))
-        add("failure is reported as success", node);
+      if (says_success(node.body)) add("failure is reported as success", node);
     }
     if (
       node.type === "CallExpression" &&
@@ -250,11 +256,10 @@ export function inspect(path, tree, text) {
       CONTROL.test(node.name.name ?? "")
     ) {
       const names = node.attributes.map((a) => a.name?.name ?? "...");
-      const acts = names.some(
-        (name) =>
-          /^on(_[a-z]|[A-Z])|^\.\.\.$|^(href|type|disabled|asChild|action|ref)$/.test(
-            name,
-          ),
+      const acts = names.some((name) =>
+        /^on(_[a-z]|[A-Z])|^\.\.\.$|^(href|type|disabled|asChild|action|ref)$/.test(
+          name,
+        ),
       );
       const inside_link = parents.some(
         (p) =>
@@ -285,19 +290,30 @@ export function inspect_checks(root, parse, capabilities) {
       let body;
       const add = (rule) => {
         if (!found.some((item) => item.rule === rule && item.text === title))
-          found.push({ rule, path, line: body?.loc.start.line ?? 1, text: title });
+          found.push({
+            rule,
+            path,
+            line: body?.loc.start.line ?? 1,
+            text: title,
+          });
       };
       walk(tree, (node) => {
         if (node.type !== "CallExpression") return;
-        if (is_function(node.arguments.at(-1)) && fixed(node.arguments[0])?.text === title)
+        if (
+          is_function(node.arguments.at(-1)) &&
+          fixed(node.arguments[0])?.text === title
+        )
           body = node.arguments.at(-1);
         const of_module =
-          node.callee.property?.name === "mock" && /^(jest|vi)$/.test(node.callee.object?.name);
+          node.callee.property?.name === "mock" &&
+          /^(jest|vi)$/.test(node.callee.object?.name);
         const name = of_module ? fixed(node.arguments[0])?.text : undefined;
         if (
           name?.startsWith(".") &&
           cap.implementation.some(
-            (file) => file.replace(CODE, "") === join(dirname(path), name).replace(CODE, ""),
+            (file) =>
+              file.replace(CODE, "") ===
+              join(dirname(path), name).replace(CODE, ""),
           )
         )
           add("check replaces the code it should prove");
@@ -314,7 +330,11 @@ export function inspect_checks(root, parse, capabilities) {
         if (start) matchers.push(name);
         else if (ACTS.test(name)) acts = true;
       });
-      if (matchers.length && !acts && matchers.every((name) => PRESENCE.test(name)))
+      if (
+        matchers.length &&
+        !acts &&
+        matchers.every((name) => PRESENCE.test(name))
+      )
         add("check only looks that something is shown");
     }
   return found;
@@ -588,7 +608,9 @@ export function compare(found, list, capabilities) {
     if (!(entry.reason?.length > 20))
       problems.push(`${entry.rule}: ${entry.text}: give the reason`);
     if (!found.candidates.some((item) => same(entry, item)))
-      problems.push(`Reviewed but no longer there: ${entry.rule}: ${entry.text}`);
+      problems.push(
+        `Reviewed but no longer there: ${entry.rule}: ${entry.text}`,
+      );
   }
   return {
     problems,
