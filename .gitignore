@@ -28,3 +28,4 @@ apps/mobile/native-test-results/
 # Mutation test output
 .mutation-tmp/
 mutation/reports/
+__pycache__/

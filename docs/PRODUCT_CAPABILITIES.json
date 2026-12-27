@@ -12,7 +12,24 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Keep private documents and preferences isolated across sessions"
+      {
+        "id": "VOTIC-ACCOUNT-001-A1",
+        "text": "One account never sees another account's documents, notes, collections or preferences",
+        "covers": [
+          "storage",
+          "access"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ACCOUNT-001-A2",
+        "text": "A request without a valid account is refused",
+        "covers": [
+          "server",
+          "access"
+        ],
+        "method": "contract"
+      }
     ],
     "implementation": [
       "apps/mobile/app/sign-in.tsx",
@@ -23,22 +40,34 @@
       {
         "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
         "case": "migrates old device preferences into the restored session without copying them into the next account",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ACCOUNT-001-A1"
+        ]
       },
       {
         "path": "code_checks/ai_usage_api.test.js",
         "case": "unauthenticated and unverifiable requests never get a percentage",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ACCOUNT-001-A2"
+        ]
       },
       {
         "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
         "case": "isolates documents, notes, collections and pending activity saves when accounts switch",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ACCOUNT-001-A1"
+        ]
       },
       {
         "path": "apps/mobile/tests/integration/accountIsolation.test.tsx",
         "case": "does not show the previous library while the new account's storage read is delayed",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ACCOUNT-001-A1"
+        ]
       }
     ],
     "dimensions": [
@@ -63,7 +92,23 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Preserve multilingual text and PDF column reading order"
+      {
+        "id": "VOTIC-IMPORT-001-A1",
+        "text": "An imported document keeps every language's words and opens again after a restart",
+        "covers": [
+          "screen",
+          "storage"
+        ],
+        "method": "journey"
+      },
+      {
+        "id": "VOTIC-IMPORT-001-A2",
+        "text": "PDF columns are read in order around spanning headings",
+        "covers": [
+          "server"
+        ],
+        "method": "contract"
+      }
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
@@ -73,22 +118,34 @@
       {
         "path": "code_checks/import_accuracy.test.js",
         "case": "strict UTF-8 and BOM UTF-16 imports preserve multilingual content",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-IMPORT-001-A1"
+        ]
       },
       {
         "path": "code_checks/import_accuracy.test.js",
         "case": "PDF columns read in order around spanning headings, including uneven and RTL columns",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-IMPORT-001-A2"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/documentImport.component.test.tsx",
         "case": "imports BOM UTF-16 text through the picker without silently replacing Unicode",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-IMPORT-001-A1"
+        ]
       },
       {
         "path": "security/android_journeys.py",
         "case": "an imported document keeps every language's words and is still in the library after a restart",
-        "runner": "device"
+        "runner": "device",
+        "criteria": [
+          "VOTIC-IMPORT-001-A1"
+        ]
       }
     ],
     "dimensions": [
@@ -114,7 +171,51 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Preserve unreadable data and recover prior history on retry"
+      {
+        "id": "VOTIC-LIBRARY-001-A1",
+        "text": "A library that cannot be read is never overwritten",
+        "covers": [
+          "storage",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A2",
+        "text": "Earlier history returns when reading works again",
+        "covers": [
+          "storage",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A3",
+        "text": "One damaged document does not keep the rest of the library from opening",
+        "covers": [
+          "storage",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A4",
+        "text": "A failed save is shown until a later save succeeds",
+        "covers": [
+          "screen",
+          "storage",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A5",
+        "text": "The library is complete after the app is ended and opened again",
+        "covers": [
+          "storage"
+        ],
+        "method": "journey"
+      }
     ],
     "implementation": [
       "apps/mobile/src/storage/AccountDataProvider.tsx",
@@ -124,27 +225,42 @@
       {
         "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
         "case": "does not overwrite a library it could not read",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A1"
+        ]
       },
       {
         "path": "apps/mobile/tests/integration/activityRecovery.test.tsx",
         "case": "preserves history after a failed read, then recovers it and queued activity on retry",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A2"
+        ]
       },
       {
         "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
         "case": "clears a save error once a later save succeeds",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A4"
+        ]
       },
       {
         "path": "apps/mobile/tests/integration/documentLibrary.test.tsx",
         "case": "opens the rest of the library when one document's text cannot be read",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A3"
+        ]
       },
       {
         "path": "security/android_journeys.py",
         "case": "an imported document keeps every language's words and is still in the library after a restart",
-        "runner": "device"
+        "runner": "device",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A5"
+        ]
       }
     ],
     "dimensions": [
@@ -169,7 +285,24 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Save high contrast and resume at the saved passage with large text"
+      {
+        "id": "VOTIC-READ-001-A1",
+        "text": "High contrast is saved and still used after a restart, with large text",
+        "covers": [
+          "accessibility",
+          "storage"
+        ],
+        "method": "journey"
+      },
+      {
+        "id": "VOTIC-READ-001-A2",
+        "text": "The Reader opens again at the saved passage",
+        "covers": [
+          "screen",
+          "storage"
+        ],
+        "method": "journey"
+      }
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
@@ -179,17 +312,27 @@
       {
         "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
         "case": "saves High contrast from the Color panel",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A1"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
         "case": "resumes at the saved position",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A2"
+        ]
       },
       {
         "path": "security/android_journeys.py",
         "case": "large text, high contrast and the reading position are kept after a restart",
-        "runner": "device"
+        "runner": "device",
+        "criteria": [
+          "VOTIC-READ-001-A1",
+          "VOTIC-READ-001-A2"
+        ]
       }
     ],
     "dimensions": [
@@ -215,7 +358,59 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Notification pause saves progress without an open Reader and resume uses the same document"
+      {
+        "id": "VOTIC-AUDIO-001-A1",
+        "text": "Pausing from the notification keeps the place without an open Reader, also after a restart",
+        "covers": [
+          "storage",
+          "recovery",
+          "integration"
+        ],
+        "method": "journey"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A2",
+        "text": "Listening continues when the Reader closes, and the notification controls the same document",
+        "covers": [
+          "integration",
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A3",
+        "text": "Another account cannot control or hear the earlier account's document",
+        "covers": [
+          "access"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A4",
+        "text": "After other audio interrupts, narration waits for Play and keeps its place",
+        "covers": [
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A5",
+        "text": "Play after a pause continues from the highlighted word",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A6",
+        "text": "The listener is told when the reading voice does not start",
+        "covers": [
+          "recovery",
+          "accessibility"
+        ],
+        "method": "component"
+      }
     ],
     "implementation": [
       "apps/mobile/src/playback/NotificationPlaybackSync.tsx",
@@ -225,42 +420,66 @@
       {
         "path": "apps/mobile/tests/integration/notificationPlaybackSync.test.tsx",
         "case": "saves progress when the notification is paused without mounting the Reader",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A1"
+        ]
       },
       {
         "path": "code_checks/document_tools.test.js",
         "case": "tracks word offsets for speech boundary events",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-AUDIO-001-A5"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
         "case": "starts the full native queue, handles external next/pause, and keeps narration when the Reader closes",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A2"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
         "case": "stops native playback on sign-out so another account cannot control or hear the old document",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A3"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/notificationReader.component.test.tsx",
         "case": "keeps the interrupted position and waits for an explicit Play after external audio pauses narration",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A4"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/reader.component.test.tsx",
         "case": "resumes after pause from the highlighted word and keeps the mapping",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A5"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/reader.component.test.tsx",
         "case": "tells the listener when the device's reading voice never starts, instead of staying silent",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A6"
+        ]
       },
       {
         "path": "security/android_journeys.py",
         "case": "pausing from Android's media controls while Votic is in the background keeps the place after a restart",
-        "runner": "device"
+        "runner": "device",
+        "criteria": [
+          "VOTIC-AUDIO-001-A1"
+        ]
       }
     ],
     "dimensions": [
@@ -287,7 +506,43 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Charge each answered question once and leave failed answers free"
+      {
+        "id": "VOTIC-ASK-001-A1",
+        "text": "Each answered question is charged once, and failed answers are free",
+        "covers": [
+          "server",
+          "storage",
+          "recovery"
+        ],
+        "method": "contract"
+      },
+      {
+        "id": "VOTIC-ASK-001-A2",
+        "text": "Questions asked at the same moment cannot spend more than the allowance",
+        "covers": [
+          "server",
+          "access"
+        ],
+        "method": "contract"
+      },
+      {
+        "id": "VOTIC-ASK-001-A3",
+        "text": "A failed question is kept and can be asked again",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A4",
+        "text": "An answer points at the passage it quotes and says so when it has none",
+        "covers": [
+          "screen",
+          "integration"
+        ],
+        "method": "component"
+      }
     ],
     "implementation": [
       "apps/mobile/app/assistant.tsx",
@@ -298,22 +553,34 @@
       {
         "path": "code_checks/ai_usage_api.test.js",
         "case": "each answered document question is charged once; failures and fallbacks are free",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ASK-001-A1"
+        ]
       },
       {
         "path": "code_checks/ai_usage_api.test.js",
         "case": "concurrent questions can't overspend the allowance",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ASK-001-A2"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
         "case": "keeps a failed question and retries the same question",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A3"
+        ]
       },
       {
         "path": "apps/mobile/tests/components/reader.component.test.tsx",
         "case": "points the chip at the exact passage the answer quotes, and labels answers without one",
-        "runner": "separate"
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A4"
+        ]
       }
     ],
     "dimensions": [
@@ -339,7 +606,24 @@
     ],
     "preconditions": "Use an isolated test profile and synthetic records. Exercise allowed and denied access.",
     "acceptance": [
-      "Use the verified billing period and withhold paid benefits after expiry"
+      {
+        "id": "VOTIC-PLUS-001-A1",
+        "text": "Paid benefits are withheld when the subscription has expired or is absent",
+        "covers": [
+          "server",
+          "access"
+        ],
+        "method": "contract"
+      },
+      {
+        "id": "VOTIC-PLUS-001-A2",
+        "text": "The allowance follows the verified billing period and never the request's own claims",
+        "covers": [
+          "server",
+          "access"
+        ],
+        "method": "contract"
+      }
     ],
     "implementation": [
       "apps/mobile/app/subscription.tsx",
@@ -350,12 +634,18 @@
       {
         "path": "code_checks/ai_usage_api.test.js",
         "case": "expired or absent subscriptions receive the Free allowance and pay the standard credit cost",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-PLUS-001-A1"
+        ]
       },
       {
         "path": "code_checks/ai_usage_api.test.js",
         "case": "AI Usage reports the verified period with a full allowance and never trusts identity or plan from the request",
-        "runner": "node"
+        "runner": "node",
+        "criteria": [
+          "VOTIC-PLUS-001-A2"
+        ]
       }
     ],
     "dimensions": [
