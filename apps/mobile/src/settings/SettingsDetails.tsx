@@ -4,7 +4,7 @@ import { PrivacySettings } from "./PrivacySettings";
 import { StorageSettings } from "./StorageSettings";
 import { SupportSettings } from "./SupportSettings";
 import { current_voice_name, useDeviceVoices } from "../voices/useDeviceVoices";
-import { useDocumentLibrary } from "../documents/DocumentLibraryProvider";
+import { FreeDocumentLimitError, useDocumentLibrary } from "../documents/DocumentLibraryProvider";
 import { clean_local_document_text } from "../documents/importDocument";
 import { open_from } from "../documents/useDocumentImport";
 import { useDocumentTransition } from "../navigation/DocumentTransitionProvider";
@@ -12,7 +12,7 @@ import { VOTIC_GUIDE_SOURCE_NAME, VOTIC_GUIDE_TEXT } from "../onboarding/voticGu
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { PropsWithChildren, useState, useRef } from "react";
-import { AccessibilityInfo, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   useAccessibilityPreferences,
   ReadingSpacing,
@@ -432,16 +432,25 @@ function HelpSettings() {
                   document.sourceName === VOTIC_GUIDE_SOURCE_NAME &&
                   document.plainText === clean_local_document_text(VOTIC_GUIDE_TEXT),
               );
-              if (existing) library.open_document(existing.id);
-              else
-                library.add_text_document(
-                  VOTIC_GUIDE_SOURCE_NAME,
-                  clean_local_document_text(VOTIC_GUIDE_TEXT),
-                  {
-                    playbackRate: defaultPlaybackRate,
-                    origin: "guide",
-                  },
-                );
+              try {
+                if (existing) library.open_document(existing.id);
+                else
+                  library.add_text_document(
+                    VOTIC_GUIDE_SOURCE_NAME,
+                    clean_local_document_text(VOTIC_GUIDE_TEXT),
+                    {
+                      playbackRate: defaultPlaybackRate,
+                      origin: "guide",
+                    },
+                  );
+              } catch (error) {
+                if (!(error instanceof FreeDocumentLimitError))
+                  Alert.alert(
+                    "Cannot open walkthrough",
+                    error instanceof Error ? error.message : "Please restart Votic and try again.",
+                  );
+                return;
+              }
               open_from(guideRef, transition, { mode: "listen" });
             }}
           />

@@ -1,6 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { account_storage_key } from "../../src/storage/accountStorage";
+import { LIBRARY_KEY } from "../../src/documents/documentStorage";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { Alert, Text } from "react-native";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { clean_local_document_text } from "../../src/documents/importDocument";
 import { VOTIC_GUIDE_SOURCE_NAME, VOTIC_GUIDE_TEXT } from "../../src/onboarding/voticGuide";
@@ -30,6 +33,26 @@ function GuideProbe() {
   );
 }
 describe("Votic guide in Help", () => {
+  it("explains an unreadable library without opening or overwriting it", async () => {
+    const key = account_storage_key(LIBRARY_KEY, "test-user");
+    await AsyncStorage.setItem(key, "{not json");
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    try {
+      await render_with_providers(
+        <>
+          <SettingsDetailScreen category="help" />
+          <GuideProbe />
+        </>,
+      );
+      await fireEvent.press(screen.getByRole("button", { name: "Votic walkthrough" }));
+      expect(alert).toHaveBeenCalledWith("Cannot open walkthrough", expect.stringContaining("Restart Votic"));
+      expect(screen.getByTestId("active-guide").props.children).toBe("");
+      expect(await AsyncStorage.getItem(key)).toBe("{not json");
+    } finally {
+      alert.mockRestore();
+      await AsyncStorage.removeItem(key);
+    }
+  });
   it("opens the updated walkthrough from Help and preserves the old guide and notes", async () => {
     const old = test_document("old-guide", "Votic guide", {
       sourceName: "Votic guide.md",
