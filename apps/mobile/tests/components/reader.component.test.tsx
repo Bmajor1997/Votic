@@ -614,6 +614,28 @@ describe("Reader", () => {
     expect(screen.getAllByText("Why does focus help?")).toHaveLength(1);
   });
 
+  it("asks a question that failed again without typing it, and shows it once", async () => {
+    askVoticMock.mockRejectedValueOnce(new Error("Votic could not reach its server."));
+    await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
+    await fireEvent(screen.getByLabelText("Ask Votic a question"), "submitEditing");
+    const retry = await screen.findByRole("button", { name: "Retry question" });
+    expect(screen.getByText("Votic could not reach its server.")).toBeTruthy();
+    askVoticMock.mockResolvedValue({
+      answer: "It saves time.",
+      mode: "document-ai",
+      sectionIndex: 0,
+      sectionTitle: null,
+    });
+    await fireEvent.press(retry);
+    await waitFor(() => expect(screen.getByText("It saves time.")).toBeTruthy());
+    const [first, second] = askVoticMock.mock.calls;
+    expect(second).toEqual(first);
+    expect(screen.getAllByText("Why does focus help?")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Retry question" })).toBeNull();
+  });
+
   it("shows a limit notice as a notice, not as an answer from the document", async () => {
     const LIMIT = "Votic's AI features have reached today's limit. Please try again tomorrow.";
     askVoticMock.mockResolvedValue({

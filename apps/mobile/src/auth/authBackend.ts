@@ -17,7 +17,7 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from "@firebase/auth";
-import { Platform } from "react-native";
+import { LogBox, Platform } from "react-native";
 import { SignInCancelled, password_problem } from "./authErrors";
 import { create_google_sign_in } from "./googleSignIn";
 import { account_deletion_request } from "../api/voticApi";
@@ -57,6 +57,11 @@ const firebaseConfig = {
   projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
+/**
+ * A stand-in for Firebase's sign-in service, for the journeys run on an emulator (security/device_server.mjs). Only
+ * development builds read it, so no released build can be pointed at one. The real server refuses its accounts.
+ */
+const testAuthUrl = __DEV__ ? process.env.EXPO_PUBLIC_TEST_AUTH_URL : undefined;
 const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
@@ -95,6 +100,11 @@ function firebase_auth(): Auth {
   } catch {
     // initializeAuth throws if Auth already exists for this app (for example after a fast refresh).
     cachedAuth = getAuth(app);
+  }
+  if (testAuthUrl) {
+    FirebaseAuth.connectAuthEmulator(cachedAuth, testAuthUrl, { disableWarnings: true });
+    // A development build shows warnings over the lower buttons, which no released build has.
+    LogBox.ignoreAllLogs();
   }
   return cachedAuth;
 }

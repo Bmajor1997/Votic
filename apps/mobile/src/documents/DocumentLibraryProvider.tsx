@@ -29,6 +29,8 @@ const LIBRARY_SAVE_INTERVAL_MS = 1000;
 export class FreeDocumentLimitError extends Error {}
 const LIBRARY_SAVE_ERROR =
   "Votic could not save your library changes. Keep Votic open and try the change again.";
+const LIBRARY_READ_ERROR =
+  "Votic could not read its saved library. Your stored data has not been overwritten. Restart Votic and try again before making library changes.";
 const COLLECTIONS_SAVE_ERROR =
   "Votic could not save your collection changes. Keep Votic open and try the change again.";
 function unavailable_message(titles: string[]) {
@@ -109,6 +111,8 @@ export function DocumentLibraryProvider({ children }: PropsWithChildren) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [loaded, setLoaded] = useState(!uid);
+  // Read by actions that began before the library finished loading, so they see its state now.
+  const readable = useRef<"loading" | "ready" | "failed">(uid ? "loading" : "ready");
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [store] = useState(() => create_document_store(uid ?? ""));
   // A save error clears once a later save succeeds; other notices (such as unreadable documents) stay.
@@ -158,14 +162,14 @@ export function DocumentLibraryProvider({ children }: PropsWithChildren) {
               ? "Votic could not finish removing expired Recently Deleted items. They remain hidden. Free device storage and reopen Votic to retry."
               : null,
         );
+        readable.current = "ready";
         setHydrated(true);
         setLoaded(true);
       })
       .catch(() => {
         if (!isCurrent()) return;
-        setPersistenceError(
-          "Votic could not read its saved library. Your stored data has not been overwritten. Restart Votic and try again before making library changes.",
-        );
+        readable.current = "failed";
+        setPersistenceError(LIBRARY_READ_ERROR);
         setHydrated(false);
         setLoaded(true);
       });
@@ -226,7 +230,15 @@ export function DocumentLibraryProvider({ children }: PropsWithChildren) {
     [documents, activeId],
   );
 
+  /** Anything added while the library is unread would be lost, or written over what is stored. */
+  function ensure_readable() {
+    if (readable.current === "loading")
+      throw new Error("Votic is still opening your library. Please try again in a moment.");
+    if (readable.current === "failed") throw new Error(LIBRARY_READ_ERROR);
+  }
+
   function ensure_can_add_document() {
+    ensure_readable();
     if (!access && checking) throw new Error("Votic is checking your plan. Please try again in a moment.");
     if (
       !access &&
@@ -245,6 +257,7 @@ export function DocumentLibraryProvider({ children }: PropsWithChildren) {
     options: { playbackRate?: number; origin?: DocumentOrigin; sourceUrl?: string; importId?: string } = {},
   ) {
     if (!account_writable(uid)) throw new Error("Account deletion is in progress.");
+    ensure_readable();
     const existing = options.importId
       ? latestDocuments.current.find((d) => d.id === options.importId)
       : undefined;
@@ -349,6 +362,7 @@ export function DocumentLibraryProvider({ children }: PropsWithChildren) {
   }
 
   function allow_note(documentId: string | undefined, passage: SavedPassage) {
+    if (readable.current !== "ready") return false;
     const live = latestDocuments.current.filter((document) => !document.deletedAt);
     const existing = live
       .find((document) => document.id === documentId)

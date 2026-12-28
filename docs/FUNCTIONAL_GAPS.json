@@ -9,9 +9,9 @@
     "impact": "Full outcome unconfirmed",
     "reproduce": "Keep private documents and preferences isolated across sessions",
     "correction": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
-    "status": "open",
+    "status": "resolved",
     "issue": null,
-    "resolution": null
+    "resolution": "security/android_account_journeys.py, \"a wrong password opens nothing, and one account's documents never reach the next account\", runs in the Android app against the real server in the Android job of Assurance, with stand-ins only for the outside services."
   },
   {
     "id": "EVIDENCE-VOTIC-IMPORT-001",
@@ -23,9 +23,9 @@
     "impact": "Full outcome unconfirmed",
     "reproduce": "Open a PDF with two columns on a phone connected to the server and read it in order",
     "correction": "Multilingual text and reopening are covered on the packaged Android app. PDFs are read by the server, so this needs a signed-in account on a test server.",
-    "status": "open",
+    "status": "resolved",
     "issue": null,
-    "resolution": null
+    "resolution": "security/android_account_journeys.py, \"a PDF read by the server opens with its columns in order and is still there after a restart\", runs in the Android app against the real server in the Android job of Assurance, with stand-ins only for the outside services."
   },
   {
     "id": "EVIDENCE-VOTIC-LIBRARY-001",
@@ -37,9 +37,9 @@
     "impact": "Full outcome unconfirmed",
     "reproduce": "Preserve unreadable data and recover prior history on retry",
     "correction": "Reopening after the app is ended is covered on the packaged Android app. Damaged storage is covered only by component tests: a release build does not let a test reach its private files.",
-    "status": "open",
+    "status": "resolved",
     "issue": null,
-    "resolution": null
+    "resolution": "security/android_account_journeys.py, \"a library that can't be read is left as it was, one damaged text hides no other, and a repair brings all back\", runs in the Android app against the real server in the Android job of Assurance, with stand-ins only for the outside services."
   },
   {
     "id": "EVIDENCE-VOTIC-READ-001",
@@ -79,9 +79,9 @@
     "impact": "Full outcome unconfirmed",
     "reproduce": "Charge each answered question once and leave failed answers free",
     "correction": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
-    "status": "open",
+    "status": "resolved",
     "issue": null,
-    "resolution": null
+    "resolution": "security/android_account_journeys.py, \"a question that failed stays on the screen, is answered when asked again and costs credits once\", runs in the Android app against the real server in the Android job of Assurance, with stand-ins only for the outside services."
   },
   {
     "id": "EVIDENCE-VOTIC-PLUS-001",
@@ -93,9 +93,9 @@
     "impact": "Full outcome unconfirmed",
     "reproduce": "Use the verified billing period and withhold paid benefits after expiry",
     "correction": "Needs installed build, TalkBack and VoiceOver with large text and native audio. Service fixtures cannot establish live availability.",
-    "status": "open",
+    "status": "resolved",
     "issue": null,
-    "resolution": null
+    "resolution": "security/android_account_journeys.py, \"the plan and its allowance follow the verified subscription, not the phone\", runs in the Android app against the real server in the Android job of Assurance, with stand-ins only for the outside services."
   },
   {
     "id": "EVIDENCE-VOTIC-READ-002",
@@ -109,7 +109,11 @@
     "correction": "Manual evidence on both systems. A screen description cannot show what is spoken.",
     "status": "open",
     "issue": null,
-    "resolution": null
+    "resolution": null,
+    "unavailable": "A person listening to a screen reader. What is spoken, and where its focus is, can't be read by a program on the runner.",
+    "tried": "Names, roles, order and state of every control are read from Android in each run, and component tests check them on each screen. Neither shows speech or focus.",
+    "cost": "None",
+    "owner_action": "With TalkBack on Android and VoiceOver on iPhone, open a document, change text size and contrast, turn pages, restart, and check that each control and the reading place are read."
   },
   {
     "id": "EVIDENCE-VOTIC-AUDIO-002",
@@ -123,6 +127,74 @@
     "correction": "Manual evidence on an iPhone. The simulator job checks only that the app builds and starts.",
     "status": "open",
     "issue": null,
-    "resolution": null
+    "resolution": null,
+    "unavailable": "An iPhone with a Lock Screen and sound. The simulator has no Lock Screen controls and doesn't suspend apps as a phone does.",
+    "tried": "The Android journeys pause from Android's media controls in the background. The iPhone simulator job builds and starts the app.",
+    "owner_action": "On an iPhone, play a document, lock the phone, pause from the Lock Screen, end the app and check that it opens at the same place.",
+    "cost": "None"
+  },
+  {
+    "id": "EVIDENCE-VOTIC-ACCOUNT-002",
+    "capability": "VOTIC-ACCOUNT-001",
+    "classification": "verification blocker",
+    "severity": null,
+    "evidence": "security/android_account_journeys.py",
+    "journey": "Sign in with Google and with Apple on a phone",
+    "impact": "Email sign-in and keeping two accounts apart run in the Android app. Google's and Apple's own sign-in screens are unconfirmed",
+    "reproduce": "On an installed release, sign in with Google and then with Apple, sign out each time and check that the same account opens again",
+    "correction": "Manual evidence with test accounts. The provider's own screens refuse automated sign-in.",
+    "status": "open",
+    "issue": null,
+    "resolution": null,
+    "unavailable": "A Google and an Apple test account. Both companies refuse automated sign-in on their screens.",
+    "tried": "Email sign-in runs through Firebase's own code against a stand-in service in the Android app. Google's messages are covered by component tests.",
+    "owner_action": "On an installed release, sign in with Google and then with Apple, sign out each time and check that the same account opens again.",
+    "cost": "None"
+  },
+  {
+    "id": "EVIDENCE-VOTIC-PLUS-002",
+    "capability": "VOTIC-PLUS-001",
+    "classification": "verification blocker",
+    "severity": null,
+    "evidence": "security/android_account_journeys.py",
+    "journey": "Buy, restore and cancel Votic Plus in a store test account",
+    "impact": "The plan shown follows the server's answer. The store's own purchase, renewal and refund are unconfirmed",
+    "reproduce": "With a store test account, buy Votic Plus, restore it on a second phone, cancel it and let it expire",
+    "correction": "Manual evidence with the owner's store test accounts.",
+    "status": "open",
+    "issue": null,
+    "resolution": null,
+    "unavailable": "Store test accounts and a build installed from the store. The stores sell nothing to an app installed any other way.",
+    "tried": "Every plan state runs on the real server and in the Android app with a stand-in subscription service. The purchase sheet belongs to the store and can't be replaced.",
+    "owner_action": "With a store test account, buy Votic Plus, restore it on a second phone, cancel it and let it expire.",
+    "cost": "None: store test purchases are free"
+  },
+  {
+    "id": "DEFECT-VOTIC-LIBRARY-001",
+    "capability": "VOTIC-LIBRARY-001",
+    "classification": "confirmed defect",
+    "severity": "P0",
+    "evidence": "apps/mobile/src/documents/DocumentLibraryProvider.tsx",
+    "journey": "Reopen the library after an interrupted read",
+    "impact": "Importing a document while the library could not be read replaces the saved library with only that document and deletes the text of the others. The screen says that nothing was overwritten",
+    "reproduce": "Save a document, make the stored library list unreadable, open Votic, import a file, and open Votic again. Only the new file is left. The existing check uses add_text_document, but imports use add_text_document_durably, which saves without looking at hydrated",
+    "correction": "Refuse to add a document while the library is loaded but not hydrated, in ensure_can_add_document, and give the durable import its own test",
+    "status": "resolved",
+    "issue": null,
+    "resolution": "Nothing can be added until the library has been read: imports, scans, web pages and notes are refused with the reason, and a shared file waits. apps/mobile/tests/integration/documentLibrary.test.tsx runs \"never writes an import over a library it could not read\" and \"asks to wait while the library is still being read, then adds the import beside what was there\"."
+  },
+  {
+    "id": "DEFECT-VOTIC-LIBRARY-002",
+    "capability": "VOTIC-LIBRARY-001",
+    "classification": "confirmed defect",
+    "severity": "P1",
+    "evidence": "apps/mobile/package.json",
+    "journey": "Reopen the library after an interrupted read",
+    "impact": "The Android app can close by itself as it opens. It happened twice in about 30 openings of the development build. Whether the released build does it is not known",
+    "reproduce": "Run the signed-in journeys repeatedly. Android's crash log names MountingCoordinator::pullTransaction calling into react-native-screens 4.26.2, whose screen listener can be used after it was freed",
+    "correction": "Update react-native-screens to 4.28 or later, which keeps the listener alive (its change 4413). Relish already uses 4.30.1. Expo 57 suggests 4.26, so its version check needs an exception",
+    "status": "resolved",
+    "issue": null,
+    "resolution": "react-native-screens is 4.28.0, which keeps the listener alive. The signed-in Android journeys open the app about 30 times in each run and fail on any crash."
   }
 ]

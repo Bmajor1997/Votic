@@ -1,3 +1,4 @@
+import { track_settings_save } from "../storage/settingsSaves";
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from "react";
 import { useColorScheme } from "react-native";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
@@ -243,8 +244,9 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   }, []);
   useEffect(() => {
     if (hydrated)
-      save_theme_preferences({ accentName, accentChosen, appearanceMode, readerAppearanceMode }).catch(
-        () => {},
+      void track_settings_save(
+        "theme",
+        save_theme_preferences({ accentName, accentChosen, appearanceMode, readerAppearanceMode }),
       );
   }, [accentName, accentChosen, appearanceMode, readerAppearanceMode, hydrated]);
   function choose_accent(value: AccentName) {

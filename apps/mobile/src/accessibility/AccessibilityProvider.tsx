@@ -1,3 +1,4 @@
+import { track_settings_save } from "../storage/settingsSaves";
 import { createContext, PropsWithChildren, useContext, useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 import {
@@ -96,19 +97,22 @@ export function AccessibilityProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (hydrated)
-      save_accessibility_preferences({
-        textSize,
-        readingSpacing,
-        readerFont,
-        textSpacing,
-        highlightMode,
-        voiceIdentifier,
-        reduceMotion: reduceMotionPreference,
-        sentenceFlow,
-        handsFreeSend,
-        wordEmphasis,
-        highContrast,
-      }).catch(() => {});
+      void track_settings_save(
+        "accessibility",
+        save_accessibility_preferences({
+          textSize,
+          readingSpacing,
+          readerFont,
+          textSpacing,
+          highlightMode,
+          voiceIdentifier,
+          reduceMotion: reduceMotionPreference,
+          sentenceFlow,
+          handsFreeSend,
+          wordEmphasis,
+          highContrast,
+        }),
+      );
   }, [
     textSize,
     readingSpacing,

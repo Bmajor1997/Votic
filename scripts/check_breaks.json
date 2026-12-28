@@ -30,8 +30,8 @@
     "kind": "accessibility",
     "criterion": "VOTIC-READ-001-A1",
     "file": "apps/mobile/src/accessibility/AccessibilityProvider.tsx",
-    "find": "    if (hydrated)\n      save_accessibility_preferences(",
-    "replace": "    if (!hydrated)\n      save_accessibility_preferences(",
+    "find": "    if (hydrated)\n      void track_settings_save(\n        \"accessibility\",\n        save_accessibility_preferences(",
+    "replace": "    if (!hydrated)\n      void track_settings_save(\n        \"accessibility\",\n        save_accessibility_preferences(",
     "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
     "case": "saves High contrast from the Color panel"
   }

@@ -1,3 +1,4 @@
+import { track_settings_save } from "../storage/settingsSaves";
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import {
@@ -143,7 +144,7 @@ export function AccountSetupProvider({
             highlightMode: highlight_mode_for(state.answers.listening) ?? baseline.highlightMode,
           };
       if (!savedPreferences || savedPreferences.purpose === undefined)
-        void save_account_preferences(uid, value).catch(() => {});
+        void track_settings_save("account_preferences", save_account_preferences(uid, value));
       setPreferences({ uid, value });
       setStored({ uid, state });
     });
@@ -159,7 +160,7 @@ export function AccountSetupProvider({
     setPreferences((previous) => {
       if (previous?.uid !== uid) return previous;
       const value = { ...previous.value, ...change };
-      void save_account_preferences(uid, value).catch(() => {});
+      void track_settings_save("account_preferences", save_account_preferences(uid, value));
       return { uid, value };
     });
   }

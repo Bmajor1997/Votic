@@ -195,7 +195,7 @@
       "journey:VOTIC-BACKUP-001",
       "capability:VOTIC-BACKUP-001"
     ],
-    "remaining": "Added with the coverage and platform change: a journey for VOTIC-ACCOUNT-001, VOTIC-ASK-001, VOTIC-PLUS-001, VOTIC-DELETE-001, VOTIC-NOTES-001, VOTIC-BACKUP-001"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-09-01",
@@ -330,7 +330,7 @@
       "criterion:VOTIC-AUDIO-001-A5",
       "criterion:VOTIC-AUDIO-001-A6"
     ],
-    "remaining": "Added with the coverage and platform change: spoken output and other systems, for every open accessibility gap"
+    "remaining": "Waits for the owner: what a screen reader says, which the open accessibility gaps describe"
   },
   {
     "id": "VOTIC-REQ-13-02",
@@ -574,7 +574,7 @@
       "capability:VOTIC-ACCOUNT-001",
       "capability:VOTIC-DELETE-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-ACCOUNT-001"
+    "remaining": "Waits for the owner: EVIDENCE-VOTIC-ACCOUNT-002"
   },
   {
     "id": "VOTIC-REQ-21-02",
@@ -592,7 +592,7 @@
     "verification": [
       "capability:VOTIC-IMPORT-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-IMPORT-001"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-21-03",
@@ -614,7 +614,7 @@
       "capability:VOTIC-LIBRARY-001",
       "capability:VOTIC-BACKUP-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-LIBRARY-001"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-21-04",
@@ -636,7 +636,7 @@
       "capability:VOTIC-READ-001",
       "capability:VOTIC-NOTES-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-READ-002"
+    "remaining": "Waits for the owner: EVIDENCE-VOTIC-READ-002"
   },
   {
     "id": "VOTIC-REQ-21-05",
@@ -654,7 +654,7 @@
     "verification": [
       "capability:VOTIC-AUDIO-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-AUDIO-002"
+    "remaining": "Waits for the owner: EVIDENCE-VOTIC-AUDIO-002"
   },
   {
     "id": "VOTIC-REQ-21-06",
@@ -673,7 +673,7 @@
     "verification": [
       "capability:VOTIC-ASK-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-ASK-001"
+    "remaining": ""
   },
   {
     "id": "VOTIC-REQ-21-07",
@@ -692,7 +692,7 @@
     "verification": [
       "capability:VOTIC-PLUS-001"
     ],
-    "remaining": "Added with the coverage and platform change: EVIDENCE-VOTIC-PLUS-001"
+    "remaining": "Waits for the owner: EVIDENCE-VOTIC-PLUS-002"
   },
   {
     "id": "VOTIC-REQ-22-01",
