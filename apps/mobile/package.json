@@ -85,7 +85,7 @@
     "ws@7": "7.5.14",
     "ws@8": "8.23.1",
     "glob": "$glob",
-    "node-forge": "1.4.4",
+    "node-forge": "1.5.0",
     "postcss": "8.5.34",
     "lru-cache@>=11": "11.5.4",
     "react-native-reanimated": "4.7.1",
