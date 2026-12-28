@@ -353,7 +353,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: read
+      # GitHub refuses a comment on a pull request without this.
+      pull-requests: write
       issues: write
     steps:
       - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
@@ -362,6 +363,7 @@ jobs:
         with:
           app-id: ${{ vars.AUTOMATION_APP_ID }}
           private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
           permission-issues: write
       # Read API metadata only. Never download artifacts or execute code from the triggering run.
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8

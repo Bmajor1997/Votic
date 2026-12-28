@@ -218,6 +218,16 @@ test("privileged App keys are confined to named main-only deployment environment
 });
 
 
+test("the job that posts assurance notices may comment on pull requests, and gains nothing else", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const job = source.split("  notify-assurance:")[1].split("\n  admit-review:")[0];
+  const granted = pattern => [...job.matchAll(pattern)].map(match => match[1]).sort();
+  assert.deepEqual(granted(/^      ([a-z-]+: write)$/gm), ["issues: write", "pull-requests: write"]);
+  assert.deepEqual(granted(/^          permission-([a-z-]+: write)$/gm), ["issues: write", "pull-requests: write"]);
+});
+
+
 test("one-shot assurance notices do not share the review pending-run concurrency group", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../.github/workflows/review-readiness.yml", import.meta.url), "utf8");
