@@ -11,6 +11,11 @@ export const router = {
   dismissTo: jest.fn(),
   navigate: jest.fn(),
 };
+/** The current path, for code that shows something on one screen only. Tests set it before rendering. */
+export const pathname: { current: string } = { current: "/" };
+export function usePathname() {
+  return pathname.current;
+}
 export const searchParams: { current: Record<string, string> } = { current: {} };
 export function useLocalSearchParams() {
   return searchParams.current;
@@ -36,6 +41,7 @@ Stack.Protected = function StackProtected({ guard, children }: { guard: boolean;
 };
 
 export function reset_expo_router_mock() {
+  pathname.current = "/";
   router.push.mockReset();
   router.back.mockReset();
   router.canGoBack.mockReset().mockReturnValue(true);

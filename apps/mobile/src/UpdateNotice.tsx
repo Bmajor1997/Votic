@@ -6,8 +6,8 @@ import {
   Linking,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -15,8 +15,14 @@ import { usePathname } from "expo-router";
 import { nativeBuildVersion } from "expo-application";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { update_offer, reminder_due, fetch_offer } from "./buildPolicy";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { VoticLogo } from "./components/VoticLogo";
+import { spacing, type } from "./design/tokens";
+import { PrimaryButton, SecondaryButton } from "./onboarding/components";
 import { useVoticTheme } from "./theme/ThemeProvider";
 import { votic_api_url } from "./api/voticApi";
+
+/** Required updates cover the app; optional ones are a weekly reminder on the Settings tab. See docs/MOBILE_BUILDS.md. */
 export function UpdateNotice() {
   const colors = useVoticTheme().theme;
   const path = usePathname();
@@ -39,8 +45,12 @@ export function UpdateNotice() {
         const next = await fetch_offer(base, Platform.OS, nativeBuildVersion, controller.signal);
         if (current === generation) {
           set_failed(false);
-          set_remind(false);
-          set_offer(next);
+          // The same offer again keeps the notice on screen: coming back to the app must not hide this week's reminder.
+          set_offer((shown) =>
+            shown && next && shown.required === next.required && shown.version === next.version
+              ? shown
+              : next,
+          );
         }
       } catch {
         if (current === generation) set_offer(null);
@@ -81,69 +91,86 @@ export function UpdateNotice() {
     };
   }, [offer, path]);
   if (!offer || (!offer.required && (!remind || path !== "/settings"))) return null;
-  const text = { color: colors.text, fontSize: 18 };
   function focus_heading() {
     const id = findNodeHandle(heading.current);
     if (id) AccessibilityInfo.setAccessibilityFocus(id);
   }
-  const content = (
-    <ScrollView
-      contentContainerStyle={{
-        padding: 24,
-        gap: 16,
-        flexGrow: 1,
-        justifyContent: "center",
-        backgroundColor: colors.background,
-      }}
-    >
-      <Text
-        ref={heading}
-        accessibilityRole="header"
-        accessibilityLiveRegion="polite"
-        style={[text, { fontWeight: "bold" }]}
-      >
-        {offer.required ? "Please update to continue" : "An update is available"}
-      </Text>
-      <Text style={text}>
-        {offer.required
-          ? "This build is no longer supported. Install the latest version from the store."
-          : "You can update now or keep using this version."}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Update"
-        style={{ minHeight: 48, justifyContent: "center" }}
-        onPress={() =>
-          void Linking.openURL(offer.store).catch(() => {
-            set_failed(true);
-            AccessibilityInfo.announceForAccessibility("Could not open the store. Please try again.");
-          })
-        }
-      >
-        <Text style={[text, { textDecorationLine: "underline" }]}>Update</Text>
-      </Pressable>
-      {failed && (
-        <Text accessibilityRole="alert" style={text}>
-          Could not open the store. Please try again.
+  function open_store(store: string) {
+    set_failed(false);
+    void Linking.openURL(store).catch(() => {
+      set_failed(true);
+      AccessibilityInfo.announceForAccessibility("Could not open the store. Please try again.");
+    });
+  }
+  const color = { color: colors.text };
+  const problem = failed ? (
+    <Text accessibilityRole="alert" style={[s.body, color]}>
+      Could not open the store. Please try again.
+    </Text>
+  ) : null;
+  if (offer.required)
+    return (
+      <Modal visible animationType="none" onShow={focus_heading} onRequestClose={focus_heading}>
+        <SafeAreaView accessibilityViewIsModal style={[s.fill, { backgroundColor: colors.background }]}>
+          <ScrollView contentContainerStyle={s.page}>
+            <View style={s.message}>
+              <View
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={s.markBox}
+              >
+                <View style={s.mark}>
+                  <VoticLogo markOnly animate={false} />
+                </View>
+              </View>
+              <Text ref={heading} accessibilityRole="header" style={[s.title, color]}>
+                Time for an update
+              </Text>
+              <Text style={[s.body, s.centered, { color: colors.mutedText }]}>
+                This version of Votic is no longer supported. Update to keep reading, listening and asking.
+              </Text>
+              {problem}
+            </View>
+            <PrimaryButton
+              label="Update Votic"
+              accessibilityHint="Opens Votic in the app store"
+              on_press={() => open_store(offer.store)}
+            />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    );
+  return (
+    <View style={[s.reminder, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      <ScrollView contentContainerStyle={s.reminderContent}>
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[s.reminderTitle, color]}>
+          An update is available
         </Text>
-      )}
-      {!offer.required && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Later"
-          onPress={() => set_remind(false)}
-          style={{ minHeight: 48, justifyContent: "center" }}
-        >
-          <Text style={text}>Later</Text>
-        </Pressable>
-      )}
-    </ScrollView>
-  );
-  return offer.required ? (
-    <Modal visible onShow={focus_heading} onRequestClose={focus_heading}>
-      {content}
-    </Modal>
-  ) : (
-    <View style={{ maxHeight: "45%" }}>{content}</View>
+        <Text style={[s.body, { color: colors.mutedText }]}>
+          You can update now or keep using this version.
+        </Text>
+        {problem}
+        <PrimaryButton
+          label="Update Votic"
+          accessibilityHint="Opens Votic in the app store"
+          on_press={() => open_store(offer.store)}
+        />
+        <SecondaryButton label="Later" on_press={() => set_remind(false)} />
+      </ScrollView>
+    </View>
   );
 }
+
+const s = StyleSheet.create({
+  fill: { flex: 1 },
+  page: { flexGrow: 1, padding: spacing.screen, gap: spacing.xl },
+  message: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
+  markBox: { width: 100, height: 100, alignItems: "center", justifyContent: "center" },
+  mark: { transform: [{ scale: 2.6 }] },
+  title: { ...type.pageTitle, textAlign: "center" },
+  body: { ...type.body },
+  centered: { textAlign: "center" },
+  reminder: { maxHeight: "50%", borderTopWidth: 1 },
+  reminderContent: { padding: spacing.screen, gap: spacing.md },
+  reminderTitle: { ...type.sectionTitle },
+});
