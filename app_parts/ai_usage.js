@@ -192,12 +192,16 @@ export function create_usage_store(env = {}, { now = () => new Date(), path = en
     operational_status() {
       this.purge_reports();
       const reports = db.prepare("SELECT COUNT(*) AS total,SUM(status='open') AS open,COALESCE(SUM(length(CAST(answer AS BLOB))),0) AS bytes,MIN(CASE WHEN status='open' THEN created_at END) AS oldest_open FROM ai_reports").get();
+      // Newer apps' reports are on the feedback dashboard; the monitor watches both places as one backlog.
+      const newer = feedback.answer_report_status();
+      const backlog = { total: reports.total + newer.total, open: (reports.open || 0) + newer.open, bytes: reports.bytes + newer.bytes,
+        oldest_open: [reports.oldest_open, newer.oldest_open].filter(Boolean).sort()[0] ?? null };
       const month = now().toISOString().slice(0,7)+"-01T00:00:00.000Z";
       const usage = db.prepare("SELECT COALESCE(SUM(estimated_cost_usd),0) AS reserved_usd,SUM(status='pending') AS pending FROM ai_usage WHERE started_at>=?").get(month);
       const pages = db.prepare("PRAGMA page_count").get().page_count;
       const pageSize = db.prepare("PRAGMA page_size").get().page_size;
       const diagnostics=db.prepare("SELECT code,SUM(count) AS count FROM client_events WHERE day>=? GROUP BY code").all(new Date(now().getTime()-86400000).toISOString().slice(0,10));
-      return {reports:{...reports,open:reports.open||0,capacity:limits.report_rows,byte_capacity:limits.report_bytes},ai:{...usage,pending:usage.pending||0,monthly_budget_usd:limits.global_cost},database_bytes:pages*pageSize,diagnostics};
+      return {reports:{...backlog,capacity:limits.report_rows,byte_capacity:limits.report_bytes},ai:{...usage,pending:usage.pending||0,monthly_budget_usd:limits.global_cost},database_bytes:pages*pageSize,diagnostics};
     },
     record_client_event(code,count) {
       if(code!=="screen-render" || !Number.isSafeInteger(count) || count<1 || count>50)throw new Error("Invalid client event.");

@@ -83,7 +83,7 @@ test("only an administrator can use the switch, and built-in help still answers 
   const usageStore = create_usage_store(open_env);
   let paid = 0;
   const handler = create_votic_handler({
-    env: { OPENAI_API_KEY: "test-key", VOTIC_FEEDBACK_ADMIN_UIDS: "admin" }, usageStore,
+    env: { OPENAI_API_KEY: "test-key", VOTIC_FEEDBACK_ADMIN_UIDS: "admin", VOTIC_AI_DAILY_LIMIT: "2" }, usageStore,
     authorize: (request) => ({ uid: String(request.headers.authorization).slice(7) }), authorize_premium: async () => true,
     fetch_impl: async () => { paid += 1; throw new Error("not reached"); }, logger: { warn() {}, error() {} },
   });
@@ -102,10 +102,17 @@ test("only an administrator can use the switch, and built-in help still answers 
     const help = await post("/api/help", { question: "How do I upload?" }, "person");
     assert.equal(help.status, 200);
     assert.equal(help.json.mode, "built-in");
-    const answer = await post("/api/help", { question: "What is this about?", document: { title: "Lease", sections: [{ heading: "One", text: "Rent is due monthly." }] } }, "person");
-    assert.equal(answer.status, 429);
-    assert.match(answer.json.error, /taking a short break/);
+    const about = { question: "What is this about?", document: { title: "Lease", sections: [{ heading: "One", text: "Rent is due monthly." }] } };
+    for (let i = 0; i < 3; i++) {
+      const refused = await post("/api/help", about, "person");
+      assert.equal(refused.status, 200);
+      assert.match(refused.json.answer, /taking a short break.*Your document remains open/);
+    }
     assert.equal(paid, 0);
+    // Those refusals passed the day's limit of two calls, yet none counted: turning AI on works at once.
+    await post("/api/admin/feedback/ai", { on: true }, "admin");
+    await post("/api/help", about, "person");
+    assert.equal(paid, 1);
   } finally { await new Promise((done) => server.close(done)); usageStore.close(); }
 });
 

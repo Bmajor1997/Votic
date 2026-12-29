@@ -136,6 +136,8 @@ export function create_votic_handler(options = {}) {
  const take_ai_call = (client) => {
    const today = new Date().toISOString().slice(0, 10);
    if (today !== ai_day) { ai_day = today; ai_calls = 0; ai_client_calls.clear(); }
+   // Asked first, so a call refused while the owner has AI off doesn't use up the day's calls.
+   try { usage_store.controls?.require_open(0); } catch (error) { if (error?.code === "AI_PAUSED") return error.message; throw error; }
    const client_calls = ai_client_calls.get(client) || 0;
    if (client_calls >= config.ai_client_daily_limit) return AI_CLIENT_LIMIT_MESSAGE;
    if (ai_calls >= config.ai_daily_limit) { logger.warn?.("Votic AI daily limit reached"); return AI_LIMIT_MESSAGE; }

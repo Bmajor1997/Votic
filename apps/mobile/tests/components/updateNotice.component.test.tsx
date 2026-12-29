@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { beforeEach, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccessibilityProvider } from "../../src/accessibility/AccessibilityProvider";
 import { fetch_offer } from "../../src/buildPolicy";
 import { ThemeProvider } from "../../src/theme/ThemeProvider";
@@ -20,11 +21,18 @@ let resume: (state: "active") => void = () => {};
 
 async function show_notice() {
   await render(
-    <ThemeProvider>
-      <AccessibilityProvider>
-        <UpdateNotice />
-      </AccessibilityProvider>
-    </ThemeProvider>,
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 400, height: 800 },
+        insets: { top: 24, bottom: 48, left: 0, right: 0 },
+      }}
+    >
+      <ThemeProvider>
+        <AccessibilityProvider>
+          <UpdateNotice />
+        </AccessibilityProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>,
   );
   await act(async () => {});
 }
@@ -74,4 +82,12 @@ it("leaves the app alone when there is nothing to offer", async () => {
   pathname.current = "/settings";
   await show_notice();
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("keeps Later clear of the phone's own navigation buttons", async () => {
+  fetched.mockResolvedValue({ required: false, store, version: 11 });
+  pathname.current = "/settings";
+  await show_notice();
+  // 48 points of system buttons, plus the page's own margin.
+  expect(JSON.stringify(screen.toJSON())).toContain('"paddingBottom":68');
 });

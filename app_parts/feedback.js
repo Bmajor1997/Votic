@@ -296,6 +296,11 @@ export function create_feedback_store(
   }
   return {
     prune: () => transaction(prune),
+    /** Reported AI answers kept here, for the private monitor: counts, size and age only. */
+    answer_report_status: () => db.prepare(`SELECT COUNT(*) AS total,COALESCE(SUM(g.status<>'Resolved'),0) AS open,
+      COALESCE(SUM(length(CAST(s.description||s.steps||s.actual AS BLOB))),0) AS bytes,
+      MIN(CASE WHEN g.status<>'Resolved' THEN s.created_at END) AS oldest_open
+      FROM feedback_submissions s JOIN feedback_groups g ON g.id=s.group_id WHERE s.title LIKE 'AI content report: %'`).get(),
     remove_user,
     create(uid, input) {
       const body = validate_feedback(input),

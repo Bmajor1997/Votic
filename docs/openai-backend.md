@@ -67,7 +67,11 @@ PDF extraction checks each page for scanned content: a page with nearly no selec
 
 Ask Votic answers, Catch Me Up and conversation summaries have an in-app **Report** action. Users select a reason and explicitly consent to send up to 8,000 characters of the selected answer. Reports include the verified account identifier; no question, conversation history or document attachment is sent. An answer can itself quote document content. `POST /api/report-answer` requires sign-in, validates an exact schema, and is rate limited independently of paid AI. Reporting does not require Premium and does not call an AI provider.
 
-Reports are stored in the private ledger's separate `ai_reports` table. Production reporting refuses to acknowledge a report without persistent storage configured. There is no public report-reading API. On the backend host, use the existing private ledger environment:
+Reports from current apps go to the private feedback dashboard (`/admin/feedback`) as "AI content report" items. Unsafe and offensive ones lead the list until they are resolved. Review them there and mark each one Resolved. The dashboard also turns AI off and on.
+
+Reports from older apps, which send no request reference, stay in the `ai_reports` table and are reviewed with the commands below. `security/ops-check.js` counts both kinds: it alerts at 100 open reports, when one has been open more than seven days, and when storage is 80% full. Both kinds are deleted after 30 days, reviewed or not.
+
+Production reporting refuses to acknowledge a report without persistent storage configured. There is no public report-reading API. On the backend host, use the existing private ledger environment:
 
 ```sh
 node --env-file=.env.backend.local security/review-ai-reports.js

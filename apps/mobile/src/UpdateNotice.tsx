@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   AppState,
@@ -15,7 +15,7 @@ import { usePathname } from "expo-router";
 import { nativeBuildVersion } from "expo-application";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fetch_offer, next_offer, reminder_due, type update_offer } from "./buildPolicy";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { VoticLogo } from "./components/VoticLogo";
 import { spacing, type } from "./design/tokens";
 import { PrimaryButton, SecondaryButton } from "./onboarding/components";
@@ -137,7 +137,7 @@ export function UpdateNotice() {
     );
   return (
     <View style={[s.reminder, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-      <ScrollView contentContainerStyle={s.reminderContent}>
+      <ReminderContent>
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[s.reminderTitle, color]}>
           An update is available
         </Text>
@@ -151,8 +151,18 @@ export function UpdateNotice() {
           on_press={() => open_store(offer.store)}
         />
         <SecondaryButton label="Later" on_press={() => set_remind(false)} />
-      </ScrollView>
+      </ReminderContent>
     </View>
+  );
+}
+
+/** The reminder sits at the very bottom of the screen, so it stays clear of the phone's own buttons. */
+function ReminderContent({ children }: { children: ReactNode }) {
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <ScrollView contentContainerStyle={[s.reminderContent, { paddingBottom: spacing.screen + bottom }]}>
+      {children}
+    </ScrollView>
   );
 }
 
