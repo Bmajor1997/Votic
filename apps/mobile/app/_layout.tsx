@@ -1,7 +1,9 @@
+import { UpdateNotice } from "../src/UpdateNotice";
 import { AiConsentProvider } from "../src/api/AiConsentProvider";
 import { MotionFeedbackProvider } from "../src/motion/MotionFeedback";
 import { NativeActivitySync } from "../src/playback/NativeActivitySync";
 import { OcrReviewProvider } from "../src/documents/OcrReviewProvider";
+import { report_crash } from "../src/crashReporting";
 import { AccountDataProvider } from "../src/storage/AccountDataProvider";
 import { take_feedback_destination } from "../src/feedback/feedbackNavigation";
 import { router, Stack } from "expo-router";
@@ -29,7 +31,10 @@ import { WidgetSync } from "../src/widgets/WidgetSync";
 import { useReaderFonts } from "../src/reader/readerFonts";
 import { AppErrorScreen } from "../src/components/AppErrorScreen";
 
-export function ErrorBoundary({ retry }: { retry: () => Promise<void> }) {
+export function ErrorBoundary({ retry, error }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    void report_crash(error, "screen");
+  }, [error]);
   return <AppErrorScreen retry={retry} />;
 }
 
@@ -201,6 +206,7 @@ export default function RootLayout() {
                       <AccountDataProvider>
                         <ActivityProvider>
                           <ThemedStack />
+                          <UpdateNotice />
                         </ActivityProvider>
                       </AccountDataProvider>
                     </AiConsentProvider>

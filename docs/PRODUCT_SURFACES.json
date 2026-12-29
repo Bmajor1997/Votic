@@ -113,6 +113,7 @@
         "endpoint:/api/transcribe-question",
         "endpoint:/api/voice-question-status",
         "screen:/ai-usage",
+        "table:ai_controls",
         "table:ai_reports",
         "table:ai_usage"
       ]
@@ -192,6 +193,7 @@
       "reason": "Tools for the administrator and optional failure counts, not part of reading. code_checks tests check who may use them.",
       "surfaces": [
         "endpoint:/api/admin/feedback/details",
+        "endpoint:/api/admin/feedback/ai",
         "endpoint:/api/admin/feedback/list",
         "endpoint:/api/admin/feedback/mutate",
         "endpoint:/api/client-event",

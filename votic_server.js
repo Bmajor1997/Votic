@@ -1,7 +1,9 @@
+import { build_policy } from "./build_policy.js";
 import { beta_access_config } from "./app_parts/beta_access.js";
 import { founder_offer_config, founder_offer_for, is_founder_product } from "./app_parts/founder_offer.js";
 import { create_credit_wallet, authorized_revenuecat_webhook } from "./app_parts/credit_wallet.js";
 import { subscription_tiers, verified_tier, upgrade_options, top_tier } from "./app_parts/subscription_tiers.js";
+import { watch_failures } from "./crash_events.js";
 import { NOT_TEXT_ERROR, TEXT_ENCODING_ERROR } from "./apps/mobile/src/documents/textEncoding.js";
 import { FeedbackError } from "./app_parts/feedback.js";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -134,6 +136,8 @@ export function create_votic_handler(options = {}) {
  const take_ai_call = (client) => {
    const today = new Date().toISOString().slice(0, 10);
    if (today !== ai_day) { ai_day = today; ai_calls = 0; ai_client_calls.clear(); }
+   // Asked first, so a call refused while the owner has AI off doesn't use up the day's calls.
+   try { usage_store.controls?.require_open(0); } catch (error) { if (error?.code === "AI_PAUSED") return error.message; throw error; }
    const client_calls = ai_client_calls.get(client) || 0;
    if (client_calls >= config.ai_client_daily_limit) return AI_CLIENT_LIMIT_MESSAGE;
    if (ai_calls >= config.ai_daily_limit) { logger.warn?.("Votic AI daily limit reached"); return AI_LIMIT_MESSAGE; }
@@ -190,7 +194,25 @@ export function create_votic_handler(options = {}) {
       if (typeof body?.id !== "string") throw new HttpError(400, "Choose a feedback group.");
       send_json(response, 200, feedback.details(body.id, body.page ?? 0));
     } else if (path === "/api/admin/feedback/mutate") send_json(response, 200, feedback.mutate(body));
+    else if (path === "/api/admin/feedback/ai") {
+      // The AI switch and today's spending. `on` changes the switch; leaving it out only reads.
+      if (body?.on !== undefined && typeof body.on !== "boolean") throw new HttpError(400, "Choose on or off.");
+      if (typeof body?.on === "boolean") usage_store.controls.set_on(body.on);
+      send_json(response, 200, usage_store.controls.status(usage_store.limits.global_cost));
+    }
     else throw new HttpError(404, "Not found.");
+ };
+ const handle_answer_report = async (read_report, identity, ai_client, client) => {
+    if (!identity?.uid) throw new HttpError(401, "Sign in to report an answer.");
+    if (env.NODE_ENV === "production" && (!env.VOTIC_AI_USAGE_DB || env.VOTIC_AI_USAGE_DB === ":memory:"))
+      throw new HttpError(503, "Answer reporting is temporarily unavailable. Please try again later.");
+    rate_limit(`${ai_client}:reports`, 5);
+    rate_limit(`${client}:reports`, 20);
+    const report = validate_answer_report(await read_report());
+    // Apps from before the dashboard kept these reports send no reference; their reports stay in the older queue.
+    if (report.requestId === undefined)
+      return { id: usage_store.record_report({ user_id: identity.uid, reason: report.reason, answer: report.answer.trim() }) };
+    return usage_store.feedback.create(identity.uid, answer_report_feedback(report));
  };
  const handle_subscription_options = async (request, response, identity, ai_client) => {
     if (!identity?.uid || !sign_in_verified) throw new HttpError(401, "Sign in to view subscription options.");
@@ -367,19 +389,7 @@ export function create_votic_handler(options = {}) {
    }
    if (is_feedback_path(path)) { await handle_feedback(request, response, path, identity, ai_client, client); return; }
    if (request.method === "POST" && path === "/api/report-answer") {
-    if (!identity?.uid) throw new HttpError(401, "Sign in to report an answer.");
-    if (env.NODE_ENV === "production" && (!env.VOTIC_AI_USAGE_DB || env.VOTIC_AI_USAGE_DB === ":memory:"))
-      throw new HttpError(503, "Answer reporting is temporarily unavailable. Please try again later.");
-    rate_limit(`${ai_client}:reports`, 5);
-    rate_limit(`${client}:reports`, 20);
-    const report = await read_json_body(request, 40_000, config.body_timeout_ms);
-    if (!report || typeof report !== "object" || Array.isArray(report) ||
-        Object.keys(report).some((key) => !["reason", "answer", "consent"].includes(key)) ||
-        !["harmful", "offensive", "inaccurate", "other"].includes(report.reason) ||
-        typeof report.answer !== "string" || !report.answer.trim() || report.answer.length > 8000 || report.consent !== true)
-      throw new HttpError(400, "Choose a reason and consent to share this answer for review.");
-    const id = usage_store.record_report({ user_id: identity.uid, reason: report.reason, answer: report.answer.trim() });
-    send_json(response, 201, { id });
+    send_json(response, 201, await handle_answer_report(() => read_json_body(request, 40_000, config.body_timeout_ms), identity, ai_client, client));
     return;
    }
    if (request.method === "POST" && path === "/api/client-event") {
@@ -444,7 +454,7 @@ export function create_votic_handler(options = {}) {
       }
       send_json(response, 200, { text: result, ...(picture_pages ? { picturePages: picture_pages } : {}) });
     } catch (error) {
-      if (error instanceof HttpError) throw error;
+      if (has_own_message(error)) throw error;
       throw new HttpError(400, extraction_error_message(error));
     }
     });
@@ -534,7 +544,7 @@ export function create_votic_handler(options = {}) {
         try { answer = await with_credits(plan, feature_name, credit_cost("help"), (fetch_impl) => answer_with_ai(question, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style, client: help_client })); mode = "ai"; }
         catch (error) {
           // Built-in help is free, so a used-up AI allowance still gets the built-in answer about using Votic.
-          if (error.status === 429 && error.code !== "AI_CREDITS_EXHAUSTED") throw error;
+          if (error.status === 429 && !["AI_CREDITS_EXHAUSTED", "AI_PAUSED"].includes(error.code)) throw error;
           if (error.status !== 429) logger.warn?.("Votic AI help unavailable; using built-in guidance", ai_failure_reason(error));
         }
       }
@@ -565,8 +575,14 @@ export function create_votic_handler(options = {}) {
     send_request_error(request, response, error, logger);
   }
  };
- handler.close = () => { if (!options.usageStore) usage_store.close(); if (!options.creditWallet) credit_wallet?.close(); };
- return handler;
+ const observe_status = watch_failures(env);
+ // Counts failed responses for the crash reports; the request itself is handled exactly as before.
+ const observed_handler = (request, response) => {
+  response.once("finish", () => observe_status(response.statusCode));
+  return handler(request, response);
+ };
+ observed_handler.close = () => { if (!options.usageStore) usage_store.close(); if (!options.creditWallet) credit_wallet?.close(); };
+ return observed_handler;
 }
 /** 401 that says whether signing in (again) will help: no credential at all, or one that is expired or invalid. */
 function auth_error(request) {
@@ -576,6 +592,29 @@ function auth_error(request) {
     : new HttpError(401, "Sign in to continue.");
   error.code = presented ? "AUTH_EXPIRED" : "AUTH_REQUIRED";
   return error;
+}
+const ANSWER_REPORT_REASONS = { harmful: "Unsafe advice", offensive: "Offensive or harmful", inaccurate: "Wrong or misleading", other: "Something else" };
+const ANSWER_REPORT_FIELDS = ["reason", "answer", "consent", "note", "appVersion", "requestId"];
+const valid_report_details = ({ note, appVersion }) => typeof note === "string" && note.length <= 1000 &&
+  typeof appVersion === "string" && /^[0-9a-zA-Z._-]{1,40}$/.test(appVersion);
+function validate_answer_report(report) {
+  if (!report || typeof report !== "object" || Array.isArray(report) ||
+      Object.keys(report).some((key) => !ANSWER_REPORT_FIELDS.includes(key)) ||
+      typeof report.reason !== "string" || !Object.hasOwn(ANSWER_REPORT_REASONS, report.reason) ||
+      typeof report.answer !== "string" || !report.answer.trim() || report.answer.length > 8000 || report.consent !== true)
+    throw new HttpError(400, "Choose a reason and consent to share this answer for review.");
+  if (report.requestId !== undefined && !valid_report_details(report))
+    throw new HttpError(400, "Check your report and try again.");
+  return report;
+}
+/** An answer report as private dashboard feedback. An answer can hold characters the dashboard refuses, so they go. */
+function answer_report_feedback(report) {
+  const answer = report.answer.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, "").trim();
+  return {
+    category: "bug", requestId: report.requestId, title: "AI content report: " + ANSWER_REPORT_REASONS[report.reason],
+    description: answer.slice(0, 5000), steps: answer.slice(5000),
+    actual: report.note, expected: "App version: " + report.appVersion,
+  };
 }
 function require_feedback_access(identity, env, admins, admin, sign_in_verified) {
   if (!sign_in_verified) {
@@ -602,6 +641,7 @@ async function serve_public_file(request,response,path,env,options) {
     send_json(response, 200, { apiKey: env.FIREBASE_WEB_API_KEY || "", clientKey: env.VOTIC_FEEDBACK_WEB_CLIENT_KEY || "" }, { "Cache-Control": "no-store" });
     return;
    }
+   if (path === "/mobile-builds") return send_json(response, 200, build_policy(env.MOBILE_BUILD_POLICY), { "Cache-Control": "no-store" });
    const public_file = public_files.get(path);
    if (!public_file) throw new HttpError(404, "Not found.");
    const [relative, type] = public_file, body = await (options.readPublicFile || readFile)(resolve(root, relative));
@@ -711,6 +751,8 @@ async function read_json_body(request, limit, timeout_ms) {
 function safe_request_path(request) { try { return decodeURIComponent(new URL(request.url, "http://localhost").pathname); } catch { throw new HttpError(400, "The request URL is malformed."); } }
 function set_security_headers(response, extra = {}) { for (const [key, value] of Object.entries({ ...security_headers, ...extra })) response.setHeader(key, value); }
 function send_json(response, status, body, headers = {}) { if (response.destroyed || response.writableEnded) return; set_security_headers(response, { "Content-Type": "application/json; charset=utf-8", ...headers }); response.writeHead(status).end(JSON.stringify(body)); }
+/** A refusal that already explains itself, such as an AI limit, so it must not be reported as a damaged file. */
+const has_own_message = (error) => error instanceof HttpError || error instanceof AiLimitError;
 function send_error(response, error, logger) { const known = error instanceof HttpError || error instanceof AiLimitError || error instanceof PremiumVerificationError || error instanceof AccountDeletionError || error instanceof FeedbackError; if (!known) logger.error?.("Unexpected Votic request failure", { name: error?.name }); send_json(response, known ? error.status : 500, { error: known ? error.message : "Votic could not complete that request.", ...(error instanceof AiLimitError && ["AI_MONTHLY_ALLOWANCE", "AI_CREDITS_EXHAUSTED", "FREE_SUMMARIES_EXHAUSTED", "FREE_SCANS_EXHAUSTED"].includes(error.code) ? { code: error.code, resetsAt: error.resetsAt } : {}), ...(["ACCOUNT_DELETED", "REAUTH_REQUIRED", "AUTH_REQUIRED", "AUTH_EXPIRED", "AUTH_UNAVAILABLE", "FREE_PDF_PLUS_REQUIRED"].includes(error.code) ? { code: error.code } : {}) }, known ? error.headers : {}); }
 function require_content_type(request, expected) { const actual = String(request.headers["content-type"] || "").split(";", 1)[0].trim().toLowerCase(); if (actual !== expected) throw new HttpError(415, `Content-Type must be ${expected}.`); }
 function safe_filename(request) { const encoded = request.headers["x-votic-filename"]; if (typeof encoded !== "string" || encoded.length > 1000) throw new HttpError(400, "A document filename is required."); let name; try { name = decodeURIComponent(encoded); } catch { throw new HttpError(400, "The document filename is malformed."); } name = name.split(/[\\/]/).at(-1); if (!name || !/\.(pdf|docx|pptx|ppt|epub|rtf|odt|html|htm)$/i.test(name)) throw new HttpError(415, "Choose a PDF, DOCX, PPTX, PPT, EPUB, RTF, ODT, or HTML document."); return name; }

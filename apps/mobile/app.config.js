@@ -20,6 +20,7 @@ module.exports = ({ config }) => {
     plugins: [
       ...(config.plugins ?? []),
       "./plugins/withUploadSigning",
+      "./plugins/withCrashSymbols",
       ...(iosUrlScheme ? [["@react-native-google-signin/google-signin", { iosUrlScheme }]] : []),
     ],
   };

@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  can_report_crash,
   set_diagnostic_owner,
   set_diagnostic_consent,
   record_screen_failure,
@@ -36,4 +37,17 @@ it("disabling diagnostics removes pending counters and retains other account dat
   await flush_diagnostics("a");
   expect(send_client_diagnostic).not.toHaveBeenCalled();
   expect(await AsyncStorage.getItem("unrelated")).toBe("keep");
+});
+
+it("never expands an old counts-only choice or carries crash consent across accounts", async () => {
+  set_diagnostic_owner("a");
+  await set_diagnostic_consent("a", true);
+  expect(await can_report_crash()).toBe(false);
+  await set_diagnostic_consent("a", true, true);
+  expect(await can_report_crash()).toBe(true);
+  set_diagnostic_owner("b");
+  expect(await can_report_crash()).toBe(false);
+  set_diagnostic_owner("a");
+  await set_diagnostic_consent("a", false);
+  expect(await can_report_crash()).toBe(false);
 });

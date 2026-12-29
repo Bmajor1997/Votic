@@ -182,13 +182,22 @@ export async function extract_document(
   return result.text;
 }
 
-export async function report_ai_answer(answer: string, reason: string): Promise<void> {
+export async function report_ai_answer(
+  answer: string,
+  reason: string,
+  details?: { note: string; requestId: string },
+): Promise<void> {
   const response = await api_fetch(
     "/api/report-answer",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer: answer.slice(0, 8000), reason, consent: true }),
+      body: JSON.stringify({
+        answer: answer.slice(0, 8000),
+        reason,
+        consent: true,
+        ...(details ? { ...details, appVersion: Constants.expoConfig?.version ?? "unknown" } : {}),
+      }),
     },
     API_TIMEOUT_MS,
     undefined,

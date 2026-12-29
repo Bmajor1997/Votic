@@ -42,6 +42,7 @@ Responses Write is needed for text/image calls. The initial model is `gpt-6-luna
 | `VOTIC_AI_MONTHLY_TOKENS` | 2,000,000 | Input plus output allowance per verified account per UTC calendar month |
 | `VOTIC_AI_USER_MONTHLY_BUDGET_USD` | 5 | Estimated cost cap per account per UTC month |
 | `VOTIC_AI_MONTHLY_BUDGET_USD` | 100 | Estimated cost cap across all users per UTC month |
+| `VOTIC_AI_DAILY_BUDGET_USD` | 10 | Estimated cost cap across all users per UTC day |
 | `VOTIC_AI_CLIENT_DAILY_LIMIT` / `VOTIC_AI_DAILY_LIMIT` | 100 / 1,000 | Per-account / global paid attempts per UTC day |
 | `VOTIC_AI_USER_RATE_LIMIT` | 20 | Paid attempts per account per rolling minute, across features |
 | `VOTIC_AI_USER_CONCURRENCY` | 2 | Pending calls per account, across features |
@@ -66,7 +67,11 @@ PDF extraction checks each page for scanned content: a page with nearly no selec
 
 Ask Votic answers, Catch Me Up and conversation summaries have an in-app **Report** action. Users select a reason and explicitly consent to send up to 8,000 characters of the selected answer. Reports include the verified account identifier; no question, conversation history or document attachment is sent. An answer can itself quote document content. `POST /api/report-answer` requires sign-in, validates an exact schema, and is rate limited independently of paid AI. Reporting does not require Premium and does not call an AI provider.
 
-Reports are stored in the private ledger's separate `ai_reports` table. Production reporting refuses to acknowledge a report without persistent storage configured. There is no public report-reading API. On the backend host, use the existing private ledger environment:
+Reports from current apps go to the private feedback dashboard (`/admin/feedback`) as "AI content report" items. Unsafe and offensive ones lead the list until they are resolved. Review them there and mark each one Resolved. The dashboard also turns AI off and on.
+
+Reports from older apps, which send no request reference, stay in the `ai_reports` table and are reviewed with the commands below. `security/ops-check.js` counts both kinds: it alerts at 100 open reports, when one has been open more than seven days, and when storage is 80% full. Both kinds are deleted after 30 days, reviewed or not.
+
+Production reporting refuses to acknowledge a report without persistent storage configured. There is no public report-reading API. On the backend host, use the existing private ledger environment:
 
 ```sh
 node --env-file=.env.backend.local security/review-ai-reports.js
