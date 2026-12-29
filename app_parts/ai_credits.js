@@ -123,6 +123,11 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
     try { db.exec("ALTER TABLE credit_periods ADD COLUMN is_free INTEGER"); }
     catch (error) { if (!db.prepare("PRAGMA table_info(credit_periods)").all().some(column => column.name === "is_free")) throw error; }
   }
+  if (!db.prepare("PRAGMA table_info(credit_charges)").all().some(column => column.name === "retry_key")) {
+    try { db.exec("ALTER TABLE credit_charges ADD COLUMN retry_key TEXT"); }
+    catch (error) { if (!db.prepare("PRAGMA table_info(credit_charges)").all().some(column => column.name === "retry_key")) throw error; }
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS credit_charges_retry ON credit_charges(uid,retry_key) WHERE retry_key IS NOT NULL AND status IN ('reserved','charged')");
   const transaction = (work) => {
     db.exec("BEGIN IMMEDIATE");
     try { const result = work(); db.exec("COMMIT"); return result; }
@@ -177,7 +182,7 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
      * Holds the cost before any AI work. Monthly credits are used first (they expire at renewal); purchased
      * credits cover the rest. One request_id is held at most once. Throws when the person cannot afford it.
      */
-    reserve({ uid, request_id, feature, credits, period, freeLimit = null }) {
+    reserve({ uid, request_id, feature, credits, period, freeLimit = null, retry_key = null }) {
       if (!Number.isSafeInteger(credits) || credits <= 0) throw new Error("Invalid credit cost.");
       return transaction(() => {
         const existing = db.prepare("SELECT * FROM credit_charges WHERE request_id=?").get(request_id);
@@ -186,6 +191,11 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
           return { request_id, status: existing.status };
         }
         release_stale(uid);
+        if (retry_key) {
+          const previous = db.prepare("SELECT status FROM credit_charges WHERE uid=? AND retry_key=? AND status IN ('reserved','charged')").get(uid, retry_key);
+          if (previous?.status === "charged") return { request_id, status: "charged" };
+          if (previous) throw new AiLimitError("This answer is still being prepared. Try again shortly.", "AI_REQUEST_PENDING");
+        }
         if (freeLimit) {
           const cycle = calendar_month(now().getTime());
           const count = db.prepare(`SELECT COUNT(*) AS n FROM credit_charges WHERE uid=? AND created_at>=? AND created_at<? AND status IN ('reserved','charged') AND feature IN (SELECT value FROM json_each(?))`)
@@ -202,8 +212,8 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
         }
         const at = now().toISOString();
         if (from_purchased) db.prepare("INSERT INTO credit_spends(request_id,uid,credits,created_at) VALUES(?,?,?,?)").run(request_id, uid, from_purchased, at);
-        db.prepare("INSERT INTO credit_charges(request_id,uid,feature,period_start,subscription_credits,purchased_credits,status,created_at) VALUES(?,?,?,?,?,?,'reserved',?)")
-          .run(request_id, uid, feature, period.start, from_monthly, from_purchased, at);
+        db.prepare("INSERT INTO credit_charges(request_id,uid,feature,period_start,subscription_credits,purchased_credits,status,created_at,retry_key) VALUES(?,?,?,?,?,?,'reserved',?,?)")
+          .run(request_id, uid, feature, period.start, from_monthly, from_purchased, at, retry_key);
         return { request_id, status: "reserved" };
       });
     },

@@ -37,7 +37,13 @@ export function update_offer(raw: unknown, platform: string, installed: string |
  */
 export function next_offer(shown: Offer | null, checked: Offer | null | undefined): Offer | null {
   if (checked === undefined) return shown?.required ? null : shown;
-  if (shown && checked && shown.required === checked.required && shown.version === checked.version)
+  if (
+    shown &&
+    checked &&
+    shown.required === checked.required &&
+    shown.version === checked.version &&
+    shown.store === checked.store
+  )
     return shown;
   return checked;
 }

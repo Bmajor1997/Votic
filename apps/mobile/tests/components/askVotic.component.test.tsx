@@ -8,6 +8,11 @@ import { ask_votic, VoticAnswer } from "../../src/api/voticApi";
 import { router } from "expo-router";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
+jest.mock("expo-crypto", () => ({
+  ...jest.requireActual<typeof import("expo-crypto")>("expo-crypto"),
+  randomUUID: jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID,
+}));
+
 jest.mock("../../src/api/voticApi", () => ({ ask_votic: jest.fn() }));
 jest.mock("expo-speech", () => ({ speak: jest.fn(), stop: jest.fn(async () => {}) }));
 const askVoticMock = jest.mocked(ask_votic);
@@ -41,13 +46,22 @@ describe("Ask Votic retry", () => {
 
     let answer!: (value: VoticAnswer) => void;
     askVoticMock.mockReturnValueOnce(new Promise<VoticAnswer>((resolve) => (answer = resolve)));
+    const original = askVoticMock.mock.calls.at(-1);
     await fireEvent.press(screen.getByRole("button", { name: "Retry question" }));
+    expect(askVoticMock.mock.calls.at(-1)).toEqual(original);
 
     // While the retry is in flight it says so, and can't be pressed again.
     expect(screen.getByText("Trying again…")).toBeTruthy();
     expect(screen.getByLabelText("Votic is thinking")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry question", disabled: true })).toBeTruthy();
-    expect(askVoticMock).toHaveBeenLastCalledWith("What is ATP?", undefined, [], "adaptive");
+    expect(askVoticMock).toHaveBeenLastCalledWith(
+      "What is ATP?",
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
 
     await act(async () =>
       answer({ answer: "ATP stores energy.", mode: "ai", sectionIndex: null, sectionTitle: null }),

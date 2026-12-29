@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { can_submit_question } from "../src/voice/questionSubmission";
 import { UsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { Ionicons } from "@expo/vector-icons";
@@ -138,6 +139,11 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const inputRef = useRef<TextInput>(null);
   useWebAutoGrow(inputRef, question, INPUT_MIN_HEIGHT, INPUT_MAX_HEIGHT);
   const lastQuestion = useRef("");
+  const ask_attempt = useRef<{
+    request: ReturnType<typeof prepare_ask_request>;
+    style: typeof explanationStyle;
+    id: string;
+  } | null>(null);
   const [flight, setFlight] = useState<PromptFlight | null>(null);
   const rootRef = useRef<View>(null);
   const composerTargetRef = useRef<View>(null);
@@ -154,6 +160,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     contextKeyRef.current = contextKey;
     generation.current += 1;
     lastQuestion.current = "";
+    ask_attempt.current = null;
     setMessages([]);
     setQuestion(initialQuestion);
     setVoicePhase("idle");
@@ -269,11 +276,21 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
       setError(MISSING_NOTES_MESSAGE);
       return;
     }
-    if (!retry) setError("");
+    if (!retry) {
+      setError("");
+      ask_attempt.current = null;
+    }
     setSending(true);
     try {
-      const request = prepare_ask_request(askContext, clean, messages);
-      const answer = await ask_votic(clean, request.document, request.history, explanationStyle);
+      const attempt = (retry && ask_attempt.current) || {
+        request: prepare_ask_request(askContext, clean, messages),
+        style: explanationStyle,
+        id: randomUUID(),
+      };
+      ask_attempt.current = attempt;
+      const { request, style, id } = attempt;
+      const answer = await ask_votic(clean, request.document, request.history, style, "ask-votic", id);
+      if (ask_attempt.current === attempt) ask_attempt.current = null;
       const grounded = answered_from_context(request, answer);
       const { link, sectionTitle } = answer_passage(
         answer_link(request, answer.sectionIndex),

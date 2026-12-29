@@ -282,3 +282,28 @@ test("concurrent Free summaries cannot exceed five reservations", async () => {
     assert.equal((await ai_usage(post)).body.monthly.used, 10);
   });
 });
+
+test("retrying a completed Ask Votic request after restart uses the original credit charge", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "votic-ask-retry-"));
+  const path = join(folder, "usage.sqlite");
+  const input = { question: "What changed?", document, requestId: "385f132e-8dc1-4b88-aa08-48c586d508d3" };
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const store = create_usage_store(base_env, { path });
+      try {
+        await with_server({ store, ai: async () => provider(document_answer) }, async ({ post }) => {
+          const reply = await post("/api/help", input);
+          assert.equal(reply.status, 200);
+          if (attempt === 0) await reply.arrayBuffer(); // The first result is lost to the caller.
+          else assert.equal((await reply.json()).answer, "They improved.");
+          assert.equal((await ai_usage(post)).body.monthly.used, 1);
+          if (attempt === 1) {
+            const next = await post("/api/help", { ...input, requestId: "c87b65f9-aae1-4390-a5d3-320c15a615b8" });
+            assert.equal(next.status, 200);
+            assert.equal((await ai_usage(post)).body.monthly.used, 2);
+          }
+        });
+      } finally { store.close(); }
+    }
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});

@@ -63,11 +63,12 @@ export function UpdateNotice() {
       listener.remove();
     };
   }, []);
+  const optional_version = offer && !offer.required ? offer.version : null;
   useEffect(() => {
     let live = true;
     // Only offer a nonmodal reminder on a settings landing page, never in an editor.
-    if (offer && !offer.required && path === "/settings") {
-      const key = "update-reminder:" + Platform.OS + ":" + offer.version;
+    if (optional_version !== null && path === "/settings") {
+      const key = "update-reminder:" + Platform.OS + ":" + optional_version;
       void AsyncStorage.getItem(key)
         .then(async (last) => {
           if (!live) return;
@@ -82,9 +83,9 @@ export function UpdateNotice() {
     }
     return () => {
       live = false;
-      if (offer && !offer.required) set_remind(false);
+      if (optional_version !== null) set_remind(false);
     };
-  }, [offer, path]);
+  }, [optional_version, path]);
   if (!offer || (!offer.required && (!remind || path !== "/settings"))) return null;
   function focus_heading() {
     const id = findNodeHandle(heading.current);

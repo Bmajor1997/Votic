@@ -348,21 +348,21 @@ export function create_votic_handler(options = {}) {
     * One AI operation, paid for in credits: held before any provider call, charged only when the result reaches the
     * person, and given back otherwise. Provider token and dollar safeguards still apply underneath.
     */
-   const with_credits = async (plan, feature, price, operation) => {
+   const with_credits = async (plan, feature, price, operation, retry_key = null) => {
     if (!plan?.period) return operation(paid_fetch(feature, plan?.tier ?? null));
     const request_id = randomUUID(), credits = usage_store.credits;
     const summaryFeatures = ["summary", "catch-me-up", "document-review"];
     const freeLimit = plan.free && (summaryFeatures.includes(feature)
       ? { features: summaryFeatures, maximum: 5, code: "FREE_SUMMARIES_EXHAUSTED", message: "You've used your five Free summaries this month." }
       : feature === "scan-ocr" ? { features: ["scan-ocr"], maximum: FREE_SCAN_PAGES, code: "FREE_SCANS_EXHAUSTED", message: "You've used your three Free camera scan pages this month." } : null);
-    credits.reserve({ uid: plan.uid, request_id, feature, credits: price, period: plan.period, freeLimit });
+    const hold = credits.reserve({ uid: plan.uid, request_id, feature, credits: price, period: plan.period, freeLimit, retry_key });
     try {
       // An explicitly configured plan keeps its own safeguards; otherwise they follow the credits spent.
       const safeguards = plan.tier ?? credits.safeguards(plan.uid, usage_store.defaultLimits);
       const result = await operation(paid_fetch(feature, safeguards));
       if (request.aborted || response.destroyed || response.writableEnded)
         throw new HttpError(499, "The request was canceled.");
-      credits.charge(request_id);
+      if (hold.status === "reserved") credits.charge(request_id);
       return result;
     } catch (error) { credits.release(request_id); throw error; }
    };
@@ -524,7 +524,7 @@ export function create_votic_handler(options = {}) {
    }
    if (request.method === "POST" && path === "/api/help") {
       rate_limit(`${client}:help`, config.help_rate_limit);
-      const { question, document, history, explanationStyle, feature, client: app } = await read_json_body(request, config.max_json_bytes, config.body_timeout_ms);
+      const { question, document, history, explanationStyle, feature, client: app, requestId } = await read_json_body(request, config.max_json_bytes, config.body_timeout_ms);
       if (feature != null && !["ask-votic", "catch-me-up", "summary"].includes(feature)) throw new HttpError(400, "Invalid AI feature.");
       // The phone app gets help about the phone app; anything else (the web prototype, older apps) keeps the web guide.
       const help_client = app === "mobile" ? "mobile" : "web";
@@ -532,16 +532,21 @@ export function create_votic_handler(options = {}) {
       if (typeof question !== "string" || !question.trim() || question.length > 1000) throw new HttpError(400, "Type a shorter question about using Votic.");
       const safe_history = validate_help_history(history);
       const style = validate_explanation_style(explanationStyle);
+      if (requestId !== undefined && (typeof requestId !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)))
+        throw new HttpError(400, "Invalid question reference.");
+      const safe_document = document ? validate_review_document(document, { too_long_message: HELP_DOCUMENT_TOO_LONG, preserve_section_indexes: true }) : null;
+      // Bind a retry to the exact input. The durable credit ledger never stores the question or answer.
+      const retry_key = requestId && createHash("sha256")
+        .update(JSON.stringify([requestId, feature_name, help_client, question, safe_document, safe_history, style])).digest("hex");
       let answer = local_help_answer(question, help_client), mode = "built-in", sectionIndex = null, sectionTitle = null, quote = null;
-      if (document) {
-        const safe_document = validate_review_document(document, { too_long_message: HELP_DOCUMENT_TOO_LONG, preserve_section_indexes: true });
+      if (safe_document) {
         const limit_message = env.OPENAI_API_KEY ? take_ai_call(ai_client) : null;
         if (!env.OPENAI_API_KEY) answer = "Answers about this document are temporarily unavailable. I can still help you use Votic without sending the document.";
         else if (limit_message) answer = `${limit_message} Your document remains open, and I can still help with Votic’s controls.`;
-        else try { ({ answer, sectionIndex, sectionTitle, quote } = await with_credits(plan, feature_name, credit_cost(feature_name, Buffer.byteLength(JSON.stringify({ question, document: safe_document, history: safe_history }), "utf8")), (fetch_impl) => answer_document_question(question, safe_document, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style }))); mode = "document-ai"; }
+        else try { ({ answer, sectionIndex, sectionTitle, quote } = await with_credits(plan, feature_name, credit_cost(feature_name, Buffer.byteLength(JSON.stringify({ question, document: safe_document, history: safe_history }), "utf8")), (fetch_impl) => answer_document_question(question, safe_document, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style }), retry_key)); mode = "document-ai"; }
         catch (error) { if (error.status === 429) throw error; logger.warn?.("Votic document help unavailable; using built-in guidance", ai_failure_reason(error)); answer = "I could not answer from this document right now. Your document remains open, and I can still help with Votic’s controls."; }
       } else if (env.OPENAI_API_KEY && !take_ai_call(ai_client)) {
-        try { answer = await with_credits(plan, feature_name, credit_cost("help"), (fetch_impl) => answer_with_ai(question, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style, client: help_client })); mode = "ai"; }
+        try { answer = await with_credits(plan, feature_name, credit_cost("help"), (fetch_impl) => answer_with_ai(question, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style, client: help_client }), retry_key); mode = "ai"; }
         catch (error) {
           // Built-in help is free, so a used-up AI allowance still gets the built-in answer about using Votic.
           if (error.status === 429 && !["AI_CREDITS_EXHAUSTED", "AI_PAUSED"].includes(error.code)) throw error;

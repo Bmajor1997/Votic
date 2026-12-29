@@ -25,6 +25,11 @@ import {
 } from "../../src/components/KeyboardDictationButton";
 import { AppProviders, render_with_providers, test_document } from "../renderWithProviders";
 
+jest.mock("expo-crypto", () => ({
+  ...jest.requireActual<typeof import("expo-crypto")>("expo-crypto"),
+  randomUUID: jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID,
+}));
+
 jest.mock("expo-speech", () => ({
   speak: jest.fn(),
   stop: jest.fn(async () => {}),
@@ -129,7 +134,14 @@ describe("Ask Votic recording composer", () => {
     await act(async () => jest.advanceTimersByTime(40));
     await fireEvent.press(screen.getByRole("button", { name: "Enable Reduce Motion" }));
     // The words land at once, and the question goes.
-    expect(ask_votic).toHaveBeenCalledWith("One two three four.", undefined, [], "adaptive");
+    expect(ask_votic).toHaveBeenCalledWith(
+      "One two three four.",
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
     expect(screen.getByLabelText("Ask Votic a question").props.editable).toBe(true);
   });
 
@@ -156,7 +168,14 @@ describe("Ask Votic recording composer", () => {
     await act(async () => jest.advanceTimersByTime(80));
     expect(screen.getByText("First, word.\n\n")).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(400));
-    expect(ask_votic).toHaveBeenCalledWith(transcript, undefined, [], "adaptive");
+    expect(ask_votic).toHaveBeenCalledWith(
+      transcript,
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
   });
 
   it("keeps the Reader's question box to one line while a spoken question appears, then sends it", async () => {
@@ -249,7 +268,14 @@ describe("Ask Votic recording composer", () => {
     });
     await act(async () => resolve("Explain photosynthesis"));
     expect(screen.queryByTestId("voice-listening-still", { includeHiddenElements: true })).toBeNull();
-    expect(ask_votic).toHaveBeenCalledWith("Explain photosynthesis", undefined, [], "adaptive");
+    expect(ask_votic).toHaveBeenCalledWith(
+      "Explain photosynthesis",
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
   });
 
   it("swaps the mic for an active send arrow as soon as there is text, and back when it's cleared", async () => {
@@ -446,7 +472,14 @@ describe("Ask Votic recording composer", () => {
     await act(async () => jest.advanceTimersByTime(60000));
     expect(stream.stop).toHaveBeenCalledTimes(1);
     expect(transcribe_voice_question).toHaveBeenCalledTimes(1);
-    expect(ask_votic).toHaveBeenCalledWith("A bounded recording", undefined, [], "adaptive");
+    expect(ask_votic).toHaveBeenCalledWith(
+      "A bounded recording",
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
   });
 
   it("releases the microphone when leaving the screen", async () => {
@@ -485,7 +518,14 @@ describe("Ask Votic recording composer", () => {
     expect(stream.start).toHaveBeenCalledTimes(1);
     expect(jest.mocked(transcribe_voice_question).mock.calls[1][0]).toBe(firstAudio);
     // Retry finishes the job: the edited words and the transcript go together.
-    expect(ask_votic).toHaveBeenCalledWith("Explain the main point", undefined, [], "adaptive");
+    expect(ask_votic).toHaveBeenCalledWith(
+      "Explain the main point",
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
   });
 
   it("cancels a pending transcription, aborts its request, and ignores its late result", async () => {
@@ -774,7 +814,14 @@ describe("Ask Votic recording composer", () => {
     await buffer(quiet, 0.8);
     await act(async () => jest.advanceTimersByTime(1600));
     expect(transcribe_voice_question).toHaveBeenCalledTimes(1);
-    expect(ask_votic).toHaveBeenCalledWith("Hands free", undefined, [], "adaptive");
+    expect(ask_votic).toHaveBeenCalledWith(
+      "Hands free",
+      undefined,
+      [],
+      "adaptive",
+      "ask-votic",
+      expect.any(String),
+    );
   });
 });
 

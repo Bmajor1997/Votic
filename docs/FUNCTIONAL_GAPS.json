@@ -196,5 +196,33 @@
     "status": "resolved",
     "issue": null,
     "resolution": "react-native-screens is 4.28.0, which keeps the listener alive. The signed-in Android journeys open the app about 30 times in each run and fail on any crash."
+  },
+  {
+    "id": "VOTIC-01",
+    "capability": "VOTIC-ASK-001",
+    "classification": "confirmed defect",
+    "severity": "P1",
+    "evidence": "code_checks/ai_usage_api.test.js",
+    "journey": "Retry a question",
+    "impact": "Retrying an answered question whose acknowledgment was lost charged again.",
+    "reproduce": "Lose the first result and retry the same question.",
+    "correction": "Reuse the durable credit charge for the same account and question attempt.",
+    "status": "resolved",
+    "issue": null,
+    "resolution": "Covered by the corresponding regression test."
+  },
+  {
+    "id": "VOTIC-02",
+    "capability": "VOTIC-UPDATE-001",
+    "classification": "confirmed defect",
+    "severity": "P1",
+    "evidence": "apps/mobile/tests/components/updateNotice.component.test.tsx",
+    "journey": "Use a corrected store link",
+    "impact": "The required update still opened the previous App Store listing.",
+    "reproduce": "Correct the store link for the same build and resume the app.",
+    "correction": "Refresh the offer when its store URL changes.",
+    "status": "resolved",
+    "issue": null,
+    "resolution": "Covered by the corresponding regression test."
   }
 ]
