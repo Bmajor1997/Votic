@@ -192,6 +192,18 @@ export function create_votic_handler(options = {}) {
     } else if (path === "/api/admin/feedback/mutate") send_json(response, 200, feedback.mutate(body));
     else throw new HttpError(404, "Not found.");
  };
+ const handle_answer_report = async (read_report, identity, ai_client, client) => {
+    if (!identity?.uid) throw new HttpError(401, "Sign in to report an answer.");
+    if (env.NODE_ENV === "production" && (!env.VOTIC_AI_USAGE_DB || env.VOTIC_AI_USAGE_DB === ":memory:"))
+      throw new HttpError(503, "Answer reporting is temporarily unavailable. Please try again later.");
+    rate_limit(`${ai_client}:reports`, 5);
+    rate_limit(`${client}:reports`, 20);
+    const report = validate_answer_report(await read_report());
+    // Apps from before the dashboard kept these reports send no reference; their reports stay in the older queue.
+    if (report.requestId === undefined)
+      return { id: usage_store.record_report({ user_id: identity.uid, reason: report.reason, answer: report.answer.trim() }) };
+    return usage_store.feedback.create(identity.uid, answer_report_feedback(report));
+ };
  const handle_subscription_options = async (request, response, identity, ai_client) => {
     if (!identity?.uid || !sign_in_verified) throw new HttpError(401, "Sign in to view subscription options.");
     rate_limit(`${ai_client}:subscription-options`, 10);
@@ -367,32 +379,7 @@ export function create_votic_handler(options = {}) {
    }
    if (is_feedback_path(path)) { await handle_feedback(request, response, path, identity, ai_client, client); return; }
    if (request.method === "POST" && path === "/api/report-answer") {
-    if (!identity?.uid) throw new HttpError(401, "Sign in to report an answer.");
-    if (env.NODE_ENV === "production" && (!env.VOTIC_AI_USAGE_DB || env.VOTIC_AI_USAGE_DB === ":memory:"))
-      throw new HttpError(503, "Answer reporting is temporarily unavailable. Please try again later.");
-    rate_limit(`${ai_client}:reports`, 5);
-    rate_limit(`${client}:reports`, 20);
-    const report = await read_json_body(request, 40_000, config.body_timeout_ms);
-    if (!report || typeof report !== "object" || Array.isArray(report) ||
-        Object.keys(report).some((key) => !["reason", "answer", "consent", "note", "appVersion", "requestId"].includes(key)) ||
-        !["harmful", "offensive", "inaccurate", "other"].includes(report.reason) ||
-        typeof report.answer !== "string" || !report.answer.trim() || report.answer.length > 8000 || report.consent !== true)
-      throw new HttpError(400, "Choose a reason and consent to share this answer for review.");
-    if (report.requestId !== undefined) {
-      if (typeof report.note !== "string" || report.note.length > 1000 ||
-          typeof report.appVersion !== "string" || !/^[0-9a-zA-Z._-]{1,40}$/.test(report.appVersion))
-        throw new HttpError(400, "Check your report and try again.");
-      const reasons = { harmful: "Unsafe advice", offensive: "Offensive or harmful", inaccurate: "Wrong or misleading", other: "Something else" };
-      const receipt = usage_store.feedback.create(identity.uid, {
-        category: "bug", requestId: report.requestId, title: "AI content report: " + reasons[report.reason],
-        description: report.answer.slice(0,5000), steps: report.answer.slice(5000),
-        actual: report.note, expected: "App version: " + report.appVersion
-      });
-      send_json(response, 201, receipt);
-      return;
-    }
-    const id = usage_store.record_report({ user_id: identity.uid, reason: report.reason, answer: report.answer.trim() });
-    send_json(response, 201, { id });
+    send_json(response, 201, await handle_answer_report(() => read_json_body(request, 40_000, config.body_timeout_ms), identity, ai_client, client));
     return;
    }
    if (request.method === "POST" && path === "/api/client-event") {
@@ -589,6 +576,29 @@ function auth_error(request) {
     : new HttpError(401, "Sign in to continue.");
   error.code = presented ? "AUTH_EXPIRED" : "AUTH_REQUIRED";
   return error;
+}
+const ANSWER_REPORT_REASONS = { harmful: "Unsafe advice", offensive: "Offensive or harmful", inaccurate: "Wrong or misleading", other: "Something else" };
+const ANSWER_REPORT_FIELDS = ["reason", "answer", "consent", "note", "appVersion", "requestId"];
+const valid_report_details = ({ note, appVersion }) => typeof note === "string" && note.length <= 1000 &&
+  typeof appVersion === "string" && /^[0-9a-zA-Z._-]{1,40}$/.test(appVersion);
+function validate_answer_report(report) {
+  if (!report || typeof report !== "object" || Array.isArray(report) ||
+      Object.keys(report).some((key) => !ANSWER_REPORT_FIELDS.includes(key)) ||
+      typeof report.reason !== "string" || !Object.hasOwn(ANSWER_REPORT_REASONS, report.reason) ||
+      typeof report.answer !== "string" || !report.answer.trim() || report.answer.length > 8000 || report.consent !== true)
+    throw new HttpError(400, "Choose a reason and consent to share this answer for review.");
+  if (report.requestId !== undefined && !valid_report_details(report))
+    throw new HttpError(400, "Check your report and try again.");
+  return report;
+}
+/** An answer report as private dashboard feedback. An answer can hold characters the dashboard refuses, so they go. */
+function answer_report_feedback(report) {
+  const answer = report.answer.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, "").trim();
+  return {
+    category: "bug", requestId: report.requestId, title: "AI content report: " + ANSWER_REPORT_REASONS[report.reason],
+    description: answer.slice(0, 5000), steps: answer.slice(5000),
+    actual: report.note, expected: "App version: " + report.appVersion,
+  };
 }
 function require_feedback_access(identity, env, admins, admin, sign_in_verified) {
   if (!sign_in_verified) {
