@@ -35,10 +35,19 @@ export function reminder_due(last: string | null, now: number) {
   return !last || now - Number(last) >= 7 * 86400000;
 }
 
-export async function fetch_offer(base: string, platform: string, build: string | null, signal: AbortSignal, request = fetch) {
+export async function fetch_offer(
+  base: string,
+  platform: string,
+  build: string | null,
+  signal: AbortSignal,
+  request = fetch,
+) {
   try {
     const response = await request(base.replace(/\/$/, "") + "/mobile-builds", {
-      signal, redirect: "error", cache: "no-store", credentials: "omit",
+      signal,
+      redirect: "error",
+      cache: "no-store",
+      credentials: "omit",
     });
     return response.ok ? update_offer(await response.json(), platform, build) : null;
   } catch {
