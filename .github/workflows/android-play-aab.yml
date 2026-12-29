@@ -129,6 +129,16 @@ jobs:
       - name: Show the upload certificate fingerprints (public)
         working-directory: apps/mobile/android
         run: keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -E "Owner|SHA1|SHA256"
+      - name: Remove the keystore from the runner
+        if: always()
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP/votic-upload.jks"
+      - name: Upload the App Bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: votic-play-aab-v${{ inputs.version_code }}
+          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
       - name: Prepare release source map tooling
         if: vars.EXPO_PUBLIC_CRASH_DSN != ''
         working-directory: scripts/crash-tools
@@ -149,16 +159,9 @@ jobs:
           maps="$RUNNER_TEMP/crash-maps"
           mkdir -p "$maps"
           cp generated/sourcemaps/react/release/index.android.bundle.map "$maps/"
-          cp generated/assets/react/release/index.android.bundle "$maps/"
+          # Gradle names the bundle's folder after its task, so find it, and stop unless there is exactly one.
+          bundles="$(find generated/assets -name index.android.bundle)"
+          test "$(printf '%s\n' "$bundles" | grep -c .)" = 1
+          cp "$bundles" "$maps/"
           "$cli" releases files "$RELEASE_NAME" upload-sourcemaps "$maps" --url-prefix 'app:///' --rewrite
           "$cli" debug-files upload intermediates/merged_native_libs/release
-      - name: Remove the keystore from the runner
-        if: always()
-        working-directory: .
-        run: rm -f "$RUNNER_TEMP/votic-upload.jks"
-      - name: Upload the App Bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: votic-play-aab-v${{ inputs.version_code }}
-          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
-          retention-days: 14
