@@ -297,9 +297,7 @@ export function create_votic_handler(options = {}) {
     if (typeof event.app_user_id === "string") authorize_premium.forget?.(event.app_user_id);
     send_json(response, 200, { received: true });
  };
- const observe_status = watch_failures(env);
  const handler = async (request, response) => {
-   response.once("finish", () => observe_status(response.statusCode));
   const request_started = Date.now();
   set_security_headers(response);
   try {
@@ -568,8 +566,14 @@ export function create_votic_handler(options = {}) {
     send_request_error(request, response, error, logger);
   }
  };
- handler.close = () => { if (!options.usageStore) usage_store.close(); if (!options.creditWallet) credit_wallet?.close(); };
- return handler;
+ const observe_status = watch_failures(env);
+ // Counts failed responses for the crash reports; the request itself is handled exactly as before.
+ const observed_handler = (request, response) => {
+  response.once("finish", () => observe_status(response.statusCode));
+  return handler(request, response);
+ };
+ observed_handler.close = () => { if (!options.usageStore) usage_store.close(); if (!options.creditWallet) credit_wallet?.close(); };
+ return observed_handler;
 }
 /** 401 that says whether signing in (again) will help: no credential at all, or one that is expired or invalid. */
 function auth_error(request) {
