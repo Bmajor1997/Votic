@@ -42,6 +42,7 @@ Responses Write is needed for text/image calls. The initial model is `gpt-6-luna
 | `VOTIC_AI_MONTHLY_TOKENS` | 2,000,000 | Input plus output allowance per verified account per UTC calendar month |
 | `VOTIC_AI_USER_MONTHLY_BUDGET_USD` | 5 | Estimated cost cap per account per UTC month |
 | `VOTIC_AI_MONTHLY_BUDGET_USD` | 100 | Estimated cost cap across all users per UTC month |
+| `VOTIC_AI_DAILY_BUDGET_USD` | 10 | Estimated cost cap across all users per UTC day |
 | `VOTIC_AI_CLIENT_DAILY_LIMIT` / `VOTIC_AI_DAILY_LIMIT` | 100 / 1,000 | Per-account / global paid attempts per UTC day |
 | `VOTIC_AI_USER_RATE_LIMIT` | 20 | Paid attempts per account per rolling minute, across features |
 | `VOTIC_AI_USER_CONCURRENCY` | 2 | Pending calls per account, across features |

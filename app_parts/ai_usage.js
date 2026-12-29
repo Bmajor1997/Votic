@@ -104,8 +104,8 @@ export function create_usage_store(env = {}, { now = () => new Date(), path = en
     report_rows: number_setting(env, "VOTIC_REPORT_MAX_ROWS", 10000),
     report_bytes: number_setting(env, "VOTIC_REPORT_MAX_BYTES", 50_000_000),
   };
-  // Off until a dollar amount is set; the monthly budget always applies.
-  const daily_budget = env.VOTIC_AI_DAILY_BUDGET_USD ? number_setting(env, "VOTIC_AI_DAILY_BUDGET_USD", 0) : null;
+  // The owner's limit for everyone together per UTC day. The monthly budget applies as well.
+  const daily_budget = number_setting(env, "VOTIC_AI_DAILY_BUDGET_USD", 10);
   const controls = create_ai_controls(db, { now, daily_budget, log });
   return {
     limits,
