@@ -211,9 +211,14 @@ test("answer reports survive restart and expire after 30 days", () => {
     store.close();
     store = create_usage_store({}, { path, now: () => time });
     assert.equal(store.reports()[0].id, id);
+    const feedback = { category: "bug", title: "AI content report: Unsafe advice", description: "Answer", requestId: "ai-report-12345678" };
+    store.feedback.create("account-a", feedback);
+    store.feedback.create("account-a", { ...feedback, title: "Ordinary bug", requestId: "regular-bug-12345678" });
     store.resolve_report(id);
     assert.equal(store.reports()[0].status, "reviewed");
     time = new Date(time.getTime() + 31 * 86400000);
+    store.feedback.prune();
+    assert.deepEqual(store.feedback.dashboard().bugs.map((row) => row.title), ["Ordinary bug"]);
     assert.equal(store.reports().length, 0);
   } finally { store?.close(); rmSync(dir, { recursive: true, force: true }); }
 });

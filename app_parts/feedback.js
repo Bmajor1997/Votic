@@ -144,6 +144,10 @@ export function create_feedback_store(
     clean_groups();
   }
   function prune() {
+    // AI answers retain the shorter privacy window even after triage, merging or resolution.
+    db.prepare("DELETE FROM feedback_submissions WHERE title LIKE 'AI content report: %' AND created_at<?").run(
+      new Date(now().getTime() - 30 * 86400000).toISOString(),
+    );
     db.prepare("DELETE FROM feedback_submissions WHERE created_at<?").run(
       new Date(now().getTime() - 365 * 86400000).toISOString(),
     );
