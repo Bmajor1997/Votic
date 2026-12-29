@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:http";
 import { build_policy } from "../build_policy.js";
+import { create_votic_handler } from "../votic_server.js";
 import { fetch_offer, update_offer, reminder_due } from "../apps/mobile/src/buildPolicy.ts";
 
 test("updates are numeric, confirmed, optional at minimum and fail open", (t) => {
@@ -35,4 +37,25 @@ test("offline, unavailable or malformed responses never require an update", asyn
   ]) {
     assert.equal(await fetch_offer("https://example.invalid", "android", "9", undefined, request), null);
   }
+});
+
+test("the app reads the policy without signing in, and gets nothing to enforce when none is set", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "builds-"));
+  const file = join(dir, "policy");
+  const android = { minimum: 10, recommended: 11, confirmed_public: 11 };
+  writeFileSync(file, JSON.stringify({ android }), { mode: 0o600 });
+  const read = async (env) => {
+    const handler = create_votic_handler({ env, authorize: (_request, path) => !path.startsWith("/api/") });
+    const server = createServer(handler);
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/mobile-builds`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return await response.json();
+    } finally { await new Promise((done) => server.close(done)); handler.close(); }
+  };
+  t.after(() => rmSync(dir, { recursive: true }));
+  assert.equal((await read({ MOBILE_BUILD_POLICY: file })).android.minimum, 10);
+  assert.deepEqual(await read({}), {});
 });

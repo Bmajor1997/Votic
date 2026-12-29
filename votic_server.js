@@ -304,10 +304,6 @@ export function create_votic_handler(options = {}) {
    const path = safe_request_path(request), client = client_address(request, config.trust_proxy);
    private_cache_headers(path, response);
    rate_limit(`${client}:all`, config.general_rate_limit);
-   if (path === "/mobile-builds" && request.method === "GET") {
-     response.setHeader("Cache-Control", "no-store");
-     return send_json(response, 200, build_policy(env.MOBILE_BUILD_POLICY));
-   }
    if (["/healthz", "/readyz"].includes(path) && request.method === "GET") {
     let ready = path === "/healthz";
     try { ready ||= usage_store.ready(); } catch { /* No internal details in public readiness. */ }
@@ -607,6 +603,7 @@ async function serve_public_file(request,response,path,env,options) {
     send_json(response, 200, { apiKey: env.FIREBASE_WEB_API_KEY || "", clientKey: env.VOTIC_FEEDBACK_WEB_CLIENT_KEY || "" }, { "Cache-Control": "no-store" });
     return;
    }
+   if (path === "/mobile-builds") return send_json(response, 200, build_policy(env.MOBILE_BUILD_POLICY), { "Cache-Control": "no-store" });
    const public_file = public_files.get(path);
    if (!public_file) throw new HttpError(404, "Not found.");
    const [relative, type] = public_file, body = await (options.readPublicFile || readFile)(resolve(root, relative));
