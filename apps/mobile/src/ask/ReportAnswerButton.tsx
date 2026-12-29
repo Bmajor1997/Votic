@@ -1,14 +1,29 @@
+import { Ionicons } from "@expo/vector-icons";
+import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { report_ai_answer } from "../api/voticApi";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { controlSizes, radii, spacing, type } from "../design/tokens";
+import { OptionRow, PrimaryButton, SecondaryButton } from "../onboarding/components";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
 const REASONS = [
-  ["harmful", "Harmful or unsafe"],
-  ["offensive", "Offensive content"],
-  ["inaccurate", "Inaccurate or misleading"],
-  ["other", "Other concern"],
+  ["harmful", "Unsafe advice"],
+  ["offensive", "Offensive or harmful"],
+  ["inaccurate", "Wrong or misleading"],
+  ["other", "Something else"],
 ] as const;
 
 export function ReportAnswerButton({ answer }: { answer: string }) {
@@ -19,6 +34,9 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, set_note] = useState("");
+  const reference = useRef("");
+  const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const pending = useRef(false);
   function close() {
     if (!pending.current) setOpen(false);
@@ -29,85 +47,132 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
     setBusy(true);
     setError(null);
     try {
-      await report_ai_answer(answer, reason);
+      reference.current ||= randomUUID();
+      await report_ai_answer(answer, reason, { note, requestId: reference.current });
+      AccessibilityInfo.announceForAccessibility("Thank you. Report received.");
       setSent(true);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not send report. Please try again.");
+      const message = failure instanceof Error ? failure.message : "Could not send report. Please try again.";
+      AccessibilityInfo.announceForAccessibility(message);
+      setError(message);
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
   const color = { color: theme.text };
+  // Any changed answer is a new report, so it needs a new reference; an unchanged retry keeps the old one.
+  function change(update: () => void) {
+    reference.current = "";
+    setError(null);
+    update();
+  }
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={sent ? "Answer reported" : "Report answer"}
+        accessibilityState={{ disabled: sent }}
         disabled={sent}
         onPress={() => setOpen(true)}
-        style={s.action}
+        style={({ pressed }) => [s.action, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <Text style={{ color: theme.mutedText }}>{sent ? "Reported" : "Report"}</Text>
+        <Ionicons
+          name={sent ? "checkmark" : "flag-outline"}
+          size={18}
+          color={theme.mutedText}
+          accessible={false}
+        />
+        <Text style={[s.actionText, { color: theme.mutedText }]}>{sent ? "Reported" : "Report this"}</Text>
       </Pressable>
-      <Modal visible={open} onRequestClose={close} animationType="none">
+      <Modal
+        onShow={() => {
+          const id = findNodeHandle(heading.current);
+          if (id) AccessibilityInfo.setAccessibilityFocus(id);
+          else AccessibilityInfo.announceForAccessibility("Report this answer. Choose a reason.");
+        }}
+        visible={open}
+        onRequestClose={close}
+        animationType="none"
+      >
         <SafeAreaView accessibilityViewIsModal style={[s.fill, { backgroundColor: theme.background }]}>
-          <ScrollView contentContainerStyle={s.content}>
-            <Text accessibilityRole="header" style={[s.heading, color]}>
-              {sent ? "Report received" : "Report this answer"}
-            </Text>
+          <ScrollView
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={s.content}
+          >
+            <ScreenHeader
+              ref={heading}
+              variant="pushed"
+              title={sent ? "Report received" : "Report this answer"}
+              backLabel="Close report"
+              on_back={close}
+            />
             {sent ? (
-              <Text accessibilityLiveRegion="polite" style={color}>
-                Thank you. Your report is in Votic&apos;s private review queue.
-              </Text>
+              <>
+                <Text accessibilityLiveRegion="polite" style={[s.body, color]}>
+                  Thank you. Your report is in Votic&apos;s private review queue.
+                </Text>
+                <PrimaryButton label="Done" on_press={close} />
+              </>
             ) : (
               <>
-                <Text style={color}>
-                  Choose a reason. This shares up to 8,000 characters of this answer and your account
-                  identifier with Votic for review. Your question and document are not attached. The answer
-                  itself may quote your document.
+                <View accessibilityRole="radiogroup" accessibilityLabel="Reason" style={s.options}>
+                  <Text style={[s.label, color]}>What&apos;s wrong with it?</Text>
+                  {REASONS.map(([value, label]) => (
+                    <OptionRow
+                      key={value}
+                      label={label}
+                      selected={reason === value}
+                      disabled={busy}
+                      on_press={() => change(() => setReason(value))}
+                    />
+                  ))}
+                </View>
+                <TextInput
+                  accessibilityLabel="Optional note"
+                  placeholder="Add a note (optional)"
+                  placeholderTextColor={theme.mutedText}
+                  editable={!busy}
+                  multiline
+                  textAlignVertical="top"
+                  value={note}
+                  maxLength={1000}
+                  onChangeText={(text) => change(() => set_note(text))}
+                  style={[s.input, color, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                />
+                <Text style={[s.body, { color: theme.mutedText }]}>
+                  Sending shares up to 8,000 characters of this answer, your note, the app version, the time
+                  and your account ID with Votic. Your question and document are not attached, but the answer
+                  may quote your document.
                 </Text>
-                {REASONS.map(([value, label]) => (
-                  <Pressable
-                    key={value}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: reason === value }}
-                    disabled={busy}
-                    onPress={() => setReason(value)}
-                    style={[s.option, { borderColor: reason === value ? theme.accentText : theme.border }]}
-                  >
-                    <Text style={color}>{label}</Text>
-                  </Pressable>
-                ))}
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityLabel="I consent to share this answer for review"
-                  accessibilityState={{ checked: consent }}
+                <OptionRow
+                  label="I consent to share this answer for review"
+                  multiple
+                  selected={consent}
                   disabled={busy}
-                  onPress={() => setConsent(!consent)}
-                  style={s.option}
-                >
-                  <Text style={color}>{consent ? "☑" : "☐"} I consent to share this answer for review</Text>
-                </Pressable>
+                  on_press={() => setConsent(!consent)}
+                />
                 {error ? (
-                  <Text accessibilityRole="alert" style={color}>
+                  <Text accessibilityRole="alert" style={[s.body, color]}>
                     {error}
                   </Text>
                 ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !consent || !reason || busy }}
-                  disabled={!consent || !reason || busy}
-                  onPress={() => void submit()}
-                  style={[s.option, { backgroundColor: theme.surfaceMuted }]}
-                >
-                  <Text style={color}>{busy ? "Sending report…" : "Send report"}</Text>
-                </Pressable>
+                {/* The button says what is missing, so a disabled Send never leaves anyone guessing. */}
+                {!reason || !consent ? (
+                  <Text style={[s.body, { color: theme.mutedText }]}>
+                    {!reason ? "Choose a reason to continue." : "Tick the consent box to send."}
+                  </Text>
+                ) : null}
+                <PrimaryButton
+                  label="Send report"
+                  busy={busy}
+                  disabled={!consent || !reason}
+                  on_press={() => void submit()}
+                />
+                <SecondaryButton label="Cancel" disabled={busy} on_press={close} />
               </>
             )}
-            <Pressable accessibilityRole="button" disabled={busy} onPress={close} style={s.option}>
-              <Text style={color}>{sent ? "Done" : "Cancel"}</Text>
-            </Pressable>
           </ScrollView>
         </SafeAreaView>
       </Modal>
@@ -116,8 +181,25 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
 }
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: 24, gap: 16 },
-  heading: { fontSize: 24, fontWeight: "700" },
-  action: { minWidth: 44, minHeight: 44, justifyContent: "center" },
-  option: { minHeight: 48, padding: 12, borderWidth: 1, borderRadius: 10 },
+  content: { paddingHorizontal: spacing.screen, paddingBottom: spacing.xxl, gap: spacing.lg },
+  options: { gap: spacing.sm },
+  label: { ...type.label, fontSize: 16 },
+  body: { ...type.body },
+  input: {
+    minHeight: 96,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    fontSize: 16,
+    lineHeight: 23,
+  },
+  action: {
+    minWidth: 44,
+    minHeight: controlSizes.minimumTouch,
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: spacing.xs,
+  },
+  actionText: { ...type.meta },
 });

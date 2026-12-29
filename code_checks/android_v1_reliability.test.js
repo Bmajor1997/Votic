@@ -211,9 +211,14 @@ test("answer reports survive restart and expire after 30 days", () => {
     store.close();
     store = create_usage_store({}, { path, now: () => time });
     assert.equal(store.reports()[0].id, id);
+    const feedback = { category: "bug", title: "AI content report: Unsafe advice", description: "Answer", requestId: "ai-report-12345678" };
+    store.feedback.create("account-a", feedback);
+    store.feedback.create("account-a", { ...feedback, title: "Ordinary bug", requestId: "regular-bug-12345678" });
     store.resolve_report(id);
     assert.equal(store.reports()[0].status, "reviewed");
     time = new Date(time.getTime() + 31 * 86400000);
+    store.feedback.prune();
+    assert.deepEqual(store.feedback.dashboard().bugs.map((row) => row.title), ["Ordinary bug"]);
     assert.equal(store.reports().length, 0);
   } finally { store?.close(); rmSync(dir, { recursive: true, force: true }); }
 });
@@ -232,8 +237,39 @@ test("answer reports require identity and explicit consent, persist privately, a
       assert.ok((await response.json()).id);
       assert.equal((await fetch(base + "/api/report-answer")).status, 405);
     });
+    await with_server({ usageStore: store, authorize: () => ({ uid: "verified-account" }) }, async (base) => {
+      const current = { ...report, note: "Please review", appVersion: "1.2.3", requestId: "report-1234567890" };
+      const receipt = await post(base, current);
+      assert.equal(receipt.status, 201);
+      assert.deepEqual(await (await post(base, current)).json(), await receipt.json());
+      const { bugs } = store.feedback.dashboard();
+      assert.equal(bugs.length, 1);
+      assert.equal(bugs[0].safety_flag, 1);
+      const [row] = store.feedback.details(bugs[0].id).submissions;
+      assert.equal(row.actual, current.note);
+      assert.equal(row.description, report.answer);
+      // A long answer with a stray control character still arrives whole.
+      const long = { ...current, requestId: "report-long-1234567", answer: "a".repeat(4999) + "\u0007b" + "c".repeat(2000) };
+      assert.equal((await post(base, long)).status, 201);
+      const kept = store.feedback.dashboard().bugs.flatMap((bug) => store.feedback.details(bug.id).submissions).find((item) => item.steps);
+      assert.equal(kept.description + kept.steps, "a".repeat(4999) + "b" + "c".repeat(2000));
+    });
     assert.equal(store.reports().length, 1);
     assert.equal(store.reports()[0].user_id, "verified-account");
     assert.equal(store.reports()[0].answer, report.answer);
+    store.begin_account_deletion("verified-account");
+    assert.equal(store.feedback.dashboard().bugs.length, 0);
+  } finally { store.close(); }
+});
+
+test("a safety report leads the dashboard until it is resolved, then an open problem more people have leads", () => {
+  const store = create_usage_store();
+  try {
+    const { feedback } = store;
+    const { id } = feedback.create("a", { category: "bug", title: "AI content report: Unsafe advice", description: "Answer", requestId: "safety-report-123" }) && feedback.dashboard().bugs[0];
+    for (const uid of ["b", "c"]) feedback.create(uid, { category: "bug", title: "Open problem", description: "Still happening", requestId: "open-problem-1234" });
+    assert.equal(feedback.dashboard().bugs[0].id, id);
+    feedback.mutate({ action: "update", id, status: "Resolved" });
+    assert.equal(feedback.dashboard().bugs[0].title, "Open problem");
   } finally { store.close(); }
 });

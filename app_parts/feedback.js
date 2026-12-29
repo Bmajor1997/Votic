@@ -144,6 +144,10 @@ export function create_feedback_store(
     clean_groups();
   }
   function prune() {
+    // AI answers retain the shorter privacy window even after triage, merging or resolution.
+    db.prepare("DELETE FROM feedback_submissions WHERE title LIKE 'AI content report: %' AND created_at<?").run(
+      new Date(now().getTime() - 30 * 86400000).toISOString(),
+    );
     db.prepare("DELETE FROM feedback_submissions WHERE created_at<?").run(
       new Date(now().getTime() - 365 * 86400000).toISOString(),
     );
@@ -174,7 +178,7 @@ export function create_feedback_store(
         `SELECT g.*, COUNT(DISTINCT s.user_id) AS unique_users, COUNT(s.id) AS submission_count,
       (SELECT title FROM feedback_submissions t WHERE t.group_id=g.id ORDER BY created_at,id LIMIT 1) AS title
       FROM feedback_groups g JOIN feedback_submissions s ON s.group_id=g.id GROUP BY g.id
-      ORDER BY unique_users DESC,g.created_at ASC,g.id ASC`,
+      ORDER BY (g.safety_flag=1 AND g.status<>'Resolved') DESC,unique_users DESC,g.created_at ASC,g.id ASC`,
       )
       .all();
   }
@@ -342,6 +346,8 @@ export function create_feedback_store(
           matches.length === 1
             ? matches[0].group_id
             : new_group(body.category, timestamp);
+        if (body.category === "bug" && ["AI content report: Unsafe advice", "AI content report: Offensive or harmful"].includes(body.title))
+          db.prepare("UPDATE feedback_groups SET safety_flag=1 WHERE id=?").run(group_id);
         const id = randomUUID();
         db.prepare(
           `INSERT INTO feedback_submissions(id,request_id,user_id,group_id,category,title,description,steps,expected,actual,fingerprint,created_at,updated_at)
