@@ -292,6 +292,19 @@ test("a lost answer is retried without a new charge three times, then charged li
   assert.equal(used(), 30);
 });
 
+test("a free retry given back can be used again, but never adds more than three", () => {
+  const now = clock("2026-11-05T00:00:00Z"), credits = ledger(now);
+  const period = credits.period("u", subscriber("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"), 1000);
+  const ask = (request_id) => credits.reserve({ uid: "u", request_id, feature: "help", credits: 1, period, retry_key: "same" });
+  assert.equal(ask("first").retry_of, undefined);
+  credits.charge("first");
+  credits.restore_retry("first");
+  assert.equal(ask("refused").retry_of, "first");
+  credits.restore_retry("first");
+  for (let retry = 1; retry <= FREE_RETRIES; retry++) assert.equal(ask(`free-${retry}`).status, "charged");
+  assert.equal(ask("paid").status, "reserved");
+});
+
 test("a retry after a crash waits for the lost hold to expire", () => {
   const now = clock("2026-11-05T00:00:00Z"), credits = ledger(now);
   const period = credits.period("u", subscriber("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"), 1000);

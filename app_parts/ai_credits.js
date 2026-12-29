@@ -201,7 +201,7 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
           if (previous?.status === "reserved") throw new AiLimitError("This answer is still being prepared. Try again shortly.", "AI_REQUEST_PENDING");
           if (previous && previous.free_retries < FREE_RETRIES) {
             db.prepare("UPDATE credit_charges SET free_retries=free_retries+1 WHERE request_id=?").run(previous.request_id);
-            return { request_id, status: "charged" };
+            return { request_id, status: "charged", retry_of: previous.request_id };
           }
           // Every retry costs an AI call, so after the free ones the same question is charged like a new one.
           if (previous) retry_key = null;
@@ -233,6 +233,8 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
     },
     /** No result reached the person (rejected, failed, canceled, timed out): give the credits back. Idempotent. */
     release(request_id) { transaction(() => release_rows("request_id=?", [request_id])); },
+    /** A free retry that never reached the provider cost nothing, so it can be used again. */
+    restore_retry(request_id) { db.prepare("UPDATE credit_charges SET free_retries=MAX(free_retries-1,0) WHERE request_id=?").run(request_id); },
     summary(uid, period) {
       return transaction(() => {
         release_stale(uid);

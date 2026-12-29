@@ -343,7 +343,7 @@ export function create_votic_handler(options = {}) {
    // A signed-in account gets its own AI allowance; otherwise it is shared by network address.
    const ai_client = identity && typeof identity === "object" && identity.uid ? `user:${identity.uid}` : client;
    let plan = null;
-   const paid_fetch = (feature, allowance) => accounted_fetch({ fetch_impl, store: usage_store, env, user_id: ai_client, feature, allowance });
+   const paid_fetch = (feature, allowance, send = fetch_impl) => accounted_fetch({ fetch_impl: send, store: usage_store, env, user_id: ai_client, feature, allowance });
    /**
     * One AI operation, paid for in credits: held before any provider call, charged only when the result reaches the
     * person, and given back otherwise. Provider token and dollar safeguards still apply underneath.
@@ -356,15 +356,18 @@ export function create_votic_handler(options = {}) {
       ? { features: summaryFeatures, maximum: 5, code: "FREE_SUMMARIES_EXHAUSTED", message: "You've used your five Free summaries this month." }
       : feature === "scan-ocr" ? { features: ["scan-ocr"], maximum: FREE_SCAN_PAGES, code: "FREE_SCANS_EXHAUSTED", message: "You've used your three Free camera scan pages this month." } : null);
     const hold = credits.reserve({ uid: plan.uid, request_id, feature, credits: price, period: plan.period, freeLimit, retry_key });
+    let sent = false;
+    const send = (...call) => { sent = true; return fetch_impl(...call); };
     try {
       // An explicitly configured plan keeps its own safeguards; otherwise they follow the credits spent.
       const safeguards = plan.tier ?? credits.safeguards(plan.uid, usage_store.defaultLimits);
-      const result = await operation(paid_fetch(feature, safeguards));
+      const result = await operation(paid_fetch(feature, safeguards, send));
       if (request.aborted || response.destroyed || response.writableEnded)
         throw new HttpError(499, "The request was canceled.");
       if (hold.status === "reserved") credits.charge(request_id);
       return result;
     } catch (error) { credits.release(request_id); throw error; }
+    finally { if (hold.retry_of && !sent) credits.restore_retry(hold.retry_of); }
    };
    if (path.startsWith("/api/") && request.method !== "POST") throw new HttpError(405, "Method not allowed.", { Allow: "POST" });
    if (request.method === "POST" && path === "/api/delete-account") {
