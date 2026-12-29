@@ -58,6 +58,10 @@ it("reminds once a week on Settings only, survives returning to the app, and can
   expect(screen.getByText("An update is available")).toBeTruthy();
   await act(async () => resume("active"));
   expect(screen.getByText("An update is available")).toBeTruthy();
+  // Coming back without a connection keeps it too.
+  fetched.mockResolvedValueOnce(undefined);
+  await act(async () => resume("active"));
+  expect(screen.getByText("An update is available")).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Later" }));
   expect(screen.queryByText("An update is available")).toBeNull();
   await screen.unmount();
