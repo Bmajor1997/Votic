@@ -352,7 +352,8 @@ export function create_feedback_store(
             ? matches[0].group_id
             : new_group(body.category, timestamp);
         if (body.category === "bug" && ["AI content report: Unsafe advice", "AI content report: Offensive or harmful"].includes(body.title))
-          db.prepare("UPDATE feedback_groups SET safety_flag=1 WHERE id=?").run(group_id);
+          // Someone reporting it again reopens a safety concern that was marked resolved.
+          db.prepare("UPDATE feedback_groups SET safety_flag=1,status=CASE status WHEN 'Resolved' THEN 'Under Review' ELSE status END WHERE id=?").run(group_id);
         const id = randomUUID();
         db.prepare(
           `INSERT INTO feedback_submissions(id,request_id,user_id,group_id,category,title,description,steps,expected,actual,fingerprint,created_at,updated_at)

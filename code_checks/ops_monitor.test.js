@@ -53,5 +53,9 @@ test("operations monitor alerts on an old dashboard report until it is resolved,
     const { id } = store.feedback.dashboard().bugs.find((bug) => bug.safety_flag);
     store.feedback.mutate({ action: "update", id, status: "Resolved" });
     assert.equal(monitor(path).status, 0);
+    // The same answer reported again by someone else is an open concern again.
+    store.feedback.create("another-account", { category: "bug", title: "AI content report: Unsafe advice", description: "Private answer", requestId: "answer-report-87654321" });
+    assert.equal(store.feedback.dashboard().bugs[0].status, "Under Review");
+    assert.equal(monitor(path).status, 1);
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });

@@ -139,3 +139,22 @@ test("raising the limit the same day starts its warnings again, and a failed war
     assert.throws(() => store.reserve(call()), paused);
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a scanned PDF refused by the daily limit is told so, not that the file is damaged", async () => {
+  const usageStore = create_usage_store({ ...open_env, VOTIC_AI_DAILY_BUDGET_USD: "0.000001" }, { log: { warn() {} } });
+  let paid = 0;
+  const handler = create_votic_handler({
+    env: { OPENAI_API_KEY: "test-key" }, usageStore, authorize: () => ({ uid: "person" }), authorize_premium: async () => true,
+    extract_document: async () => { throw Object.assign(new Error("scanned pdf"), { code: "PDF_OCR_REQUIRED" }); },
+    fetch_impl: async () => { paid += 1; throw new Error("not reached"); }, logger: { warn() {}, error() {} },
+  });
+  const server = createServer(handler);
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/extract`, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Votic-Filename": "scan.pdf", "X-Votic-AI-Consent": "1" }, body: Buffer.from("%PDF-1.4\nscan") });
+    assert.equal(response.status, 429);
+    assert.match((await response.json()).error, /reached today's limit/);
+    assert.equal(paid, 0);
+  } finally { await new Promise((done) => server.close(done)); usageStore.close(); }
+});
