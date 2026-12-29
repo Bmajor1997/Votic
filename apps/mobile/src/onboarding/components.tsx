@@ -132,6 +132,7 @@ export function OptionRow({
   icon,
   selected,
   multiple = false,
+  disabled = false,
   on_press,
 }: {
   label: string;
@@ -139,14 +140,16 @@ export function OptionRow({
   icon?: IconName;
   selected: boolean;
   multiple?: boolean;
+  disabled?: boolean;
   on_press: () => void;
 }) {
   const { theme } = useVoticTheme();
   return (
     <Pressable
       accessibilityRole={multiple ? "checkbox" : "radio"}
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, disabled }}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
+      disabled={disabled}
       onPress={on_press}
       style={({ pressed }) => [
         s.option,
