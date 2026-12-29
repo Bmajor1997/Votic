@@ -1,4 +1,3 @@
-import { randomUUID } from "expo-crypto";
 import { can_submit_question } from "../src/voice/questionSubmission";
 import { DocumentCover } from "../src/components/DocumentCover";
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../src/subscription/UsageLimitNotice";
@@ -77,6 +76,7 @@ import { conversation_summary_request, CONVERSATION_SUMMARY_PROMPT } from "../sr
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
 import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { AskConversationMenu, type AskConversationAction } from "../src/ask/AskConversationMenu";
 import { VoticLogo } from "../src/components/VoticLogo";
@@ -278,13 +278,7 @@ function ReaderContent() {
   const askInputRef = useRef<TextInput>(null);
   useWebAutoGrow(askInputRef, askQuestion, ASK_INPUT_MIN_HEIGHT, ASK_INPUT_MAX_HEIGHT);
   const [askError, setAskError] = useState("");
-  /** The question that got no answer, so it can be asked again without typing it. */
-  const [unanswered, setUnanswered] = useState("");
-  const ask_attempt = useRef<{
-    request: ReturnType<typeof prepare_ask_request>;
-    style: typeof explanationStyle;
-    id: string;
-  } | null>(null);
+  const { unanswered, setUnanswered, ask_once } = useAskOnce();
   const [conversationSummary, setConversationSummary] = useState<ConversationSummary | null>(null);
   const summaryAt = conversationSummary?.after ?? 0;
   const [conversationSaved, setConversationSaved] = useState(false);
@@ -622,20 +616,16 @@ function ReaderContent() {
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
     const history = retry ? askMessages.slice(0, -1) : add_question(clean);
-    if (!retry) ask_attempt.current = null;
     setAskError("");
     setUnanswered("");
     setAskSending(true);
     try {
-      const attempt = (retry && ask_attempt.current) || {
-        request: prepare_ask_request(context, clean, history),
-        style: explanationStyle,
-        id: randomUUID(),
-      };
-      ask_attempt.current = attempt;
-      const { request, style, id } = attempt;
-      const answer = await ask_votic(clean, request.document, request.history, style, "ask-votic", id);
-      if (ask_attempt.current === attempt) ask_attempt.current = null;
+      const { request, answer } = await ask_once(
+        clean,
+        Boolean(retry),
+        () => prepare_ask_request(context, clean, history),
+        explanationStyle,
+      );
       const grounded = answered_from_context(request, answer);
       // Point at the exact passage holding the sentence the answer rests on, not just the start of its section.
       const { link, sectionTitle } = answer_passage(

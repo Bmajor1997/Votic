@@ -209,7 +209,7 @@
     "correction": "Reuse the durable credit charge for the same account and question attempt.",
     "status": "resolved",
     "issue": null,
-    "resolution": "Covered by the corresponding regression test."
+    "resolution": "The same account's retry of the same question uses the first charge, at most three times, after which it is charged like a new question because every retry costs an AI call. The test loses the first answer and restarts the server, and code_checks/ai_credits.test.js checks the limit."
   },
   {
     "id": "VOTIC-02",
@@ -223,6 +223,6 @@
     "correction": "Refresh the offer when its store URL changes.",
     "status": "resolved",
     "issue": null,
-    "resolution": "Covered by the corresponding regression test."
+    "resolution": "The offer changes when its store link does. The test resumes the app on the same build after the link is corrected, and fails without the correction."
   }
 ]
