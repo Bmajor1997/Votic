@@ -190,6 +190,12 @@ export function create_votic_handler(options = {}) {
       if (typeof body?.id !== "string") throw new HttpError(400, "Choose a feedback group.");
       send_json(response, 200, feedback.details(body.id, body.page ?? 0));
     } else if (path === "/api/admin/feedback/mutate") send_json(response, 200, feedback.mutate(body));
+    else if (path === "/api/admin/feedback/ai") {
+      // The AI switch and today's spending. `on` changes the switch; leaving it out only reads.
+      if (body?.on !== undefined && typeof body.on !== "boolean") throw new HttpError(400, "Choose on or off.");
+      if (typeof body?.on === "boolean") usage_store.controls.set_on(body.on);
+      send_json(response, 200, usage_store.controls.status(usage_store.limits.global_cost));
+    }
     else throw new HttpError(404, "Not found.");
  };
  const handle_subscription_options = async (request, response, identity, ai_client) => {
@@ -534,7 +540,7 @@ export function create_votic_handler(options = {}) {
         try { answer = await with_credits(plan, feature_name, credit_cost("help"), (fetch_impl) => answer_with_ai(question, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style, client: help_client })); mode = "ai"; }
         catch (error) {
           // Built-in help is free, so a used-up AI allowance still gets the built-in answer about using Votic.
-          if (error.status === 429 && error.code !== "AI_CREDITS_EXHAUSTED") throw error;
+          if (error.status === 429 && !["AI_CREDITS_EXHAUSTED", "AI_PAUSED"].includes(error.code)) throw error;
           if (error.status !== 429) logger.warn?.("Votic AI help unavailable; using built-in guidance", ai_failure_reason(error));
         }
       }

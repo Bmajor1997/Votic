@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setInterval, clearInterval } from "node:timers";
+import { create_ai_controls } from "./ai_controls.js";
 import { AiLimitError } from "./ai_errors.js";
 import { create_credit_ledger } from "./ai_credits.js";
 import { account_deletion_key } from "./credit_wallet.js";
@@ -54,7 +55,7 @@ function number_setting(env, name, fallback) {
  * Usage rows contain no document text, questions, audio, authentication tokens, or provider error bodies.
  * The separate reports table stores only answers explicitly submitted for review.
  */
-export function create_usage_store(env = {}, { now = () => new Date(), path = env.VOTIC_AI_USAGE_DB || ":memory:" } = {}) {
+export function create_usage_store(env = {}, { now = () => new Date(), path = env.VOTIC_AI_USAGE_DB || ":memory:", log = console } = {}) {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
   if (path !== ":memory:") chmodSync(path, 0o600);
@@ -103,7 +104,12 @@ export function create_usage_store(env = {}, { now = () => new Date(), path = en
     report_rows: number_setting(env, "VOTIC_REPORT_MAX_ROWS", 10000),
     report_bytes: number_setting(env, "VOTIC_REPORT_MAX_BYTES", 50_000_000),
   };
+  // Off until a dollar amount is set; the monthly budget always applies.
+  const daily_budget = env.VOTIC_AI_DAILY_BUDGET_USD ? number_setting(env, "VOTIC_AI_DAILY_BUDGET_USD", 0) : null;
+  const controls = create_ai_controls(db, { now, daily_budget, log });
   return {
+    limits,
+    controls,
     feedback,
     credits,
     founder,
@@ -122,6 +128,7 @@ export function create_usage_store(env = {}, { now = () => new Date(), path = en
         // A dead request stops consuming execution capacity, but retains its full cost/token reservation.
         const expired = new Date(Date.parse(started_at) - AI_EXECUTION_LEASE_MS).toISOString();
         db.prepare("UPDATE ai_usage SET status='unknown',completed_at=? WHERE status='pending' AND started_at<=?").run(started_at, expired);
+        controls.require_open(reserved_cost);
         const sums = db.prepare(`SELECT COALESCE(SUM(allowance_tokens),0) AS tokens, COALESCE(SUM(estimated_cost_usd),0) AS cost FROM ai_usage WHERE user_id=? AND started_at>=?`).get(user_id, month);
         const global = db.prepare("SELECT COALESCE(SUM(estimated_cost_usd),0) AS cost FROM ai_usage WHERE started_at>=?").get(month);
         const counts = db.prepare(`SELECT SUM(started_at>=?) AS daily, SUM(started_at>=?) AS minute, SUM(status='pending') AS active FROM ai_usage WHERE user_id=?`).get(day, minute, user_id);
@@ -136,8 +143,14 @@ export function create_usage_store(env = {}, { now = () => new Date(), path = en
         db.prepare(`INSERT INTO ai_usage (request_id,user_id,feature,model,started_at,status,reserved_tokens,allowance_tokens,reserved_cost,estimated_cost_usd,pricing_json) VALUES (?,?,?,?,?,'pending',?,?,?,?,?)`)
           .run(request_id, user_id, feature, model, started_at, reserved_tokens, reserved_tokens, reserved_cost, reserved_cost, JSON.stringify(rates));
         db.exec("COMMIT");
+        controls.note_spending();
         return request_id;
-      } catch (error) { db.exec("ROLLBACK"); throw error; }
+      } catch (error) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        // Warn the owner when the daily limit, not the switch, is what refused this call.
+        if (error?.code === "AI_PAUSED" && controls.over_daily_budget(reserved_cost)) controls.note_spending(true);
+        throw error;
+      }
     },
     finish(request_id, { status, result, provider_request_id = null, rejected = false }) {
       const row = db.prepare("SELECT * FROM ai_usage WHERE request_id=? AND status IN ('pending','unknown') AND usage_known=0").get(request_id);
