@@ -23,7 +23,7 @@ async function open_report() {
       </AccessibilityProvider>
     </ThemeProvider>,
   );
-  await fireEvent.press(screen.getByRole("button", { name: "Report answer" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Report this answer" }));
 }
 
 it("requires a reason and explicit consent before sharing the selected answer", async () => {
@@ -50,7 +50,7 @@ it("can cancel without sending and retry an unsuccessful report inside the app",
   await open_report();
   await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
   expect(report).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole("button", { name: "Report answer" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Report this answer" }));
   await fireEvent.press(screen.getByRole("radio", { name: "Wrong or misleading" }));
   await fireEvent.press(screen.getByRole("checkbox"));
   await fireEvent.press(screen.getByRole("button", { name: "Send report" }));

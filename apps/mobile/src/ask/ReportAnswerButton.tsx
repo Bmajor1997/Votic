@@ -71,7 +71,7 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={sent ? "Answer reported" : "Report answer"}
+        accessibilityLabel={sent ? "Answer reported" : "Report this answer"}
         accessibilityState={{ disabled: sent }}
         disabled={sent}
         onPress={() => setOpen(true)}

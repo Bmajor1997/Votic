@@ -607,13 +607,14 @@ function validate_answer_report(report) {
     throw new HttpError(400, "Check your report and try again.");
   return report;
 }
-/** An answer report as private dashboard feedback. An answer can hold characters the dashboard refuses, so they go. */
+/** An answer report as private dashboard feedback. An answer or pasted note can hold characters the dashboard refuses, so they go. */
 function answer_report_feedback(report) {
-  const answer = report.answer.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, "").trim();
+  const tidy = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, "").trim();
+  const answer = tidy(report.answer);
   return {
     category: "bug", requestId: report.requestId, title: "AI content report: " + ANSWER_REPORT_REASONS[report.reason],
     description: answer.slice(0, 5000), steps: answer.slice(5000),
-    actual: report.note, expected: "App version: " + report.appVersion,
+    actual: tidy(report.note), expected: "App version: " + report.appVersion,
   };
 }
 function require_feedback_access(identity, env, admins, admin, sign_in_verified) {
