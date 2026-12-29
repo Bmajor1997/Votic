@@ -249,10 +249,11 @@ test("answer reports require identity and explicit consent, persist privately, a
       assert.equal(row.actual, current.note);
       assert.equal(row.description, report.answer);
       // A long answer with a stray control character still arrives whole.
-      const long = { ...current, requestId: "report-long-1234567", answer: "a".repeat(4999) + "\u0007b" + "c".repeat(2000) };
+      const long = { ...current, requestId: "report-long-1234567", answer: "a".repeat(4999) + "\u0007b" + "c".repeat(2000), note: "Pasted\u000b from a PDF" };
       assert.equal((await post(base, long)).status, 201);
       const kept = store.feedback.dashboard().bugs.flatMap((bug) => store.feedback.details(bug.id).submissions).find((item) => item.steps);
       assert.equal(kept.description + kept.steps, "a".repeat(4999) + "b" + "c".repeat(2000));
+      assert.equal(kept.actual, "Pasted from a PDF");
     });
     assert.equal(store.reports().length, 1);
     assert.equal(store.reports()[0].user_id, "verified-account");
