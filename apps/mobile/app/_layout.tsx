@@ -1,3 +1,4 @@
+import { UpdateNotice } from "../src/UpdateNotice";
 import { AiConsentProvider } from "../src/api/AiConsentProvider";
 import { MotionFeedbackProvider } from "../src/motion/MotionFeedback";
 import { NativeActivitySync } from "../src/playback/NativeActivitySync";
@@ -205,6 +206,7 @@ export default function RootLayout() {
                       <AccountDataProvider>
                         <ActivityProvider>
                           <ThemedStack />
+                          <UpdateNotice />
                         </ActivityProvider>
                       </AccountDataProvider>
                     </AiConsentProvider>
