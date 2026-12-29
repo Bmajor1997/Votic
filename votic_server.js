@@ -2,6 +2,7 @@ import { beta_access_config } from "./app_parts/beta_access.js";
 import { founder_offer_config, founder_offer_for, is_founder_product } from "./app_parts/founder_offer.js";
 import { create_credit_wallet, authorized_revenuecat_webhook } from "./app_parts/credit_wallet.js";
 import { subscription_tiers, verified_tier, upgrade_options, top_tier } from "./app_parts/subscription_tiers.js";
+import { watch_failures } from "./crash_events.js";
 import { NOT_TEXT_ERROR, TEXT_ENCODING_ERROR } from "./apps/mobile/src/documents/textEncoding.js";
 import { FeedbackError } from "./app_parts/feedback.js";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -296,7 +297,9 @@ export function create_votic_handler(options = {}) {
     if (typeof event.app_user_id === "string") authorize_premium.forget?.(event.app_user_id);
     send_json(response, 200, { received: true });
  };
+ const observe_status = watch_failures(env);
  const handler = async (request, response) => {
+   response.once("finish", () => observe_status(response.statusCode));
   const request_started = Date.now();
   set_security_headers(response);
   try {

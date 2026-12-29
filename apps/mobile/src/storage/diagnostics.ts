@@ -59,3 +59,8 @@ export function flush_diagnostics(uid: string) {
     .catch(() => {});
   return queue;
 }
+
+export async function can_report_crash() {
+  const uid = owner;
+  return !!uid && (await diagnostic_consent(uid)) && uid === owner && account_writable(uid);
+}

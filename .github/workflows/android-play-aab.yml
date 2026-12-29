@@ -36,6 +36,7 @@ jobs:
     env:
       EXPO_NO_TELEMETRY: "1"
       # Turns on the release configuration checks in app.config.js and the private-signing guard.
+      EXPO_PUBLIC_CRASH_DSN: ${{ vars.EXPO_PUBLIC_CRASH_DSN }}
       EAS_BUILD_PROFILE: production
       # Firebase's public project identifier, bundled in the app; never an Admin SDK credential.
       # https://firebase.google.com/docs/projects/api-keys
@@ -128,6 +129,27 @@ jobs:
       - name: Show the upload certificate fingerprints (public)
         working-directory: apps/mobile/android
         run: keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -E "Owner|SHA1|SHA256"
+      - name: Prepare release source map tooling
+        if: vars.EXPO_PUBLIC_CRASH_DSN != ''
+        run: npm install --prefix "$RUNNER_TEMP/crash-tools" --no-audit --no-fund @sentry/cli@2.58.4
+      - name: Upload release maps and available native symbols
+        if: vars.EXPO_PUBLIC_CRASH_DSN != ''
+        working-directory: apps/mobile/android/app/build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          RELEASE_NAME: Votic@${{ inputs.version_name }}+${{ inputs.version_code }}
+        run: |
+          set -eu
+          test -n "$SENTRY_AUTH_TOKEN"
+          cli="$RUNNER_TEMP/crash-tools/node_modules/.bin/sentry-cli"
+          maps="$RUNNER_TEMP/crash-maps"
+          mkdir -p "$maps"
+          cp generated/sourcemaps/react/release/index.android.bundle.map "$maps/"
+          cp generated/assets/react/release/index.android.bundle "$maps/"
+          "$cli" releases files "$RELEASE_NAME" upload-sourcemaps "$maps" --url-prefix 'app:///' --rewrite
+          "$cli" debug-files upload intermediates/merged_native_libs/release
       - name: Remove the keystore from the runner
         if: always()
         working-directory: .
