@@ -1,14 +1,24 @@
+import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import {
+  findNodeHandle,
+  AccessibilityInfo,
+  TextInput,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { report_ai_answer } from "../api/voticApi";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
 const REASONS = [
-  ["harmful", "Harmful or unsafe"],
-  ["offensive", "Offensive content"],
-  ["inaccurate", "Inaccurate or misleading"],
-  ["other", "Other concern"],
+  ["harmful", "Unsafe advice"],
+  ["offensive", "Offensive or harmful"],
+  ["inaccurate", "Wrong or misleading"],
+  ["other", "Something else"],
 ] as const;
 
 export function ReportAnswerButton({ answer }: { answer: string }) {
@@ -19,6 +29,9 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, set_note] = useState("");
+  const reference = useRef("");
+  const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const pending = useRef(false);
   function close() {
     if (!pending.current) setOpen(false);
@@ -29,9 +42,12 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
     setBusy(true);
     setError(null);
     try {
-      await report_ai_answer(answer, reason);
+      reference.current ||= randomUUID();
+      await report_ai_answer(answer, reason, { note, requestId: reference.current });
+      AccessibilityInfo.announceForAccessibility("Thank you. Report received.");
       setSent(true);
     } catch (failure) {
+      AccessibilityInfo.announceForAccessibility("Could not send report. Please try again.");
       setError(failure instanceof Error ? failure.message : "Could not send report. Please try again.");
     } finally {
       pending.current = false;
@@ -48,12 +64,21 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
         onPress={() => setOpen(true)}
         style={s.action}
       >
-        <Text style={{ color: theme.mutedText }}>{sent ? "Reported" : "Report"}</Text>
+        <Text style={{ color: theme.mutedText }}>{sent ? "Reported" : "Report this"}</Text>
       </Pressable>
-      <Modal visible={open} onRequestClose={close} animationType="none">
+      <Modal
+        onShow={() => {
+          const id = findNodeHandle(heading.current);
+          if (id) AccessibilityInfo.setAccessibilityFocus(id);
+          else AccessibilityInfo.announceForAccessibility("Report this answer. Choose a reason.");
+        }}
+        visible={open}
+        onRequestClose={close}
+        animationType="none"
+      >
         <SafeAreaView accessibilityViewIsModal style={[s.fill, { backgroundColor: theme.background }]}>
           <ScrollView contentContainerStyle={s.content}>
-            <Text accessibilityRole="header" style={[s.heading, color]}>
+            <Text ref={heading} accessibilityRole="header" style={[s.heading, color]}>
               {sent ? "Report received" : "Report this answer"}
             </Text>
             {sent ? (
@@ -63,9 +88,9 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
             ) : (
               <>
                 <Text style={color}>
-                  Choose a reason. This shares up to 8,000 characters of this answer and your account
-                  identifier with Votic for review. Your question and document are not attached. The answer
-                  itself may quote your document.
+                  Choose a reason. This shares up to 8,000 characters of this answer and your optional note,
+                  version, time and account identifier with Votic for review. Your question and document are
+                  not attached. The answer itself may quote your document.
                 </Text>
                 {REASONS.map(([value, label]) => (
                   <Pressable
@@ -73,12 +98,29 @@ export function ReportAnswerButton({ answer }: { answer: string }) {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: reason === value }}
                     disabled={busy}
-                    onPress={() => setReason(value)}
+                    onPress={() => {
+                      reference.current = "";
+                      setReason(value);
+                    }}
                     style={[s.option, { borderColor: reason === value ? theme.accentText : theme.border }]}
                   >
                     <Text style={color}>{label}</Text>
                   </Pressable>
                 ))}
+                <TextInput
+                  accessibilityLabel="Optional note"
+                  placeholder="Optional note"
+                  placeholderTextColor={theme.mutedText}
+                  editable={!busy}
+                  multiline
+                  value={note}
+                  maxLength={1000}
+                  onChangeText={(text) => {
+                    reference.current = "";
+                    set_note(text);
+                  }}
+                  style={[s.option, color, { borderColor: theme.border }]}
+                />
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityLabel="I consent to share this answer for review"

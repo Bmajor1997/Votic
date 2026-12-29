@@ -251,11 +251,12 @@ async function details(id, page = 0) {
       label,
       node("p", new Date(submission.created_at).toLocaleString(), "meta"),
     );
+    const ai = submission.title.startsWith("AI content report: ");
     for (const [key, name] of [
-      ["description", "Description"],
-      ["steps", "Steps to reproduce"],
-      ["expected", "Expected behavior"],
-      ["actual", "Actual behavior"],
+      ["description", ai ? "Reported answer" : "Description"],
+      ["steps", ai ? "Answer continued" : "Steps to reproduce"],
+      ["expected", ai ? "Version" : "Expected behavior"],
+      ["actual", ai ? "Optional note" : "Actual behavior"],
     ]) {
       if (submission[key])
         article.append(node("h3", name), node("pre", submission[key]));

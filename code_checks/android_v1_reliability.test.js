@@ -232,8 +232,22 @@ test("answer reports require identity and explicit consent, persist privately, a
       assert.ok((await response.json()).id);
       assert.equal((await fetch(base + "/api/report-answer")).status, 405);
     });
+    await with_server({ usageStore: store, authorize: () => ({ uid: "verified-account" }) }, async (base) => {
+      const current = { ...report, note: "Please review", appVersion: "1.2.3", requestId: "report-1234567890" };
+      const receipt = await post(base, current);
+      assert.equal(receipt.status, 201);
+      assert.deepEqual(await (await post(base, current)).json(), await receipt.json());
+      const { bugs } = store.feedback.dashboard();
+      assert.equal(bugs.length, 1);
+      assert.equal(bugs[0].safety_flag, 1);
+      const [row] = store.feedback.details(bugs[0].id).submissions;
+      assert.equal(row.actual, current.note);
+      assert.equal(row.description, report.answer);
+    });
     assert.equal(store.reports().length, 1);
     assert.equal(store.reports()[0].user_id, "verified-account");
     assert.equal(store.reports()[0].answer, report.answer);
+    store.begin_account_deletion("verified-account");
+    assert.equal(store.feedback.dashboard().bugs.length, 0);
   } finally { store.close(); }
 });

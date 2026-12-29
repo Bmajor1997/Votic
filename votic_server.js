@@ -374,10 +374,23 @@ export function create_votic_handler(options = {}) {
     rate_limit(`${client}:reports`, 20);
     const report = await read_json_body(request, 40_000, config.body_timeout_ms);
     if (!report || typeof report !== "object" || Array.isArray(report) ||
-        Object.keys(report).some((key) => !["reason", "answer", "consent"].includes(key)) ||
+        Object.keys(report).some((key) => !["reason", "answer", "consent", "note", "appVersion", "requestId"].includes(key)) ||
         !["harmful", "offensive", "inaccurate", "other"].includes(report.reason) ||
         typeof report.answer !== "string" || !report.answer.trim() || report.answer.length > 8000 || report.consent !== true)
       throw new HttpError(400, "Choose a reason and consent to share this answer for review.");
+    if (report.requestId !== undefined) {
+      if (typeof report.note !== "string" || report.note.length > 1000 ||
+          typeof report.appVersion !== "string" || !/^[0-9a-zA-Z._-]{1,40}$/.test(report.appVersion))
+        throw new HttpError(400, "Check your report and try again.");
+      const reasons = { harmful: "Unsafe advice", offensive: "Offensive or harmful", inaccurate: "Wrong or misleading", other: "Something else" };
+      const receipt = usage_store.feedback.create(identity.uid, {
+        category: "bug", requestId: report.requestId, title: "AI content report: " + reasons[report.reason],
+        description: report.answer.slice(0,5000), steps: report.answer.slice(5000),
+        actual: report.note, expected: "App version: " + report.appVersion
+      });
+      send_json(response, 201, receipt);
+      return;
+    }
     const id = usage_store.record_report({ user_id: identity.uid, reason: report.reason, answer: report.answer.trim() });
     send_json(response, 201, { id });
     return;

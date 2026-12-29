@@ -23,12 +23,15 @@ it("requires a reason and explicit consent before sharing the selected answer", 
   report.mockResolvedValue(undefined);
   await open_report();
   expect(screen.getByRole("button", { name: "Send report" })).toBeDisabled();
-  await fireEvent.press(screen.getByRole("radio", { name: "Harmful or unsafe" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "Unsafe advice" }));
   expect(screen.getByRole("button", { name: "Send report" })).toBeDisabled();
   await fireEvent.press(screen.getByRole("checkbox"));
   await fireEvent.press(screen.getByRole("button", { name: "Send report" }));
   expect(report).toHaveBeenCalledTimes(1);
-  expect(report).toHaveBeenCalledWith("Selected AI answer", "harmful");
+  expect(report).toHaveBeenCalledWith("Selected AI answer", "harmful", {
+    note: "",
+    requestId: expect.any(String),
+  });
   expect(screen.getByRole("header", { name: "Report received" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Done" }));
   expect(screen.getByRole("button", { name: "Answer reported" })).toBeDisabled();
@@ -41,11 +44,12 @@ it("can cancel without sending and retry an unsuccessful report inside the app",
   await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
   expect(report).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole("button", { name: "Report answer" }));
-  await fireEvent.press(screen.getByRole("radio", { name: "Inaccurate or misleading" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "Wrong or misleading" }));
   await fireEvent.press(screen.getByRole("checkbox"));
   await fireEvent.press(screen.getByRole("button", { name: "Send report" }));
   expect(screen.getByRole("alert").props.children).toBe("Service unavailable");
   await fireEvent.press(screen.getByRole("button", { name: "Send report" }));
   expect(report).toHaveBeenCalledTimes(2);
+  expect(report.mock.calls[1]).toEqual(report.mock.calls[0]);
   expect(screen.getByRole("header", { name: "Report received" })).toBeTruthy();
 });

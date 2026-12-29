@@ -174,7 +174,7 @@ export function create_feedback_store(
         `SELECT g.*, COUNT(DISTINCT s.user_id) AS unique_users, COUNT(s.id) AS submission_count,
       (SELECT title FROM feedback_submissions t WHERE t.group_id=g.id ORDER BY created_at,id LIMIT 1) AS title
       FROM feedback_groups g JOIN feedback_submissions s ON s.group_id=g.id GROUP BY g.id
-      ORDER BY unique_users DESC,g.created_at ASC,g.id ASC`,
+      ORDER BY g.safety_flag DESC,unique_users DESC,g.created_at ASC,g.id ASC`,
       )
       .all();
   }
@@ -342,6 +342,8 @@ export function create_feedback_store(
           matches.length === 1
             ? matches[0].group_id
             : new_group(body.category, timestamp);
+        if (body.category === "bug" && ["AI content report: Unsafe advice", "AI content report: Offensive or harmful"].includes(body.title))
+          db.prepare("UPDATE feedback_groups SET safety_flag=1 WHERE id=?").run(group_id);
         const id = randomUUID();
         db.prepare(
           `INSERT INTO feedback_submissions(id,request_id,user_id,group_id,category,title,description,steps,expected,actual,fingerprint,created_at,updated_at)
