@@ -1,3 +1,4 @@
+import { build_policy } from "./build_policy.js";
 import { beta_access_config } from "./app_parts/beta_access.js";
 import { founder_offer_config, founder_offer_for, is_founder_product } from "./app_parts/founder_offer.js";
 import { create_credit_wallet, authorized_revenuecat_webhook } from "./app_parts/credit_wallet.js";
@@ -303,6 +304,10 @@ export function create_votic_handler(options = {}) {
    const path = safe_request_path(request), client = client_address(request, config.trust_proxy);
    private_cache_headers(path, response);
    rate_limit(`${client}:all`, config.general_rate_limit);
+   if (path === "/mobile-builds" && request.method === "GET") {
+     response.setHeader("Cache-Control", "no-store");
+     return send_json(response, 200, build_policy(env.MOBILE_BUILD_POLICY));
+   }
    if (["/healthz", "/readyz"].includes(path) && request.method === "GET") {
     let ready = path === "/healthz";
     try { ready ||= usage_store.ready(); } catch { /* No internal details in public readiness. */ }
