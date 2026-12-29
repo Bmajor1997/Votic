@@ -104,3 +104,27 @@ test("only an administrator can use the switch, and built-in help still answers 
     assert.equal(paid, 0);
   } finally { await new Promise((done) => server.close(done)); usageStore.close(); }
 });
+
+test("raising the limit the same day starts its warnings again, and a failed warning never blocks a call", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ai-limit-"));
+  const path = join(dir, "usage.sqlite");
+  const warnings = [];
+  const time = new Date("2026-12-10T10:00:00.000Z");
+  const open = (limit, log = { warn: (line) => warnings.push(line) }) =>
+    create_usage_store({ ...open_env, VOTIC_AI_DAILY_BUDGET_USD: limit }, { path, now: () => time, log });
+  let store = open("1");
+  try {
+    store.reserve(call());
+    assert.match(warnings.at(-1), /100% of today's \$1\.00/);
+    store.close();
+    store = open("4");
+    store.reserve(call());
+    assert.match(warnings.at(-1), /50% of today's \$4\.00/);
+    store.close();
+    store = open("5", { warn: () => { throw new Error("log is full"); } });
+    assert.ok(store.reserve(call()));
+    assert.ok(store.reserve(call()));
+    assert.ok(store.reserve(call()));
+    assert.throws(() => store.reserve(call()), paused);
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
