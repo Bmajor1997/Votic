@@ -72,7 +72,7 @@ test("a failed check keeps a reminder already on screen but never a required upd
 
 test("refreshing a required iOS update adopts a corrected store address for the same build", async () => {
   const policy = (id) => ({ ios: { minimum: 10, recommended: 11, confirmed_public: 11, store: "https://apps.apple.com/app/id" + id } });
-  const check = (id) => fetch_offer("https://example.invalid", "ios", "9", undefined, async () => Response.json(policy(id)));
+  const check = (id) => fetch_offer("https://example.invalid", "ios", "9", undefined, async () => ({ ok: true, json: async () => policy(id) }));
   const shown = await check("123456");
   const corrected = await check("654321");
   assert.equal(next_offer(shown, corrected).store, "https://apps.apple.com/app/id654321");
