@@ -11,11 +11,15 @@ export function set_diagnostic_owner(uid: string | null) {
   owner = uid;
 }
 export async function diagnostic_consent(uid: string) {
-  return (await AsyncStorage.getItem(account_storage_key(CONSENT, uid))) === "yes";
+  const value = await AsyncStorage.getItem(account_storage_key(CONSENT, uid));
+  return value === "yes" || value === "counts-and-crashes";
 }
-export async function set_diagnostic_consent(uid: string, enabled: boolean) {
+export async function set_diagnostic_consent(uid: string, enabled: boolean, include_crashes = false) {
   await write_account_data(uid, async () => {
-    await AsyncStorage.setItem(account_storage_key(CONSENT, uid), enabled ? "yes" : "no");
+    await AsyncStorage.setItem(
+      account_storage_key(CONSENT, uid),
+      enabled ? (include_crashes ? "counts-and-crashes" : "yes") : "no",
+    );
     if (!enabled) await AsyncStorage.removeItem(account_storage_key(PENDING, uid));
   });
 }
@@ -58,4 +62,14 @@ export function flush_diagnostics(uid: string) {
     })
     .catch(() => {});
   return queue;
+}
+
+export async function can_report_crash() {
+  const uid = owner;
+  return (
+    !!uid &&
+    (await AsyncStorage.getItem(account_storage_key(CONSENT, uid))) === "counts-and-crashes" &&
+    uid === owner &&
+    account_writable(uid)
+  );
 }

@@ -2,6 +2,7 @@ import { beta_access_config } from "./app_parts/beta_access.js";
 import { founder_offer_config, founder_offer_for, is_founder_product } from "./app_parts/founder_offer.js";
 import { create_credit_wallet, authorized_revenuecat_webhook } from "./app_parts/credit_wallet.js";
 import { subscription_tiers, verified_tier, upgrade_options, top_tier } from "./app_parts/subscription_tiers.js";
+import { watch_failures } from "./crash_events.js";
 import { NOT_TEXT_ERROR, TEXT_ENCODING_ERROR } from "./apps/mobile/src/documents/textEncoding.js";
 import { FeedbackError } from "./app_parts/feedback.js";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -565,8 +566,14 @@ export function create_votic_handler(options = {}) {
     send_request_error(request, response, error, logger);
   }
  };
- handler.close = () => { if (!options.usageStore) usage_store.close(); if (!options.creditWallet) credit_wallet?.close(); };
- return handler;
+ const observe_status = watch_failures(env);
+ // Counts failed responses for the crash reports; the request itself is handled exactly as before.
+ const observed_handler = (request, response) => {
+  response.once("finish", () => observe_status(response.statusCode));
+  return handler(request, response);
+ };
+ observed_handler.close = () => { if (!options.usageStore) usage_store.close(); if (!options.creditWallet) credit_wallet?.close(); };
+ return observed_handler;
 }
 /** 401 that says whether signing in (again) will help: no credential at all, or one that is expired or invalid. */
 function auth_error(request) {

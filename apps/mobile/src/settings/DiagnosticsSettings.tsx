@@ -41,16 +41,16 @@ export function DiagnosticsSettings() {
           value={enabled}
           onValueChange={(next) => {
             setError(false);
-            void set_diagnostic_consent(user.uid, next)
+            void set_diagnostic_consent(user.uid, next, !!process.env.EXPO_PUBLIC_CRASH_DSN)
               .then(() => setEnabled(next))
               .catch(() => setError(true));
           }}
         />
       </View>
       <Text style={{ color: theme.mutedText, fontSize: 15, lineHeight: 22 }}>
-        If a Votic screen ever fails to open, let Votic know automatically so it can be fixed. Only the fact
-        that it happened is sent: never your documents, notes, recordings or anything you type. Off unless you
-        turn it on.
+        {process.env.EXPO_PUBLIC_CRASH_DSN
+          ? "Turning this on shares failure counts with Votic and crash locations, app build, device type and OS version with Sentry. No document, question or answer is attached. Earlier choices share counts only until you turn this off and on again."
+          : "If a Votic screen ever fails to open, let Votic know automatically so it can be fixed. Only the fact that it happened is sent: never your documents, notes, recordings or anything you type. Off unless you turn it on."}
       </Text>
       {error ? (
         <Text accessibilityRole="alert" style={{ color: theme.text }}>
