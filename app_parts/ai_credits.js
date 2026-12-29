@@ -24,6 +24,8 @@ export const FREE_SCAN_PAGES = 3;
 export const DOCUMENT_SMALL_BYTES = 100_000;
 /** A reservation whose request died (crash, lost process) gives its credits back after this long. */
 export const CREDIT_HOLD_MS = 10 * 60_000;
+/** How often one charged question can be answered again for free, for when its answer got lost on the way. */
+export const FREE_RETRIES = 3;
 /** Worst-case provider cost per credit under the current prices, with headroom; see the policy document. */
 export const MAX_USD_PER_CREDIT = 0.005, MAX_TOKENS_PER_CREDIT = 40_000;
 // A renewal can be reported slightly before the previous period's end; anything earlier is the same period.
@@ -104,6 +106,14 @@ function period_result(row, end, free) {
   return { start: row.period_start, end: free ? iso(end) : row.period_end, allowance: row.allowance, verified: free ? false : Boolean(row.verified) };
 }
 
+/** Adds a column that older databases lack. Another process may be adding it at the same time. */
+function add_column(db, table, definition) {
+  const present = () => db.prepare(`PRAGMA table_info(${table})`).all().some(({ name }) => name === definition.split(" ")[0]);
+  if (present()) return;
+  try { db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`); }
+  catch (error) { if (!present()) throw error; }
+}
+
 /** Shares the AI usage ledger's connection, so credit and token reservations live in one private database. */
 export function create_credit_ledger(db, { now = () => new Date() } = {}) {
   db.exec(`${CREDIT_WALLET_SCHEMA}
@@ -119,10 +129,10 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
     CREATE INDEX IF NOT EXISTS credit_charges_period ON credit_charges(uid, period_start);
     CREATE INDEX IF NOT EXISTS credit_charges_time ON credit_charges(uid, created_at);`);
   // Older databases have no explicit plan marker. Keep legacy rows nullable until their next use.
-  if (!db.prepare("PRAGMA table_info(credit_periods)").all().some(column => column.name === "is_free")) {
-    try { db.exec("ALTER TABLE credit_periods ADD COLUMN is_free INTEGER"); }
-    catch (error) { if (!db.prepare("PRAGMA table_info(credit_periods)").all().some(column => column.name === "is_free")) throw error; }
-  }
+  add_column(db, "credit_periods", "is_free INTEGER");
+  add_column(db, "credit_charges", "retry_key TEXT");
+  add_column(db, "credit_charges", "free_retries INTEGER NOT NULL DEFAULT 0");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS credit_charges_retry ON credit_charges(uid,retry_key) WHERE retry_key IS NOT NULL AND status IN ('reserved','charged')");
   const transaction = (work) => {
     db.exec("BEGIN IMMEDIATE");
     try { const result = work(); db.exec("COMMIT"); return result; }
@@ -177,7 +187,7 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
      * Holds the cost before any AI work. Monthly credits are used first (they expire at renewal); purchased
      * credits cover the rest. One request_id is held at most once. Throws when the person cannot afford it.
      */
-    reserve({ uid, request_id, feature, credits, period, freeLimit = null }) {
+    reserve({ uid, request_id, feature, credits, period, freeLimit = null, retry_key = null }) {
       if (!Number.isSafeInteger(credits) || credits <= 0) throw new Error("Invalid credit cost.");
       return transaction(() => {
         const existing = db.prepare("SELECT * FROM credit_charges WHERE request_id=?").get(request_id);
@@ -186,6 +196,16 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
           return { request_id, status: existing.status };
         }
         release_stale(uid);
+        if (retry_key) {
+          const previous = db.prepare("SELECT request_id,status,free_retries FROM credit_charges WHERE uid=? AND retry_key=? AND status IN ('reserved','charged')").get(uid, retry_key);
+          if (previous?.status === "reserved") throw new AiLimitError("This answer is still being prepared. Try again shortly.", "AI_REQUEST_PENDING");
+          if (previous && previous.free_retries < FREE_RETRIES) {
+            db.prepare("UPDATE credit_charges SET free_retries=free_retries+1 WHERE request_id=?").run(previous.request_id);
+            return { request_id, status: "charged", retry_of: previous.request_id };
+          }
+          // Every retry costs an AI call, so after the free ones the same question is charged like a new one.
+          if (previous) retry_key = null;
+        }
         if (freeLimit) {
           const cycle = calendar_month(now().getTime());
           const count = db.prepare(`SELECT COUNT(*) AS n FROM credit_charges WHERE uid=? AND created_at>=? AND created_at<? AND status IN ('reserved','charged') AND feature IN (SELECT value FROM json_each(?))`)
@@ -202,8 +222,8 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
         }
         const at = now().toISOString();
         if (from_purchased) db.prepare("INSERT INTO credit_spends(request_id,uid,credits,created_at) VALUES(?,?,?,?)").run(request_id, uid, from_purchased, at);
-        db.prepare("INSERT INTO credit_charges(request_id,uid,feature,period_start,subscription_credits,purchased_credits,status,created_at) VALUES(?,?,?,?,?,?,'reserved',?)")
-          .run(request_id, uid, feature, period.start, from_monthly, from_purchased, at);
+        db.prepare("INSERT INTO credit_charges(request_id,uid,feature,period_start,subscription_credits,purchased_credits,status,created_at,retry_key) VALUES(?,?,?,?,?,?,'reserved',?,?)")
+          .run(request_id, uid, feature, period.start, from_monthly, from_purchased, at, retry_key);
         return { request_id, status: "reserved" };
       });
     },
@@ -213,6 +233,8 @@ export function create_credit_ledger(db, { now = () => new Date() } = {}) {
     },
     /** No result reached the person (rejected, failed, canceled, timed out): give the credits back. Idempotent. */
     release(request_id) { transaction(() => release_rows("request_id=?", [request_id])); },
+    /** A free retry that never reached the provider cost nothing, so it can be used again. */
+    restore_retry(request_id) { db.prepare("UPDATE credit_charges SET free_retries=MAX(free_retries-1,0) WHERE request_id=?").run(request_id); },
     summary(uid, period) {
       return transaction(() => {
         release_stale(uid);

@@ -260,8 +260,9 @@ export async function ask_votic(
   history: { role: "user" | "assistant"; text: string }[] = [],
   explanationStyle: ExplanationStyle = "adaptive",
   feature: "ask-votic" | "catch-me-up" | "summary" = "ask-votic",
+  requestId?: string,
 ): Promise<VoticAnswer> {
-  const body = help_request_body(question, document, history, explanationStyle, feature);
+  const body = help_request_body(question, document, history, explanationStyle, feature, requestId);
   assert_help_request_size(body);
   const response = await api_fetch("/api/help", {
     method: "POST",

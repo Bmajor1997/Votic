@@ -11,6 +11,11 @@ import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider"
 import { router, searchParams } from "../mocks/expoRouter";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
+jest.mock("expo-crypto", () => ({
+  ...jest.requireActual<typeof import("expo-crypto")>("expo-crypto"),
+  randomUUID: jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID,
+}));
+
 jest.mock("expo-speech", () => ({
   speak: jest.fn(),
   stop: jest.fn(async () => {}),
@@ -530,6 +535,8 @@ describe("Reader", () => {
       expect.objectContaining({ title: "Field Guide" }),
       [],
       "adaptive",
+      "ask-votic",
+      expect.any(String),
     );
     // Each answer starts with a tappable chip naming its passage, and ends with a bookmark; nothing about the whole
     // conversation. The old Votic name and logo line is gone.
@@ -628,7 +635,9 @@ describe("Reader", () => {
       sectionIndex: 0,
       sectionTitle: null,
     });
+    const original = askVoticMock.mock.calls.at(-1);
     await fireEvent.press(retry);
+    expect(askVoticMock.mock.calls.at(-1)).toEqual(original);
     await waitFor(() => expect(screen.getByText("It saves time.")).toBeTruthy());
     const [first, second] = askVoticMock.mock.calls;
     expect(second).toEqual(first);
@@ -672,6 +681,8 @@ describe("Reader", () => {
       expect.anything(),
       [{ role: "user", text: "Why does focus help?" }],
       "adaptive",
+      "ask-votic",
+      expect.any(String),
     );
     await act(async () => {});
     expect(JSON.parse((await AsyncStorage.getItem(ONBOARDING_KEY)) ?? "{}").askedVotic).toBe(true);

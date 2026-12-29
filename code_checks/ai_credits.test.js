@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { create_credit_ledger, credit_cost, percent_remaining, CREDIT_HOLD_MS, MAX_USD_PER_CREDIT } from "../app_parts/ai_credits.js";
+import { create_credit_ledger, credit_cost, percent_remaining, CREDIT_HOLD_MS, FREE_RETRIES, MAX_USD_PER_CREDIT } from "../app_parts/ai_credits.js";
 import { create_usage_store, AiLimitError } from "../app_parts/ai_usage.js";
 import { create_credit_wallet } from "../app_parts/credit_wallet.js";
 
@@ -261,6 +261,93 @@ test("account deletion removes the account's credit history and later purchases 
     assert.equal(wallet.grant({ ...event, id: "evt-2", transaction_id: "tx-2" }).processed, false);
     assert.equal(wallet.balance("gone"), 0);
   } finally { wallet.close(); store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a lost answer is retried without a new charge three times, then charged like a new question, also after a restart", () => {
+  const now = clock("2026-11-05T00:00:00Z"), db = new DatabaseSync(":memory:");
+  let credits = create_credit_ledger(db, { now });
+  const period = credits.period("u", subscriber("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"), 1000);
+  const ask = (request_id, retry_key = "same", uid = "u") => credits.reserve({ uid, request_id, feature: "help", credits: 5, period, retry_key }).status;
+  const used = () => credits.summary("u", period).used;
+  assert.equal(ask("first"), "reserved");
+  assert.throws(() => ask("too-soon"), (error) => error instanceof AiLimitError && error.code === "AI_REQUEST_PENDING" && /still being prepared/.test(error.message));
+  credits.release("first");
+  assert.equal(ask("second"), "reserved", "a released question is held again");
+  credits.charge("second");
+  assert.equal(FREE_RETRIES, 3);
+  for (let retry = 1; retry <= FREE_RETRIES; retry++) {
+    credits = create_credit_ledger(db, { now });
+    assert.equal(ask(`free-${retry}`), "charged");
+    assert.equal(used(), 5);
+  }
+  assert.equal(ask("paid-again"), "reserved");
+  credits.charge("paid-again");
+  assert.equal(used(), 10);
+  assert.equal(ask("paid-once-more"), "reserved", "a new charge does not bring new free retries");
+  credits.charge("paid-once-more");
+  assert.equal(ask("other-question", "other"), "reserved");
+  assert.equal(ask("other-person", "same", "v"), "reserved");
+  assert.equal(ask("no-key-1", null), "reserved");
+  assert.equal(ask("no-key-2", null), "reserved");
+  assert.equal(used(), 30);
+});
+
+test("a free retry given back can be used again, but never adds more than three", () => {
+  const now = clock("2026-11-05T00:00:00Z"), credits = ledger(now);
+  const period = credits.period("u", subscriber("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"), 1000);
+  const ask = (request_id) => credits.reserve({ uid: "u", request_id, feature: "help", credits: 1, period, retry_key: "same" });
+  assert.equal(ask("first").retry_of, undefined);
+  credits.charge("first");
+  credits.restore_retry("first");
+  assert.equal(ask("refused").retry_of, "first");
+  credits.restore_retry("first");
+  for (let retry = 1; retry <= FREE_RETRIES; retry++) assert.equal(ask(`free-${retry}`).status, "charged");
+  assert.equal(ask("paid").status, "reserved");
+});
+
+test("a retry after a crash waits for the lost hold to expire", () => {
+  const now = clock("2026-11-05T00:00:00Z"), credits = ledger(now);
+  const period = credits.period("u", subscriber("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"), 1000);
+  const ask = (request_id) => credits.reserve({ uid: "u", request_id, feature: "help", credits: 1, period, retry_key: "same" }).status;
+  ask("crashed");
+  now.add(CREDIT_HOLD_MS + 1);
+  assert.equal(ask("again"), "reserved");
+  assert.equal(credits.summary("u", period).used, 1);
+});
+
+test("a ledger from before retries keeps its charges and accepts retries", () => {
+  const now = clock("2026-11-05T00:00:00Z"), db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE credit_charges (request_id TEXT PRIMARY KEY, uid TEXT NOT NULL, feature TEXT NOT NULL, period_start TEXT NOT NULL,
+    subscription_credits INTEGER NOT NULL, purchased_credits INTEGER NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, settled_at TEXT)`);
+  db.prepare("INSERT INTO credit_charges VALUES(?,?,?,?,?,?,?,?,?)").run("old", "u", "help", "2026-11-01T00:00:00.000Z", 7, 0, "charged", now().toISOString(), null);
+  const credits = create_credit_ledger(db, { now });
+  const period = credits.period("u", subscriber("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"), 1000);
+  const ask = (request_id) => credits.reserve({ uid: "u", request_id, feature: "help", credits: 1, period, retry_key: "same" }).status;
+  assert.equal(ask("new"), "reserved");
+  credits.charge("new");
+  assert.equal(ask("retry"), "charged");
+  assert.equal(credits.summary("u", period).used, 8);
+});
+
+test("the monthly feature count holds one account's active and charged operations of this month only", () => {
+  const now = clock("2026-10-31T12:00:00Z"), credits = ledger(now);
+  const period = credits.period("u", {}, 100);
+  const use = (request_id, feature, uid = "u") => credits.reserve({ uid, request_id, feature, credits: 1, period });
+  use("last-month", "scan-ocr");
+  credits.charge("last-month");
+  now.set("2026-11-05T00:00:00Z");
+  use("crashed", "scan-ocr");
+  now.add(CREDIT_HOLD_MS + 1);
+  use("charged", "scan-ocr");
+  credits.charge("charged");
+  use("active", "summary");
+  use("released", "scan-ocr");
+  credits.release("released");
+  use("other-feature", "help");
+  use("other-person", "scan-ocr", "v");
+  assert.equal(credits.monthly_feature_count("u", ["scan-ocr", "summary"]), 2);
+  assert.equal(credits.monthly_feature_count("u", ["scan-ocr"]), 1);
+  assert.equal(credits.monthly_feature_count("u", ["pdf-ocr"]), 0);
 });
 
 test("monthly cycles count from the anchor and clamp to the month's last day, including leap years", async () => {

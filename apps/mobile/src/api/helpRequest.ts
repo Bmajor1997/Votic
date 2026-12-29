@@ -11,12 +11,14 @@ export function help_request_body(
   history: HelpHistory = [],
   explanationStyle: ExplanationStyle = "adaptive",
   feature: "ask-votic" | "catch-me-up" | "summary" = "ask-votic",
+  requestId?: string,
 ) {
   return JSON.stringify({
     question,
     client: "mobile",
     ...(feature !== "ask-votic" ? { feature } : {}),
     document,
+    ...(requestId ? { requestId } : {}),
     ...(history.length ? { history } : {}),
     ...(explanationStyle !== "adaptive" ? { explanationStyle } : {}),
   });

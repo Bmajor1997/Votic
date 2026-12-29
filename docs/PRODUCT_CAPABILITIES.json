@@ -586,6 +586,14 @@
     "verification": [
       {
         "path": "code_checks/ai_usage_api.test.js",
+        "case": "retrying a completed Ask Votic request after restart uses the original credit charge",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ASK-001-A1"
+        ]
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
         "case": "each answered document question is charged once; failures and fallbacks are free",
         "runner": "node",
         "criteria": [
@@ -1039,5 +1047,52 @@
     "limitations": "Checked with the app's own storage code. The system's file picker and share sheet are not driven.",
     "recovery": "Interrupt before confirmation, reopen and retry. Check for loss, false success or duplicates.",
     "accessibility": "Complete with named controls and check focus and failure feedback using large text and screen reader"
+  },
+  {
+    "id": "VOTIC-UPDATE-001",
+    "area": "UPDATE",
+    "name": "Open the store from a required mobile update",
+    "requirement_source": "docs/MOBILE_BUILDS.md",
+    "criticality": "P1",
+    "user": "Reader",
+    "platforms": [
+      "Android",
+      "iOS"
+    ],
+    "preconditions": "Use a test release policy and synthetic store links.",
+    "acceptance": [
+      {
+        "id": "VOTIC-UPDATE-001-A1",
+        "text": "A corrected store link is used after foregrounding the app with the same required build",
+        "covers": [
+          "integration",
+          "recovery"
+        ],
+        "method": "contract"
+      }
+    ],
+    "implementation": [
+      "apps/mobile/src/UpdateNotice.tsx",
+      "apps/mobile/src/buildPolicy.ts",
+      "build_policy.js"
+    ],
+    "verification": [
+      {
+        "path": "code_checks/build_policy.test.js",
+        "case": "refreshing a required iOS update adopts a corrected store address for the same build",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-UPDATE-001-A1"
+        ]
+      }
+    ],
+    "dimensions": [
+      "controls",
+      "recovery"
+    ],
+    "status": "implemented, runtime unverified",
+    "limitations": "Installed-device verification and opening a live iOS store listing were not exercised by this test.",
+    "recovery": "Correct the store link and foreground the app.",
+    "accessibility": "Verify the required-update heading and the named update button on device."
   }
 ]

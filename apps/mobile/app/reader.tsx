@@ -76,6 +76,7 @@ import { conversation_summary_request, CONVERSATION_SUMMARY_PROMPT } from "../sr
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
 import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { AskConversationMenu, type AskConversationAction } from "../src/ask/AskConversationMenu";
 import { VoticLogo } from "../src/components/VoticLogo";
@@ -277,8 +278,7 @@ function ReaderContent() {
   const askInputRef = useRef<TextInput>(null);
   useWebAutoGrow(askInputRef, askQuestion, ASK_INPUT_MIN_HEIGHT, ASK_INPUT_MAX_HEIGHT);
   const [askError, setAskError] = useState("");
-  /** The question that got no answer, so it can be asked again without typing it. */
-  const [unanswered, setUnanswered] = useState("");
+  const { unanswered, setUnanswered, ask_once } = useAskOnce();
   const [conversationSummary, setConversationSummary] = useState<ConversationSummary | null>(null);
   const summaryAt = conversationSummary?.after ?? 0;
   const [conversationSaved, setConversationSaved] = useState(false);
@@ -620,8 +620,12 @@ function ReaderContent() {
     setUnanswered("");
     setAskSending(true);
     try {
-      const request = prepare_ask_request(context, clean, history);
-      const answer = await ask_votic(clean, request.document, request.history, explanationStyle);
+      const { request, answer } = await ask_once(
+        clean,
+        Boolean(retry),
+        () => prepare_ask_request(context, clean, history),
+        explanationStyle,
+      );
       const grounded = answered_from_context(request, answer);
       // Point at the exact passage holding the sentence the answer rests on, not just the start of its section.
       const { link, sectionTitle } = answer_passage(

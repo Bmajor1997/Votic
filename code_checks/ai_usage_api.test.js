@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { create_usage_store } from "../app_parts/ai_usage.js";
+import { AiLimitError, create_usage_store } from "../app_parts/ai_usage.js";
 import { add_months } from "../app_parts/ai_credits.js";
 import { create_votic_server } from "../votic_server.js";
 
@@ -281,4 +281,59 @@ test("concurrent Free summaries cannot exceed five reservations", async () => {
     assert.equal(calls, 5);
     assert.equal((await ai_usage(post)).body.monthly.used, 10);
   });
+});
+
+test("a retry refused before it reaches the provider doesn't use up a free retry", async () => {
+  const input = { question: "What changed?", document, requestId: "385f132e-8dc1-4b88-aa08-48c586d508d3" };
+  let calls = 0, refuse = false;
+  const store = create_usage_store(base_env);
+  const reserve = store.reserve;
+  store.reserve = function (...call) {
+    if (refuse) throw new AiLimitError("Too many AI requests. Please try again shortly.");
+    return reserve.apply(this, call);
+  };
+  const ai = async () => { calls++; return provider(document_answer); };
+  try {
+    await with_server({ store, ai }, async ({ post }) => {
+      const ask = async () => { const reply = await post("/api/help", input); await reply.arrayBuffer(); return reply.status; };
+      const used = async () => (await ai_usage(post)).body.monthly.used;
+      assert.equal(await ask(), 200);
+      refuse = true;
+      for (let attempt = 0; attempt < 4; attempt++) assert.equal(await ask(), 429);
+      refuse = false;
+      assert.equal(calls, 1);
+      for (let retry = 0; retry < 3; retry++) {
+        assert.equal(await ask(), 200);
+        assert.equal(await used(), 1);
+      }
+      assert.equal(await ask(), 200);
+      assert.equal(await used(), 2, "retries that reached the provider still count");
+      assert.equal(calls, 5);
+    });
+  } finally { store.close(); }
+});
+
+test("retrying a completed Ask Votic request after restart uses the original credit charge", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "votic-ask-retry-"));
+  const path = join(folder, "usage.sqlite");
+  const input = { question: "What changed?", document, requestId: "385f132e-8dc1-4b88-aa08-48c586d508d3" };
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const store = create_usage_store(base_env, { path });
+      try {
+        await with_server({ store, ai: async () => provider(document_answer) }, async ({ post }) => {
+          const reply = await post("/api/help", input);
+          assert.equal(reply.status, 200);
+          if (attempt === 0) await reply.arrayBuffer(); // The first result is lost to the caller.
+          else assert.equal((await reply.json()).answer, "They improved.");
+          assert.equal((await ai_usage(post)).body.monthly.used, 1);
+          if (attempt === 1) {
+            const next = await post("/api/help", { ...input, requestId: "c87b65f9-aae1-4390-a5d3-320c15a615b8" });
+            assert.equal(next.status, 200);
+            assert.equal((await ai_usage(post)).body.monthly.used, 2);
+          }
+        });
+      } finally { store.close(); }
+    }
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });

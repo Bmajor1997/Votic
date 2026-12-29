@@ -56,6 +56,18 @@ it("covers the app when an update is required, and explains a store that will no
   expect(screen.getByRole("alert")).toBeTruthy();
 });
 
+it("opens a corrected store link after resuming on the same required build", async () => {
+  const corrected = "https://apps.apple.com/app/id654321";
+  fetched
+    .mockResolvedValueOnce({ required: true, store: "https://apps.apple.com/app/id123456", version: 11 })
+    .mockResolvedValueOnce({ required: true, store: corrected, version: 11 });
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValueOnce(undefined);
+  await show_notice();
+  await act(async () => resume("active"));
+  await fireEvent.press(screen.getByRole("button", { name: "Update Votic" }));
+  expect(open).toHaveBeenLastCalledWith(corrected);
+});
+
 it("reminds once a week on Settings only, survives returning to the app, and can be dismissed", async () => {
   fetched.mockImplementation(async () => ({ required: false, store, version: 11 }));
   await show_notice();

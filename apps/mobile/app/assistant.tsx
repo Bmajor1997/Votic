@@ -55,6 +55,7 @@ import { AskLink } from "../src/ask/documentSections";
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
 import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { useActivity } from "../src/activity/ActivityProvider";
 import { ask_event_for } from "../src/activity/askCategories";
@@ -138,6 +139,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const inputRef = useRef<TextInput>(null);
   useWebAutoGrow(inputRef, question, INPUT_MIN_HEIGHT, INPUT_MAX_HEIGHT);
   const lastQuestion = useRef("");
+  const { ask_once } = useAskOnce();
   const [flight, setFlight] = useState<PromptFlight | null>(null);
   const rootRef = useRef<View>(null);
   const composerTargetRef = useRef<View>(null);
@@ -272,8 +274,12 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     if (!retry) setError("");
     setSending(true);
     try {
-      const request = prepare_ask_request(askContext, clean, messages);
-      const answer = await ask_votic(clean, request.document, request.history, explanationStyle);
+      const { request, answer } = await ask_once(
+        clean,
+        Boolean(retry),
+        () => prepare_ask_request(askContext, clean, messages),
+        explanationStyle,
+      );
       const grounded = answered_from_context(request, answer);
       const { link, sectionTitle } = answer_passage(
         answer_link(request, answer.sectionIndex),

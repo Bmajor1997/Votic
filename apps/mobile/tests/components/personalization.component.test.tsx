@@ -10,6 +10,11 @@ import { ask_votic } from "../../src/api/voticApi";
 import { EMPTY_ANSWERS, PersonalizationAnswers } from "../../src/onboarding/onboardingModel";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
+jest.mock("expo-crypto", () => ({
+  ...jest.requireActual<typeof import("expo-crypto")>("expo-crypto"),
+  randomUUID: jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID,
+}));
+
 jest.mock("../../src/api/voticApi", () => ({ ask_votic: jest.fn() }));
 const askVoticMock = jest.mocked(ask_votic);
 
@@ -101,7 +106,14 @@ describe("Ask Votic suggestions", () => {
     await render_with_providers(<AskVotic />, { reduceMotion: true, accountSetup: "none" });
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "What is ATP?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
-    expect(askVoticMock).toHaveBeenLastCalledWith("What is ATP?", undefined, [], "quick");
+    expect(askVoticMock).toHaveBeenLastCalledWith(
+      "What is ATP?",
+      undefined,
+      [],
+      "quick",
+      "ask-votic",
+      expect.any(String),
+    );
   });
 });
 
