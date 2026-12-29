@@ -261,3 +261,15 @@ test("answer reports require identity and explicit consent, persist privately, a
     assert.equal(store.feedback.dashboard().bugs.length, 0);
   } finally { store.close(); }
 });
+
+test("a safety report leads the dashboard until it is resolved, then an open problem more people have leads", () => {
+  const store = create_usage_store();
+  try {
+    const { feedback } = store;
+    const { id } = feedback.create("a", { category: "bug", title: "AI content report: Unsafe advice", description: "Answer", requestId: "safety-report-123" }) && feedback.dashboard().bugs[0];
+    for (const uid of ["b", "c"]) feedback.create(uid, { category: "bug", title: "Open problem", description: "Still happening", requestId: "open-problem-1234" });
+    assert.equal(feedback.dashboard().bugs[0].id, id);
+    feedback.mutate({ action: "update", id, status: "Resolved" });
+    assert.equal(feedback.dashboard().bugs[0].title, "Open problem");
+  } finally { store.close(); }
+});
