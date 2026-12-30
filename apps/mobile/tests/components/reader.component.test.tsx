@@ -9,6 +9,7 @@ import { ONBOARDING_KEY } from "../../src/onboarding/OnboardingProvider";
 import { ask_votic } from "../../src/api/voticApi";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { router, searchParams } from "../mocks/expoRouter";
+import { RetryableError } from "../../src/api/retryableError";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
 jest.mock("expo-crypto", () => ({
@@ -712,6 +713,7 @@ describe("Reader", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
     await waitFor(() => expect(screen.getByText(LIMIT)).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByLabelText("Conversation notes preview")).toBeNull();
     // All ten messages were sent, not just the last six.
     const transcript = askVoticMock.mock.calls.at(-1)?.[1]?.sections[0].text;
@@ -719,6 +721,26 @@ describe("Reader", () => {
       expect(transcript).toContain(`You: Question ${turn}?`);
       expect(transcript).toContain(`Votic: Answer ${turn}.`);
     }
+  });
+
+  it("sends a summary that got lost again as the same request", async () => {
+    await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    const reply = { mode: "document-ai", sectionIndex: null, sectionTitle: null };
+    askVoticMock.mockResolvedValueOnce({ ...reply, answer: "First answer." });
+    await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why focus?");
+    await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+    await screen.findByText("First answer.");
+    askVoticMock.mockRejectedValueOnce(new RetryableError("Votic could not connect."));
+    await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+    await screen.findByText("Votic could not connect.");
+    askVoticMock.mockResolvedValueOnce({ ...reply, answer: "The short version." });
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("The short version.");
+    const [failed, retried] = askVoticMock.mock.calls.slice(-2);
+    expect(retried).toEqual(failed);
+    expect(retried?.[5]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("closes Ask Votic at once with Reduce Motion and returns to the Reader where it was", async () => {

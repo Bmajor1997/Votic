@@ -10,6 +10,10 @@ import { router } from "../mocks/expoRouter";
 import { create_document_store } from "../../src/documents/documentStorage";
 import { render_with_providers } from "../renderWithProviders";
 
+jest.mock("expo-crypto", () => ({
+  ...jest.requireActual<typeof import("expo-crypto")>("expo-crypto"),
+  randomUUID: jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID,
+}));
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("../../src/api/voticApi", () => ({ extract_document: jest.fn(), scan_document_image: jest.fn() }));
 jest.mock("../../src/documents/importCache", () => ({
@@ -75,6 +79,7 @@ describe("document import", () => {
         expect.anything(),
         expect.anything(),
         expect.any(Function),
+        expect.any(String),
       ),
     );
     await waitFor(() => expect(screen.getByText("Added to your library")).toBeTruthy());
@@ -249,6 +254,10 @@ describe("a file that could not be imported", () => {
     await waitFor(() => expect(screen.getByText("Added to your library")).toBeTruthy());
     expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(1);
     expect(extract_document).toHaveBeenCalledTimes(2);
+    // The same reference both times, so pages that were read but whose text got lost are not charged twice.
+    const [first, second] = jest.mocked(extract_document).mock.calls.map((call) => call[4]);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
     expect(remove_import_temp).toHaveBeenCalledWith(FILE.uri);
   });
 

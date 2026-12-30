@@ -182,6 +182,43 @@ test("camera scans are charged per result; a failed or unreadable scan is not", 
   });
 });
 
+test("sending the same photo or scanned PDF again after its text got lost is not charged twice", async () => {
+  const photo = Buffer.alloc(2000); photo.set([255, 216, 255]);
+  const other = Buffer.from(photo); other[1999] = 1;
+  await with_server({ revenue_cat: async () => ({ ok: true, json: async () => customer(null) }), ai: async () => provider(answer("Page text")) }, async ({ base, post }) => {
+    const scan = async (body, reference) => {
+      const reply = await fetch(base + "/api/scan", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Votic-Filename": "page.jpg", ...(reference ? { "X-Votic-Request-Id": reference } : {}) }, body });
+      await reply.arrayBuffer();
+      return reply.status;
+    };
+    const used = async () => { const { monthly, freeScans } = (await ai_usage(post)).body; return [monthly.used, freeScans.remaining]; };
+    const reference = "385f132e-8dc1-4b88-aa08-48c586d508d3";
+    assert.equal(await scan(photo, "short"), 400);
+    assert.equal(await scan(photo, reference), 200);
+    assert.deepEqual(await used(), [3, 2]);
+    assert.equal(await scan(photo, reference), 200);
+    assert.deepEqual(await used(), [3, 2], "neither credits nor a Free page are used twice");
+    assert.equal(await scan(other, reference), 200);
+    assert.deepEqual(await used(), [6, 1], "another photo is charged, whatever reference it carries");
+    assert.equal(await scan(photo), 200);
+    assert.deepEqual(await used(), [9, 0], "an app that sends no reference works as before");
+  });
+  const extract_document = async () => { throw Object.assign(new Error("scanned pdf"), { code: "PDF_OCR_REQUIRED" }); };
+  await with_server({ env: { VOTIC_MONTHLY_CREDITS: "500" }, extract_document, ai: async () => provider(answer("Scanned words")) }, async ({ base, post }) => {
+    const pdf = Buffer.from("%PDF-1.4\nscan");
+    const extract = async (reference) => {
+      const reply = await fetch(base + "/api/extract", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Votic-Filename": "scan.pdf", "X-Votic-Request-Id": reference }, body: pdf });
+      await reply.arrayBuffer();
+      assert.equal(reply.status, 200);
+      return (await ai_usage(post)).body.monthly.used;
+    };
+    const once = await extract("385f132e-8dc1-4b88-aa08-48c586d508d3");
+    assert.ok(once > 0);
+    assert.equal(await extract("385f132e-8dc1-4b88-aa08-48c586d508d3"), once);
+    assert.equal(await extract("c87b65f9-aae1-4390-a5d3-320c15a615b8"), once * 2);
+  });
+});
+
 test("account deletion leaves no credit balance for the account", async () => {
   const store = create_usage_store(base_env);
   try {

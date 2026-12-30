@@ -30,7 +30,7 @@ Responses Write is needed for text/image calls. The initial model is `gpt-6-luna
 - Catch Me Up already passes progress-bounded excerpts to Ask Votic. It now labels those calls `catch-me-up` for accounting.
 - Check My Understanding builds questions and self-check feedback locally. It does not make paid model calls.
 - Smart Cleanup is local PDF/Word/webpage cleanup, with webpage SSRF protections. It does not make paid model calls.
-- AI document review (`/api/review`) and camera OCR (`/api/scan`) share the new accounting gateway. Local review fallback remains available.
+- AI document review (`/api/review`) and camera OCR (`/api/scan`) share the new accounting gateway. Local review fallback remains available. The app sends `X-Votic-Request-Id` with a photo or document. The same reference with the same bytes is a retry: it costs credits and Free scan pages once, like a repeated `requestId` on `/api/help`. Older apps send none and are charged per result.
 - UI, Firebase sign-in, onboarding, RevenueCat paywall and device speech remain in their existing flows. Allowances are backend configuration; they are not inferred from unverified mobile paywall state or RevenueCat entitlement claims.
 
 ## Limits and ledger

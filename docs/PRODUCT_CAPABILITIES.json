@@ -125,6 +125,15 @@
           "recovery"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-IMPORT-001-A4",
+        "text": "A photo or scanned PDF sent again after its text got lost costs credits and Free scan pages once",
+        "covers": [
+          "server",
+          "recovery"
+        ],
+        "method": "contract"
       }
     ],
     "implementation": [
@@ -178,7 +187,16 @@
         "case": "is sent again without choosing it twice when the fault was Votic's",
         "runner": "separate",
         "criteria": [
-          "VOTIC-IMPORT-001-A3"
+          "VOTIC-IMPORT-001-A3",
+          "VOTIC-IMPORT-001-A4"
+        ]
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "sending the same photo or scanned PDF again after its text got lost is not charged twice",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-IMPORT-001-A4"
         ]
       }
     ],
@@ -621,6 +639,15 @@
           "recovery"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A8",
+        "text": "A conversation summary that got lost is sent again as the same request, and one that can't succeed isn't offered again",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -735,6 +762,54 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-ASK-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "summarizes again after a failed summary, instead of asking the last question again",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "doesn't offer to summarize again when it would only fail the same way",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "sends a summary that got lost again as the same request",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "keeps the question at the top when the keyboard closes after it was sent",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "doesn't pull back someone who scrolled up before the keyboard closed",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "counts scrolling by a screen reader, which reports no drag, as reading an earlier answer",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
         ]
       }
     ],

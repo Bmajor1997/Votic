@@ -428,6 +428,7 @@ export function create_votic_handler(options = {}) {
     try {
       const body = await read_body(request, config.max_document_bytes, Math.min(config.body_timeout_ms, remaining()));
       if (!body.length) throw new HttpError(400, "The uploaded document is empty.");
+      const retry_key = upload_retry_key(request, "pdf-ocr", body);
       if (!valid_signature(name, body)) throw new HttpError(415, "The document contents do not match its filename.");
       let result, picture_pages = 0;
       const on_pictures_skipped = (pages) => { picture_pages = pages; };
@@ -445,7 +446,7 @@ export function create_votic_handler(options = {}) {
         const limit = take_ai_call(ai_client);
         if (limit) throw new HttpError(limit === AI_LIMIT_MESSAGE ? 503 : 429, limit);
         // Text that came back empty is not a result, so it is not charged.
-        try { result = await with_credits(plan, "pdf-ocr", credit_cost("pdf-ocr", body.length), async (fetch_impl) => (await extract_scanned_pdf_text(body, { env, fetch_impl, timeout_ms: remaining(), signal })) || no_text(422, "No readable text was found in this scanned PDF.")); }
+        try { result = await with_credits(plan, "pdf-ocr", credit_cost("pdf-ocr", body.length), async (fetch_impl) => (await extract_scanned_pdf_text(body, { env, fetch_impl, timeout_ms: remaining(), signal })) || no_text(422, "No readable text was found in this scanned PDF."), retry_key); }
         catch (ocr_error) {
           if (ocr_error instanceof HttpError || ocr_error.status === 429) throw ocr_error;
           // The transcription reached its length limit; part of a document is not offered as the whole of it.
@@ -476,6 +477,8 @@ export function create_votic_handler(options = {}) {
       let body = await read_body(request, Math.min(config.max_document_bytes, 12_000_000), Math.min(config.body_timeout_ms, remaining()));
       if (!body.length) throw new HttpError(400, "The scanned page is empty.");
       scan_mime_type(name, body);
+      // From the photo as it was sent: a converted one need not have the same bytes each time.
+      const retry_key = upload_retry_key(request, "scan-ocr", body);
       if (/\.hei[cf]$/i.test(name)) {
         try { body = await (options.convertHeif || convert_heif_isolated)(body, { signal, timeoutMs: Math.min(10_000, remaining()) }); }
         catch (error) {
@@ -489,7 +492,7 @@ export function create_votic_handler(options = {}) {
       const limit_message = take_ai_call(ai_client);
       if (limit_message) throw new HttpError(limit_message === AI_LIMIT_MESSAGE ? 503 : 429, limit_message);
       try {
-        const text = await with_credits(plan, "scan-ocr", credit_cost("scan-ocr"), async (fetch_impl) => (await extract_scan_text(name, body, { env, fetch_impl, timeout_ms: Math.min(30_000, remaining()), signal })) || no_text(400, "Votic could not find readable text in this scanned page. Try again with better lighting and keep the page flat."));
+        const text = await with_credits(plan, "scan-ocr", credit_cost("scan-ocr"), async (fetch_impl) => (await extract_scan_text(name, body, { env, fetch_impl, timeout_ms: Math.min(30_000, remaining()), signal })) || no_text(400, "Votic could not find readable text in this scanned page. Try again with better lighting and keep the page flat."), retry_key);
         send_json(response, 200, { text });
       } catch (error) {
         if (error instanceof HttpError || error.status === 429) throw error;
@@ -535,7 +538,7 @@ export function create_votic_handler(options = {}) {
       if (typeof question !== "string" || !question.trim() || question.length > 1000) throw new HttpError(400, "Type a shorter question about using Votic.");
       const safe_history = validate_help_history(history);
       const style = validate_explanation_style(explanationStyle);
-      if (requestId !== undefined && (typeof requestId !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)))
+      if (requestId !== undefined && (typeof requestId !== "string" || !REQUEST_ID.test(requestId)))
         throw new HttpError(400, "Invalid question reference.");
       const safe_document = document ? validate_review_document(document, { too_long_message: HELP_DOCUMENT_TOO_LONG, preserve_section_indexes: true }) : null;
       // Bind a retry to the exact input. The durable credit ledger never stores the question or answer.
@@ -601,6 +604,15 @@ function auth_error(request) {
     : new HttpError(401, "Sign in to continue.");
   error.code = presented ? "AUTH_EXPIRED" : "AUTH_REQUIRED";
   return error;
+}
+const REQUEST_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** What a retry of the same paid upload shares with the first try: its reference and its exact bytes. Older apps send none. */
+function upload_retry_key(request, feature, body) {
+  const reference = request.headers["x-votic-request-id"];
+  if (reference === undefined) return null;
+  if (typeof reference !== "string" || !/^[\w.-]{16,80}$/.test(reference)) throw new HttpError(400, "Invalid document reference.");
+  const file = createHash("sha256").update(body).digest("hex");
+  return createHash("sha256").update(JSON.stringify([reference, feature, file])).digest("hex");
 }
 const ANSWER_REPORT_REASONS = { harmful: "Unsafe advice", offensive: "Offensive or harmful", inaccurate: "Wrong or misleading", other: "Something else" };
 const ANSWER_REPORT_FIELDS = ["reason", "answer", "consent", "note", "appVersion", "requestId"];

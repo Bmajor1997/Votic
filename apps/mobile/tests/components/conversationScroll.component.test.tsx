@@ -44,7 +44,9 @@ async function grow_content(height: number) {
 async function scroll_by_hand(y: number) {
   const view = screen.getByTestId("ask-conversation");
   await fireEvent(view, "scrollBeginDrag", { nativeEvent: { contentOffset: { x: 0, y } } });
-  await fireEvent.scroll(view, { nativeEvent: { contentOffset: { x: 0, y } } });
+  await fireEvent.scroll(view, {
+    nativeEvent: { contentOffset: { x: 0, y }, layoutMeasurement: { width: 360, height: VIEWPORT } },
+  });
 }
 async function open_with_answer() {
   jest.mocked(ask_votic).mockResolvedValueOnce(reply("First answer."));
@@ -78,6 +80,57 @@ it("moves a new question to the top once, with room below it for a short answer"
   expect(scrolls).toEqual([0, 1400]);
   expect(ends).toBe(0);
   expect(StyleSheet.flatten(screen.getByTestId("latest-turn").props.style).minHeight).toBe(VIEWPORT);
+});
+
+/** The keyboard closes: the phone moves the content first, then lays out the taller conversation. */
+async function close_keyboard(clamped: number, height: number) {
+  const view = screen.getByTestId("ask-conversation");
+  const size = { width: 360, height };
+  await fireEvent.scroll(view, {
+    nativeEvent: { contentOffset: { x: 0, y: clamped }, layoutMeasurement: size },
+  });
+  await fireEvent(view, "layout", { nativeEvent: { layout: { x: 0, y: 0, ...size } } });
+  await lay_out(1400, height);
+}
+
+it("keeps the question at the top when the keyboard closes after it was sent", async () => {
+  await open_with_answer();
+  let finish!: (value: ReturnType<typeof reply>) => void;
+  jest.mocked(ask_votic).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await send("Second question?");
+  await lay_out(1400);
+  await fireEvent.scroll(screen.getByTestId("ask-conversation"), {
+    nativeEvent: { contentOffset: { x: 0, y: 1400 }, layoutMeasurement: { width: 360, height: VIEWPORT } },
+  });
+  await close_keyboard(1100, 900);
+  expect(scrolls).toEqual([0, 1400, 1400]);
+  await act(async () => finish(reply("Second answer.")));
+  expect(screen.queryByRole("button", { name: "New answer" })).toBeNull();
+});
+
+it("doesn't pull back someone who scrolled up before the keyboard closed", async () => {
+  await open_with_answer();
+  jest.mocked(ask_votic).mockResolvedValueOnce(reply("Second answer."));
+  await send("Second question?");
+  await lay_out(1400);
+  await scroll_by_hand(300);
+  await close_keyboard(300, 900);
+  expect(scrolls).toEqual([0, 1400]);
+});
+
+it("counts scrolling by a screen reader, which reports no drag, as reading an earlier answer", async () => {
+  await open_with_answer();
+  let finish!: (value: ReturnType<typeof reply>) => void;
+  jest.mocked(ask_votic).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await send("Second question?");
+  await lay_out(1400);
+  const layoutMeasurement = { width: 360, height: VIEWPORT };
+  for (const y of [1400, 300])
+    await fireEvent.scroll(screen.getByTestId("ask-conversation"), {
+      nativeEvent: { contentOffset: { x: 0, y }, layoutMeasurement },
+    });
+  await act(async () => finish(reply("Second answer.")));
+  expect(screen.getByRole("button", { name: "New answer" })).toBeTruthy();
 });
 
 it("leaves someone who is reading an earlier answer where they are, and offers the new one", async () => {

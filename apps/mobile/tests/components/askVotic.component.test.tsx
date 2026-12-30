@@ -6,6 +6,7 @@ import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider"
 import { AskVotic } from "../../app/assistant";
 import { ask_votic, VoticAnswer } from "../../src/api/voticApi";
 import { router } from "expo-router";
+import { RetryableError } from "../../src/api/retryableError";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
 jest.mock("expo-crypto", () => ({
@@ -113,14 +114,40 @@ it("summarizes again after a failed summary, instead of asking the last question
   askVoticMock.mockResolvedValueOnce(reply("Real answer."));
   await ask("Why focus?");
   await screen.findByText("Real answer.");
-  askVoticMock.mockRejectedValueOnce(new Error(CONNECTION_ERROR));
+  askVoticMock.mockRejectedValueOnce(new RetryableError(CONNECTION_ERROR));
   await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
   await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
   await screen.findByText(CONNECTION_ERROR);
+  expect(screen.getByRole("button", { name: "Try again" }).props.accessibilityHint).toBe(
+    "Summarizes the conversation again",
+  );
   askVoticMock.mockResolvedValueOnce(reply("The short version."));
   await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("The short version.")).toBeTruthy();
-  expect(askVoticMock.mock.calls.at(-1)?.[4]).toBe("summary");
+  // The very same request, so a summary whose answer got lost is not charged twice.
+  const [failed, retried] = askVoticMock.mock.calls.slice(-2);
+  expect(retried).toEqual(failed);
+  expect(retried?.[4]).toBe("summary");
+  expect(retried?.[5]).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+it("doesn't offer to summarize again when it would only fail the same way", async () => {
+  const book = test_document("doc-book", "Field Guide", { plainText: "Focus matters. Rest helps." });
+  await render_with_providers(<AskVotic />, { documents: [book], reduceMotion: true });
+  askVoticMock.mockResolvedValueOnce({
+    answer: "Real answer.",
+    mode: "document-ai",
+    sectionIndex: null,
+    sectionTitle: null,
+  });
+  await ask("Why focus?");
+  await screen.findByText("Real answer.");
+  const LIMIT = "You've used your five Free summaries this month.";
+  askVoticMock.mockRejectedValueOnce(new Error(LIMIT));
+  await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+  await screen.findByText(LIMIT);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 describe("Ask Votic answers", () => {

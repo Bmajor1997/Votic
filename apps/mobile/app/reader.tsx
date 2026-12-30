@@ -82,7 +82,7 @@ import { ask_text } from "../src/ask/askText";
 import { conversation_turns } from "../src/ask/conversationTurns";
 import { ConversationTurns, NewAnswerButton } from "../src/ask/ConversationTurns";
 import { useConversationScroll } from "../src/ask/useConversationScroll";
-import { useAskOnce } from "../src/ask/useAskOnce";
+import { summary_failure, useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { AskConversationMenu, type AskConversationAction } from "../src/ask/AskConversationMenu";
 import { VoticLogo } from "../src/components/VoticLogo";
@@ -516,7 +516,7 @@ function ReaderContent() {
       setAskMessages([]);
       setAskSending(false);
       setAskError("");
-      setSummaryFailed(false);
+      setSummaryFailed(null);
       setConversationSummary(null);
       setConversationSaved(false);
       setSummarizing(false);
@@ -613,7 +613,7 @@ function ReaderContent() {
     const history = retry ? askMessages.slice(0, -1) : add_question(clean);
     setAskError("");
     setUnanswered("");
-    setSummaryFailed(false);
+    setSummaryFailed(null);
     setAskSending(true);
     try {
       const { request, answer } = await ask_once(
@@ -763,7 +763,7 @@ function ReaderContent() {
         ),
       });
     // A summary has no question above it, so its status and its failure make a turn of their own.
-    const alone = summarizing || (Boolean(askError) && summaryFailed);
+    const alone = summarizing || (Boolean(askError) && summaryFailed !== null);
     return conversation_turns([
       ...items,
       ...ask_pending_views().map((view, index) => ({ starts: alone && index === 0, view })),
@@ -783,11 +783,9 @@ function ReaderContent() {
           />
         </View>,
       );
-    const retry = summaryFailed
-      ? () => void summarize_conversation()
-      : unanswered
-        ? () => void send_ask_votic(undefined, unanswered)
-        : undefined;
+    let retry: (() => void) | undefined;
+    if (summaryFailed === "again") retry = () => void summarize_conversation();
+    else if (!summaryFailed && unanswered) retry = () => void send_ask_votic(undefined, unanswered);
     if (askError)
       views.push(
         <AskFailureCard
@@ -795,6 +793,7 @@ function ReaderContent() {
           message={askError}
           disabled={askSending || summarizing}
           on_retry={retry}
+          summary={summaryFailed !== null}
         />,
       );
     if (answerTipShown && !views.length) views.push(<AnswerTip key="tip" on_done={finish_answer_tip} />);
@@ -819,6 +818,8 @@ function ReaderContent() {
   }
 
   async function summarize_conversation() {
+    // A summary that failed is sent again as it was, so one that got lost on the way is not charged twice.
+    const again = summaryFailed === "again";
     if (
       !activeDocument ||
       summarizing ||
@@ -829,22 +830,21 @@ function ReaderContent() {
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
     setSummarizing(true);
-    setSummaryFailed(false);
+    setSummaryFailed(null);
     setAskError("");
     setUnanswered("");
     try {
-      const request = conversation_summary_request(askMessages, explanationStyle);
-      const answer = await ask_votic(
+      const { request, answer } = await ask_once(
         CONVERSATION_SUMMARY_PROMPT,
-        request.document,
-        request.history,
+        again,
+        () => conversation_summary_request(askMessages, explanationStyle),
         explanationStyle,
         "summary",
       );
       if (generation !== askGeneration.current) return;
       // A notice (such as a daily limit) is not a summary, so it is shown as an error instead of as notes.
       if (!answered_from_context(request, answer)) {
-        setSummaryFailed(true);
+        setSummaryFailed("final");
         setAskError(answer.answer);
         return;
       }
@@ -858,7 +858,7 @@ function ReaderContent() {
       });
     } catch (error) {
       if (generation === askGeneration.current) {
-        setSummaryFailed(true);
+        setSummaryFailed(summary_failure(error));
         setAskError(error instanceof Error ? error.message : "Votic could not summarize this conversation.");
       }
     } finally {
@@ -1859,7 +1859,12 @@ function ReaderContent() {
                           keyboardShouldPersistTaps="handled"
                           scrollEventThrottle={16}
                           onLayout={conversation.measure}
-                          onScroll={(event) => conversation.track_offset(event.nativeEvent.contentOffset.y)}
+                          onScroll={({ nativeEvent }) =>
+                            conversation.track_offset(
+                              nativeEvent.contentOffset.y,
+                              nativeEvent.layoutMeasurement.height,
+                            )
+                          }
                           onScrollBeginDrag={conversation.take_over}
                         >
                           <ConversationTurns

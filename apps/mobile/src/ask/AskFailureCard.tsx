@@ -11,12 +11,15 @@ const PROBLEM = "#DC2626";
 export function AskFailureCard({
   message,
   on_retry,
+  summary = false,
   retrying = false,
   disabled = false,
 }: {
   message: string;
   /** Left out when asking again can't help. */
   on_retry?: () => void;
+  /** What failed was a summary of the conversation, not a question. */
+  summary?: boolean;
   retrying?: boolean;
   disabled?: boolean;
 }) {
@@ -37,7 +40,7 @@ export function AskFailureCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Try again"
-          accessibilityHint="Asks the same question again"
+          accessibilityHint={summary ? "Summarizes the conversation again" : "Asks the same question again"}
           accessibilityState={{ busy: retrying, disabled }}
           disabled={disabled}
           onPress={on_retry}

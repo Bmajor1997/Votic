@@ -1,4 +1,5 @@
 import { useImportSave } from "./useImportSave";
+import { randomUUID } from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { RefObject, useEffect, useRef, useState } from "react";
@@ -16,7 +17,8 @@ import { FreeDocumentLimitError, useDocumentLibrary } from "./DocumentLibraryPro
 
 /** `can_retry`: the file is fine as far as Votic knows, so the same one can be sent again. */
 export type ImportFailure = { name: string | null; message: string; can_retry: boolean };
-type PickedFile = DocumentPicker.DocumentPickerAsset;
+/** `reference` stays with the file, so a page that was read but whose text got lost is not paid for twice. */
+type PickedFile = DocumentPicker.DocumentPickerAsset & { reference: string };
 
 function drop_copy(file: PickedFile | null) {
   if (!file) return;
@@ -102,9 +104,15 @@ export function useDocumentImport(sourceRef: RefObject<View | null>, { inlineErr
       if (!response.ok)
         throw new Error("Votic could not access this file. Please choose it again from your device.");
       let picture_pages = 0;
-      const text = await read_imported_text(asset.name, await response.arrayBuffer(), job.signal, (pages) => {
-        picture_pages = pages;
-      });
+      const text = await read_imported_text(
+        asset.name,
+        await response.arrayBuffer(),
+        job.signal,
+        (pages) => {
+          picture_pages = pages;
+        },
+        asset.reference,
+      );
       if (!job.current()) return;
       const saved = await saveImported(asset.name, text, defaultPlaybackRate);
       if (saved && job.current()) {
@@ -142,7 +150,7 @@ async function pick_file(): Promise<PickedFile | null> {
     copyToCacheDirectory: true,
     multiple: false,
   });
-  return result.canceled ? null : result.assets[0];
+  return result.canceled ? null : { ...result.assets[0], reference: randomUUID() };
 }
 
 /** Grows the Reader out of `sourceRef`, or opens it directly when there is nothing on screen to grow from. */

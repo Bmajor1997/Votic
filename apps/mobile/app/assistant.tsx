@@ -16,7 +16,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ask_votic } from "../src/api/voticApi";
 import { spacing, typography } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { readable_title } from "../src/documents/documentDisplay";
@@ -58,7 +57,7 @@ import { ask_text } from "../src/ask/askText";
 import { conversation_turns } from "../src/ask/conversationTurns";
 import { ConversationTurns, NewAnswerButton } from "../src/ask/ConversationTurns";
 import { useConversationScroll } from "../src/ask/useConversationScroll";
-import { useAskOnce } from "../src/ask/useAskOnce";
+import { summary_failure, useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { useActivity } from "../src/activity/ActivityProvider";
 import { ask_event_for } from "../src/activity/askCategories";
@@ -256,7 +255,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     const askContext = context;
     const askGeneration = generation.current;
     const current = () => askGeneration === generation.current;
-    setSummaryFailed(false);
+    setSummaryFailed(null);
     if (retry) setRetrying(true);
     else {
       // The send arrow lifts away on its own (SendArrow) as the question goes.
@@ -319,6 +318,8 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     }
   }
   async function summarize_conversation() {
+    // A summary that failed is sent again as it was, so one that got lost on the way is not charged twice.
+    const again = summaryFailed === "again";
     if (
       sendLock.current ||
       sending ||
@@ -331,20 +332,19 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     const askGeneration = generation.current;
     setSending(true);
     setSummarizing(true);
-    setSummaryFailed(false);
+    setSummaryFailed(null);
     setError("");
     try {
-      const request = conversation_summary_request(messages, explanationStyle);
-      const answer = await ask_votic(
+      const { request, answer } = await ask_once(
         CONVERSATION_SUMMARY_PROMPT,
-        request.document,
-        request.history,
+        again,
+        () => conversation_summary_request(messages, explanationStyle),
         explanationStyle,
         "summary",
       );
       if (askGeneration !== generation.current) return;
       if (!answered_from_context(request, answer)) {
-        setSummaryFailed(true);
+        setSummaryFailed("final");
         setError(answer.answer);
         return;
       }
@@ -362,7 +362,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
       ]);
     } catch (error) {
       if (askGeneration === generation.current) {
-        setSummaryFailed(true);
+        setSummaryFailed(summary_failure(error));
         setError(error instanceof Error ? error.message : "Votic could not summarize this conversation.");
       }
     } finally {
@@ -504,14 +504,15 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
           message={error}
           retrying={retrying}
           disabled={sending}
-          on_retry={ask_again}
+          on_retry={summaryFailed === "final" ? undefined : ask_again}
+          summary={summaryFailed !== null}
         />,
       );
     return views;
   }
   function conversation_views() {
     // A summary has no question above it, so its status, its text and its failure make a turn of their own.
-    const alone = summarizing || (Boolean(error) && summaryFailed);
+    const alone = summarizing || (Boolean(error) && summaryFailed !== null);
     return conversation_turns([
       ...messages.map((message, index) => ({
         starts: message.role === "user" || Boolean(message.summary),
