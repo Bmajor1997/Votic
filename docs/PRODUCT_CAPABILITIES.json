@@ -811,6 +811,46 @@
         "criteria": [
           "VOTIC-ASK-001-A5"
         ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "brings a new question into view after a failed summary, even for someone who had scrolled up",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "follows the latest question when something above it goes away, unless the person scrolled",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "keeps a later answer as it was when the conversation is summarized a second time",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/voticApi.test.ts",
+        "case": "tells a refusal that may pass from one that will not",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "a retry sent while the first request is still being answered says so, and is charged once",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
       }
     ],
     "dimensions": [

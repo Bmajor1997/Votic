@@ -318,8 +318,8 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     }
   }
   async function summarize_conversation() {
-    // A summary that failed is sent again as it was, so one that got lost on the way is not charged twice.
-    const again = summaryFailed === "again";
+    // After a failure the same request goes out again, so a summary that got lost on the way is not charged twice.
+    const again = summaryFailed !== null;
     if (
       sendLock.current ||
       sending ||
@@ -330,6 +330,8 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
       return;
     sendLock.current = true;
     const askGeneration = generation.current;
+    // Its turn is the one that failed, so nothing else would bring it back into view.
+    if (again) conversation.show_latest();
     setSending(true);
     setSummarizing(true);
     setSummaryFailed(null);
@@ -516,9 +518,14 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     return conversation_turns([
       ...messages.map((message, index) => ({
         starts: message.role === "user" || Boolean(message.summary),
+        id: `${message.summary ? "summary" : "message"}-${index}`,
         view: message_view(message, index),
       })),
-      ...pending_views().map((view, index) => ({ starts: alone && index === 0, view })),
+      ...pending_views().map((view, index) => ({
+        starts: alone && index === 0,
+        id: `summary-${messages.length}`,
+        view,
+      })),
     ]);
   }
   return (

@@ -133,6 +133,33 @@ it("counts scrolling by a screen reader, which reports no drag, as reading an ea
   expect(screen.getByRole("button", { name: "New answer" })).toBeTruthy();
 });
 
+it("brings a new question into view after a failed summary, even for someone who had scrolled up", async () => {
+  await open_with_answer();
+  jest.mocked(ask_votic).mockRejectedValueOnce(new Error("Summary failed."));
+  await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+  await screen.findByText("Summary failed.");
+  await lay_out(1400);
+  await scroll_by_hand(300);
+  expect(scrolls).toEqual([0, 1400]);
+  jest.mocked(ask_votic).mockResolvedValueOnce(reply("Second answer."));
+  await send("Second question?");
+  await lay_out(1400);
+  expect(scrolls).toEqual([0, 1400, 1400]);
+});
+
+it("follows the latest question when something above it goes away, unless the person scrolled", async () => {
+  await open_with_answer();
+  jest.mocked(ask_votic).mockResolvedValueOnce(reply("Second answer."));
+  await send("Second question?");
+  await lay_out(1400);
+  await lay_out(1100);
+  expect(scrolls).toEqual([0, 1400, 1100]);
+  await scroll_by_hand(300);
+  await lay_out(900);
+  expect(scrolls).toEqual([0, 1400, 1100]);
+});
+
 it("leaves someone who is reading an earlier answer where they are, and offers the new one", async () => {
   await open_with_answer();
   let finish!: (value: ReturnType<typeof reply>) => void;

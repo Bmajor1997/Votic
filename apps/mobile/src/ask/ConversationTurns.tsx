@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { controlSizes, radii, spacing, typography } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
+import type { Turn } from "./conversationTurns";
 import type { ConversationScroll } from "./useConversationScroll";
 
 /**
@@ -14,19 +15,22 @@ export function ConversationTurns({
   scroll,
   style,
 }: {
-  turns: ReactNode[][];
+  turns: Turn<ReactNode>[];
   scroll: ConversationScroll;
   style?: StyleProp<ViewStyle>;
 }) {
-  return turns.map((views, index) => {
+  return turns.map(({ id, views }, index) => {
     const latest = index === turns.length - 1;
     return (
       <View
-        key={index}
+        // Not its position: a summary moves down when it is made again, and the turns it passes must not start over.
+        key={id}
         testID={latest ? "latest-turn" : undefined}
         // Android would otherwise leave this view out, and its position could not be read.
         collapsable={false}
-        onLayout={latest ? (event) => scroll.place_turn(index, event.nativeEvent.layout.y) : undefined}
+        onLayout={
+          latest ? (event) => scroll.place_turn(id, index === 0 ? 0 : event.nativeEvent.layout.y) : undefined
+        }
         style={[style, latest && index > 0 && { minHeight: scroll.height }]}
       >
         {views}

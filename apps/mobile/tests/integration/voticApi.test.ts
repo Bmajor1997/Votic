@@ -9,7 +9,9 @@ import {
   check_voice_question_availability,
   transcribe_voice_question,
   check_account_status,
+  scan_document_image,
 } from "../../src/api/voticApi";
+import { RetryableError } from "../../src/api/retryableError";
 
 const realFetch = global.fetch;
 beforeEach(() => register_ai_consent(async () => true));
@@ -73,6 +75,29 @@ describe("Votic API requests", () => {
     await jest.advanceTimersByTimeAsync(45_000);
     await outcome;
     expect(signal?.aborted).toBe(true);
+  });
+
+  it("tells a refusal that may pass from one that will not", async () => {
+    const refuse = (status: number, code?: string) => {
+      global.fetch = jest.fn(
+        async () => new Response(JSON.stringify({ error: "Refused.", code }), { status }),
+      ) as typeof fetch;
+    };
+    const requests = [
+      () => ask_votic("Summarize"),
+      () => extract_document("scan.pdf", new ArrayBuffer(4)),
+      () => scan_document_image("page.jpg", new ArrayBuffer(4)),
+    ];
+    for (const request of requests) {
+      for (const [status, code] of [[503], [429, "AI_REQUEST_PENDING"]] as [number, string?][]) {
+        refuse(status, code);
+        await expect(request()).rejects.toBeInstanceOf(RetryableError);
+      }
+      refuse(429, "AI_CREDITS_EXHAUSTED");
+      const refused = await request().catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(Error);
+      expect(refused).not.toBeInstanceOf(RetryableError);
+    }
   });
 
   it("reports how many PDF pages have pictures that weren't read, and nothing for a PDF without any", async () => {

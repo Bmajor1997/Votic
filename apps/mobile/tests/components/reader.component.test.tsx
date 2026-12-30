@@ -858,6 +858,33 @@ describe("Reader", () => {
       },
     );
 
+    it("keeps a later answer as it was when the conversation is summarized a second time", async () => {
+      await open_ask_with_answer();
+      const summarize = async (text: string) => {
+        askVoticMock.mockResolvedValueOnce({
+          answer: text,
+          mode: "document-ai",
+          sectionIndex: 0,
+          sectionTitle: null,
+        });
+        await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+        await screen.findByText(text);
+      };
+      await act(async () => jest.advanceTimersByTime(16000));
+      await summarize("The first summary.");
+      await act(async () => jest.advanceTimersByTime(16000));
+      await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "And rest?");
+      await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+      await waitFor(() => expect(screen.getAllByText(answer)).toHaveLength(2));
+      await act(async () => jest.advanceTimersByTime(16000));
+      expect(screen.queryByRole("button", { name: "Show full response" })).toBeNull();
+      await summarize("The second summary.");
+      expect(screen.queryByText("The first summary.")).toBeNull();
+      // Only the new summary is writing. The answer it moved past did not start over.
+      expect(screen.getAllByRole("button", { name: "Show full response" })).toHaveLength(1);
+    });
+
     /** Ask Votic is fully closed and the Reader is back where it was, with nothing spoken or stopped. */
     function expect_reader_restored() {
       expect(screen.queryByLabelText("Ask Votic conversation")).toBeNull();

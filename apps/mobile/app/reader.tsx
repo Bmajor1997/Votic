@@ -170,6 +170,8 @@ type ReaderAskMessage = {
 };
 // `after`: how many messages came before it, so later answers (such as Catch me up) appear below it, not hidden above.
 type ConversationSummary = {
+  /** Counts the summaries made of this conversation. A new one is a new turn, not the last one moved down. */
+  turn: number;
   text: string;
   source?: AskAnswerSource;
   saved?: boolean;
@@ -286,7 +288,7 @@ function ReaderContent() {
   const [askError, setAskError] = useState("");
   const { unanswered, setUnanswered, summaryFailed, setSummaryFailed, ask_once } = useAskOnce();
   const [conversationSummary, setConversationSummary] = useState<ConversationSummary | null>(null);
-  const summaryAt = conversationSummary?.after ?? 0;
+  const { after: summaryAt, turn: summary_turn } = conversationSummary ?? { after: 0, turn: 0 };
   const [conversationSaved, setConversationSaved] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const { voices, names: voiceNames, loaded: voicesLoaded } = useDeviceVoices();
@@ -743,11 +745,13 @@ function ReaderContent() {
   function ask_conversation_turns() {
     const items = askMessages.map((message, index) => ({
       starts: message.role === "user" || Boolean(message.role === "votic" && message.catchUp),
+      id: `message-${index}`,
       view: ask_message_view(message, index),
     }));
     if (conversationSummary)
       items.splice(summaryAt, 0, {
         starts: true,
+        id: `summary-${summary_turn}`,
         view: (
           <ConversationSummaryCard
             key="conversation-summary"
@@ -766,7 +770,11 @@ function ReaderContent() {
     const alone = summarizing || (Boolean(askError) && summaryFailed !== null);
     return conversation_turns([
       ...items,
-      ...ask_pending_views().map((view, index) => ({ starts: alone && index === 0, view })),
+      ...ask_pending_views().map((view, index) => ({
+        starts: alone && index === 0,
+        id: `summary-${summary_turn + 1}`,
+        view,
+      })),
     ]);
   }
   /** What sits under the last message: the status word while Votic works, or why there is no answer. */
@@ -818,8 +826,8 @@ function ReaderContent() {
   }
 
   async function summarize_conversation() {
-    // A summary that failed is sent again as it was, so one that got lost on the way is not charged twice.
-    const again = summaryFailed === "again";
+    // After a failure the same request goes out again, so a summary that got lost on the way is not charged twice.
+    const again = summaryFailed !== null;
     if (
       !activeDocument ||
       summarizing ||
@@ -829,6 +837,8 @@ function ReaderContent() {
       return;
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
+    // Its turn is the one that failed, so nothing else would bring it back into view.
+    if (again) conversation.show_latest();
     setSummarizing(true);
     setSummaryFailed(null);
     setAskError("");
@@ -849,6 +859,7 @@ function ReaderContent() {
         return;
       }
       setConversationSummary({
+        turn: summary_turn + 1,
         after: askMessages.length,
         text: answer.answer,
         source:

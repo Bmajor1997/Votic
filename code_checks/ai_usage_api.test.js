@@ -306,6 +306,26 @@ test("Free camera scanning blocks the fourth readable page before provider work"
   });
 });
 
+test("a retry sent while the first request is still being answered says so, and is charged once", async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let asked;
+  const started = new Promise((resolve) => { asked = resolve; });
+  await with_server({ env: { VOTIC_AI_USER_CONCURRENCY: "10" }, ai: async () => { asked(); await gate; return provider(document_answer); } }, async ({ post }) => {
+    const input = { question: "Summary", document, feature: "summary", requestId: "385f132e-8dc1-4b88-aa08-48c586d508d3" };
+    const first = post("/api/help", input);
+    await started;
+    const early = await post("/api/help", input);
+    assert.equal(early.status, 429);
+    assert.equal((await early.json()).code, "AI_REQUEST_PENDING");
+    release();
+    assert.equal((await first).status, 200);
+    const { used } = (await ai_usage(post)).body.monthly;
+    assert.equal((await post("/api/help", input)).status, 200);
+    assert.equal((await ai_usage(post)).body.monthly.used, used);
+  });
+});
+
 test("concurrent Free summaries cannot exceed five reservations", async () => {
   let release, calls = 0;
   const gate = new Promise(resolve => { release = resolve; });

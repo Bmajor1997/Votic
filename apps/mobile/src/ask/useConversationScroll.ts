@@ -13,8 +13,8 @@ const AWAY = 24;
 export function useConversationScroll(answers: number) {
   const { reduceMotion } = useAccessibilityPreferences();
   const scroller = useRef<ScrollView | null>(null);
-  /** The turn that was last moved to the top, counted from 1; 0 when nothing has been shown yet. */
-  const placed = useRef(0);
+  /** The id of the turn that was last moved to the top; null when nothing has been shown yet. */
+  const placed = useRef<string | null>(null);
   const latest_top = useRef(0);
   /** The height the latest turn was placed in. A keyboard that closes changes it, and the phone moves the content. */
   const placed_height = useRef(0);
@@ -31,7 +31,7 @@ export function useConversationScroll(answers: number) {
     // a panel opened again, starts at its top and needs the latest turn found for it.
     if (!node || node === scroller.current) return;
     scroller.current = node;
-    placed.current = 0;
+    placed.current = null;
   }, []);
   function show_latest(animated = !reduceMotion) {
     moving.current = true;
@@ -40,15 +40,16 @@ export function useConversationScroll(answers: number) {
     setLeftAt(null);
     scroller.current?.scrollTo({ y: latest_top.current, animated });
   }
-  function place_turn(index: number, y: number) {
-    latest_top.current = index === 0 ? 0 : y;
-    if (placed.current === index + 1) {
-      // The same turn in a new height: put its question back at the top, unless the person moved it.
-      if (placed_height.current !== height && !by_hand.current) show_latest(false);
+  function place_turn(id: string, y: number) {
+    const moved = y !== latest_top.current;
+    latest_top.current = y;
+    if (placed.current === id) {
+      // The same turn, in a new height or after something above it went away: back to the top, unless the person scrolled.
+      if ((moved || placed_height.current !== height) && !by_hand.current) show_latest(false);
       return;
     }
-    const opening = placed.current === 0;
-    placed.current = index + 1;
+    const opening = placed.current === null;
+    placed.current = id;
     show_latest(!opening && !reduceMotion);
   }
   function track_offset(y: number, viewport: number) {
