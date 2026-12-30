@@ -627,7 +627,7 @@ describe("Reader", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
     await fireEvent(screen.getByLabelText("Ask Votic a question"), "submitEditing");
-    const retry = await screen.findByRole("button", { name: "Retry question" });
+    const retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.getByText("Votic could not reach its server.")).toBeTruthy();
     askVoticMock.mockResolvedValue({
       answer: "It saves time.",
@@ -642,7 +642,7 @@ describe("Reader", () => {
     const [first, second] = askVoticMock.mock.calls;
     expect(second).toEqual(first);
     expect(screen.getAllByText("Why does focus help?")).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Retry question" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("shows a limit notice as a notice, not as an answer from the document", async () => {
@@ -1014,7 +1014,7 @@ it("reads an Ask answer and ignores late callbacks after the panel closes", asyn
   await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why focus?");
   await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
   const before = speak.mock.calls.length;
-  await fireEvent.press(screen.getByRole("button", { name: "Read answer aloud" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Listen to answer" }));
   expect(speak.mock.calls.length).toBeGreaterThan(before);
   expect(last_speech().text).toBe("Focus supports learning.");
   const options = last_speech().options;

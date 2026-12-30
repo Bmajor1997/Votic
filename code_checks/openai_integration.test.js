@@ -233,6 +233,7 @@ test("AI fallbacks log the provider's status and error code, never the key or pr
   }, async (base) => {
     const answer = await (await post(base, "/api/help", { question: "What is this about?", document })).json();
     assert.match(answer.answer, /could not answer from this document/);
+    assert.equal(answer.retryable, true);
   });
   const logged = warnings.find(([message]) => /document help unavailable/.test(message));
   assert.deepEqual(logged?.[1], { status: 401, code: "invalid_api_key" });

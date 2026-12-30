@@ -15,7 +15,7 @@ import { useReaderFind } from "../src/reader/useReaderFind";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Speech from "expo-speech";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useReaderPreparation } from "../src/reader/useReaderPreparation";
 import {
   Alert,
@@ -76,6 +76,12 @@ import { conversation_summary_request, CONVERSATION_SUMMARY_PROMPT } from "../sr
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
 import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { AnswerTip } from "../src/ask/AnswerTip";
+import { AskFailureCard } from "../src/ask/AskFailureCard";
+import { ask_text } from "../src/ask/askText";
+import { conversation_turns } from "../src/ask/conversationTurns";
+import { ConversationTurns, NewAnswerButton } from "../src/ask/ConversationTurns";
+import { useConversationScroll } from "../src/ask/useConversationScroll";
 import { useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { AskConversationMenu, type AskConversationAction } from "../src/ask/AskConversationMenu";
@@ -230,7 +236,7 @@ function ReaderContent() {
   const closeTarget = useWalkthroughTarget("reader.close");
   const bookmarkTarget = useWalkthroughTarget("reader.bookmark");
   const askComposerTarget = useWalkthroughTarget("reader.askComposer");
-  const answerSourceRef = useAnswerSourceTip();
+  const [answerSourceRef, answerTipShown, finish_answer_tip] = useAnswerSourceTip();
   const [sheet, setSheet] = useState<ReaderSheet>(null);
   const [completionOpen, setCompletionOpen] = useState(false);
   const [finishSummary, setFinishSummary] = useState<FinishSummary>({ status: "idle" });
@@ -278,7 +284,7 @@ function ReaderContent() {
   const askInputRef = useRef<TextInput>(null);
   useWebAutoGrow(askInputRef, askQuestion, ASK_INPUT_MIN_HEIGHT, ASK_INPUT_MAX_HEIGHT);
   const [askError, setAskError] = useState("");
-  const { unanswered, setUnanswered, ask_once } = useAskOnce();
+  const { unanswered, setUnanswered, summaryFailed, setSummaryFailed, ask_once } = useAskOnce();
   const [conversationSummary, setConversationSummary] = useState<ConversationSummary | null>(null);
   const summaryAt = conversationSummary?.after ?? 0;
   const [conversationSaved, setConversationSaved] = useState(false);
@@ -291,7 +297,10 @@ function ReaderContent() {
   const pronunciations = pronunciationEditor.entries;
   const [previewVoiceIdentifier, setPreviewVoiceIdentifier] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  const askScrollRef = useRef<ScrollView>(null);
+  const [attachConversation, conversation] = useConversationScroll(
+    askMessages.filter((message) => message.role === "votic").length + (conversationSummary ? 1 : 0),
+  );
+  const askText = ask_text(accessibility.textSize);
   const speechSession = useRef(0);
   const speechUtterance = useRef(0);
   const seekWasPlaying = useRef(false);
@@ -507,6 +516,7 @@ function ReaderContent() {
       setAskMessages([]);
       setAskSending(false);
       setAskError("");
+      setSummaryFailed(false);
       setConversationSummary(null);
       setConversationSaved(false);
       setSummarizing(false);
@@ -514,22 +524,7 @@ function ReaderContent() {
       setFinishSummary({ status: "idle" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeId]);
-  useEffect(() => {
-    if (!askOpen) return;
-    const frame = requestAnimationFrame(() =>
-      askScrollRef.current?.scrollToEnd({ animated: !accessibility.reduceMotion }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [
-    askMessages,
-    askOpen,
-    askSending,
-    conversationSummary,
-    summarizing,
-    askError,
-    accessibility.reduceMotion,
-  ]);
+  }, [activeId, setSummaryFailed]);
   // One animation for both directions: the panel slides up over the lower part of the Reader, and back down.
   // A reversal mid-way (Ask tapped while closing, or the X while opening) continues from wherever the
   // progress is. The panel unmounts only once closing has finished.
@@ -618,6 +613,7 @@ function ReaderContent() {
     const history = retry ? askMessages.slice(0, -1) : add_question(clean);
     setAskError("");
     setUnanswered("");
+    setSummaryFailed(false);
     setAskSending(true);
     try {
       const { request, answer } = await ask_once(
@@ -682,7 +678,7 @@ function ReaderContent() {
           <AIResponse
             text={message.text}
             animate={!message.revealed}
-            style={[s.askAnswerText, { color: theme.text }]}
+            style={[askText.words, { color: theme.text }]}
           />
           <AskAnswerFooter
             reportText={message.text}
@@ -697,7 +693,7 @@ function ReaderContent() {
       );
     return message.role === "user" ? (
       <View key={messageIndex} style={[s.askUserMessage, theme.isDark && { backgroundColor: theme.accent }]}>
-        <Text style={s.askUserText}>{message.text}</Text>
+        <Text style={[askText.words, s.askUserText]}>{message.text}</Text>
       </View>
     ) : (
       <View key={messageIndex} style={s.askAnswer}>
@@ -705,7 +701,7 @@ function ReaderContent() {
         <AIResponse
           text={message.text}
           animate={!message.fallback && !message.revealed}
-          style={[s.askAnswerText, { color: theme.text }]}
+          style={[askText.words, { color: theme.text }]}
           header={
             <View
               ref={messageIndex === askMessages.length - 1 && !message.fallback ? answerSourceRef : undefined}
@@ -744,50 +740,66 @@ function ReaderContent() {
     );
   }
 
-  function ask_conversation_views() {
-    const views = askMessages.map(ask_message_view);
+  function ask_conversation_turns() {
+    const items = askMessages.map((message, index) => ({
+      starts: message.role === "user" || Boolean(message.role === "votic" && message.catchUp),
+      view: ask_message_view(message, index),
+    }));
     if (conversationSummary)
-      views.splice(
-        summaryAt,
-        0,
-        <View
-          key="conversation-summary"
-          accessibilityLabel="Conversation notes preview"
-          style={[s.summaryCard, { borderColor: theme.border, backgroundColor: theme.surface }]}
-        >
-          <View style={s.summaryTitleRow}>
-            <Ionicons name="sparkles" size={17} color={theme.accent} />
-            <Text style={[s.summaryTitle, { color: theme.text }]}>Conversation summary</Text>
-          </View>
-          <AIResponse
-            key={conversationSummary.text}
-            text={conversationSummary.text}
-            style={[s.askAnswerText, { color: theme.text }]}
-          />
-          <AskAnswerFooter
-            reportText={conversationSummary.text}
+      items.splice(summaryAt, 0, {
+        starts: true,
+        view: (
+          <ConversationSummaryCard
+            key="conversation-summary"
+            summary={conversationSummary}
             listen={{
               playing: answerListening.playingKey === "summary",
               failed: answerListening.errorKey === "summary",
               disabled: askVoiceBusy,
               on_press: () => void answerListening.toggle("summary", conversationSummary.text, stop),
             }}
-            save={
-              conversationSummary.source
-                ? {
-                    saved: Boolean(conversationSummary.saved),
-                    on_press: save_conversation_summary,
-                    label: "Save conversation summary to Notes",
-                    savedLabel: "Conversation summary saved to Notes",
-                  }
-                : null
-            }
+            on_save={save_conversation_summary}
+          />
+        ),
+      });
+    // A summary has no question above it, so its status and its failure make a turn of their own.
+    const alone = summarizing || (Boolean(askError) && summaryFailed);
+    return conversation_turns([
+      ...items,
+      ...ask_pending_views().map((view, index) => ({ starts: alone && index === 0, view })),
+    ]);
+  }
+  /** What sits under the last message: the status word while Votic works, or why there is no answer. */
+  function ask_pending_views() {
+    const views = [];
+    if (askSending || summarizing)
+      views.push(
+        // Same frame as an answer, so its status word sits where the answer's "Writing" will.
+        <View key="thinking" style={s.askAnswer}>
+          <AIThinking
+            summary={summarizing}
+            question={askMessages.filter((message) => message.role === "user").at(-1)?.text}
+            grounded
           />
         </View>,
       );
+    const retry = summaryFailed
+      ? () => void summarize_conversation()
+      : unanswered
+        ? () => void send_ask_votic(undefined, unanswered)
+        : undefined;
+    if (askError)
+      views.push(
+        <AskFailureCard
+          key="failure"
+          message={askError}
+          disabled={askSending || summarizing}
+          on_retry={retry}
+        />,
+      );
+    if (answerTipShown && !views.length) views.push(<AnswerTip key="tip" on_done={finish_answer_tip} />);
     return views;
   }
-
   function save_ask_answer(messageIndex: number) {
     const message = askMessages[messageIndex];
     if (!message?.source || message.role !== "votic" || message.saved) return;
@@ -817,6 +829,7 @@ function ReaderContent() {
     const generation = askGeneration.current;
     const context = resolve_ask_votic_context(documents, activeDocument, {});
     setSummarizing(true);
+    setSummaryFailed(false);
     setAskError("");
     setUnanswered("");
     try {
@@ -831,6 +844,7 @@ function ReaderContent() {
       if (generation !== askGeneration.current) return;
       // A notice (such as a daily limit) is not a summary, so it is shown as an error instead of as notes.
       if (!answered_from_context(request, answer)) {
+        setSummaryFailed(true);
         setAskError(answer.answer);
         return;
       }
@@ -843,8 +857,10 @@ function ReaderContent() {
             : undefined,
       });
     } catch (error) {
-      if (generation === askGeneration.current)
+      if (generation === askGeneration.current) {
+        setSummaryFailed(true);
         setAskError(error instanceof Error ? error.message : "Votic could not summarize this conversation.");
+      }
     } finally {
       if (generation === askGeneration.current) setSummarizing(false);
     }
@@ -1835,60 +1851,37 @@ function ReaderContent() {
                       </View>
                     </View>
                     {hasAskConversation ? (
-                      <ScrollView
-                        ref={askScrollRef}
-                        style={s.askConversation}
-                        contentContainerStyle={s.askConversationContent}
-                        keyboardShouldPersistTaps="handled"
-                        onLayout={() => askScrollRef.current?.scrollToEnd({ animated: false })}
-                        onContentSizeChange={() => askScrollRef.current?.scrollToEnd({ animated: false })}
-                      >
-                        {askMessages.length === 0 && !askSending && !askError ? (
-                          <Text style={[s.askStatus, { color: theme.mutedText }]}>
-                            Ask a question about {document_heading(activeDocument, "this document")}.
-                          </Text>
-                        ) : null}
-                        {ask_conversation_views()}
-                        {askSending || summarizing ? (
-                          // Same frame as an answer, so its status word sits where the answer's "Writing" will.
-                          <View style={s.askAnswer}>
-                            <AIThinking
-                              summary={summarizing}
-                              question={askMessages.filter((message) => message.role === "user").at(-1)?.text}
-                              grounded
-                            />
-                          </View>
-                        ) : null}
-                        {askError ? (
-                          <Text
-                            accessibilityLiveRegion="polite"
-                            style={[s.askError, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
-                          >
-                            {askError}
-                          </Text>
-                        ) : null}
-                        {askError && unanswered ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Retry question"
-                            accessibilityState={{ disabled: askSending }}
-                            disabled={askSending}
-                            onPress={() => void send_ask_votic(undefined, unanswered)}
-                            style={({ pressed }) => [s.askRetry, { opacity: pressed ? 0.72 : 1 }]}
-                          >
-                            <Ionicons name="refresh" size={18} color={theme.accent} />
-                            <Text style={[s.askRetryText, { color: theme.accent }]}>Try again</Text>
-                          </Pressable>
-                        ) : null}
-                        <UsageLimitNoticeCard {...usageLimitNotice} />
-                      </ScrollView>
+                      <View style={s.askConversation}>
+                        <ScrollView
+                          ref={attachConversation}
+                          testID="ask-conversation"
+                          contentContainerStyle={s.askConversationContent}
+                          keyboardShouldPersistTaps="handled"
+                          scrollEventThrottle={16}
+                          onLayout={conversation.measure}
+                          onScroll={(event) => conversation.track_offset(event.nativeEvent.contentOffset.y)}
+                          onScrollBeginDrag={conversation.take_over}
+                        >
+                          <ConversationTurns
+                            turns={ask_conversation_turns()}
+                            scroll={conversation}
+                            style={s.askTurn}
+                          />
+                          <UsageLimitNoticeCard {...usageLimitNotice} />
+                        </ScrollView>
+                        <NewAnswerButton scroll={conversation} />
+                      </View>
                     ) : null}
                     {askVoiceError && askVoiceError !== NO_SPEECH_MESSAGE ? (
                       <Text
                         accessibilityRole="alert"
                         accessibilityLiveRegion="polite"
                         onLayout={(event) => setAskVoiceErrorHeight(event.nativeEvent.layout.height)}
-                        style={[s.askError, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
+                        style={[
+                          askText.support,
+                          s.askError,
+                          { color: theme.text, backgroundColor: theme.surfaceMuted },
+                        ]}
                       >
                         {voice_error_text(askVoiceError, askVoicePhase)}
                       </Text>
@@ -2073,6 +2066,45 @@ function ReaderContent() {
   );
 }
 
+function ConversationSummaryCard({
+  summary,
+  listen,
+  on_save,
+}: {
+  summary: ConversationSummary;
+  listen: ComponentProps<typeof AskAnswerFooter>["listen"];
+  on_save: () => void;
+}) {
+  const { theme } = useVoticTheme();
+  const text = ask_text(useAccessibilityPreferences().textSize);
+  return (
+    <View
+      accessibilityLabel="Conversation notes preview"
+      style={[s.summaryCard, { borderColor: theme.border, backgroundColor: theme.surface }]}
+    >
+      <View style={s.summaryTitleRow}>
+        <Ionicons accessible={false} name="sparkles" size={17} color={theme.accent} />
+        <Text style={[s.summaryTitle, { color: theme.text }]}>Conversation summary</Text>
+      </View>
+      <AIResponse key={summary.text} text={summary.text} style={[text.words, { color: theme.text }]} />
+      <AskAnswerFooter
+        reportText={summary.text}
+        listen={listen}
+        save={
+          summary.source
+            ? {
+                saved: Boolean(summary.saved),
+                on_press: on_save,
+                label: "Save conversation summary to Notes",
+                savedLabel: "Conversation summary saved to Notes",
+              }
+            : null
+        }
+      />
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   safe: { flex: 1 },
   content: { flex: 1, paddingHorizontal: spacing.lg, width: "100%", maxWidth: 840, alignSelf: "center" },
@@ -2122,6 +2154,7 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: -2 },
   },
   askConversation: { flex: 1 },
+  askTurn: { gap: spacing.md },
   askConversationContent: { gap: spacing.md, paddingBottom: spacing.sm },
   askHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   askHeaderActions: { flexDirection: "row", alignItems: "center" },
@@ -2136,30 +2169,18 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
   },
-  askUserText: { color: "#FFF", fontSize: 14, lineHeight: 20 },
+  askUserText: { color: "#FFF" },
   // Answers sit directly on the panel, without a box, like the questions opposite them.
   askAnswer: { paddingVertical: spacing.xs, gap: spacing.sm },
   askAnswerSource: { fontSize: 11 },
   // With the response's own spacing.xs gap, keeps the chip spacing.sm above the answer as before.
   askAnswerSourceInResponse: { marginBottom: spacing.xs },
-  askAnswerText: { fontSize: 15, lineHeight: 22 },
   askThinking: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  askStatus: { fontSize: 13 },
   askError: {
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 13,
-    lineHeight: 19,
   },
-  askRetry: {
-    minHeight: 48,
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  askRetryText: { fontSize: 14, fontWeight: "700" },
   summaryCard: { borderWidth: 1, borderRadius: 16, padding: spacing.md, gap: spacing.md },
   catchUpCard: { borderLeftWidth: 4, borderRadius: 12, padding: spacing.md, gap: spacing.xs },
   summaryTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },

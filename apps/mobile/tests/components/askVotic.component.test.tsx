@@ -47,13 +47,13 @@ describe("Ask Votic retry", () => {
     let answer!: (value: VoticAnswer) => void;
     askVoticMock.mockReturnValueOnce(new Promise<VoticAnswer>((resolve) => (answer = resolve)));
     const original = askVoticMock.mock.calls.at(-1);
-    await fireEvent.press(screen.getByRole("button", { name: "Retry question" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
     expect(askVoticMock.mock.calls.at(-1)).toEqual(original);
 
     // While the retry is in flight it says so, and can't be pressed again.
     expect(screen.getByText("Trying again…")).toBeTruthy();
     expect(screen.getByLabelText("Votic is thinking")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Retry question", disabled: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again", disabled: true })).toBeTruthy();
     expect(askVoticMock).toHaveBeenLastCalledWith(
       "What is ATP?",
       undefined,
@@ -68,8 +68,59 @@ describe("Ask Votic retry", () => {
     );
     expect(screen.getByText("ATP stores energy.")).toBeTruthy();
     expect(screen.queryByText(CONNECTION_ERROR)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Retry question" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
+});
+
+it("offers Try again when the AI service failed, and asks the very same question again", async () => {
+  const book = test_document("doc-book", "Field Guide", { plainText: "Focus matters. Rest helps." });
+  const FAILED = "I could not answer from this document right now.";
+  askVoticMock.mockClear();
+  askVoticMock.mockResolvedValueOnce({
+    answer: FAILED,
+    mode: "built-in",
+    sectionIndex: null,
+    sectionTitle: null,
+    retryable: true,
+  });
+  await render_with_providers(<AskVotic />, { documents: [book], reduceMotion: true });
+  await ask("Why focus?");
+  expect(await screen.findByText(/The problem is on our side/)).toBeTruthy();
+  // It is a failure with a way forward, not an answer that can be listened to or reported.
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Listen to answer" })).toBeNull();
+  askVoticMock.mockResolvedValueOnce({
+    answer: "It helps you finish.",
+    mode: "document-ai",
+    sectionIndex: null,
+    sectionTitle: null,
+  });
+  await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("It helps you finish.")).toBeTruthy();
+  expect(askVoticMock.mock.calls[1]).toEqual(askVoticMock.mock.calls[0]);
+  expect(screen.getAllByText("Why focus?")).toHaveLength(1);
+});
+
+it("summarizes again after a failed summary, instead of asking the last question again", async () => {
+  const book = test_document("doc-book", "Field Guide", { plainText: "Focus matters. Rest helps." });
+  const reply = (answer: string) => ({
+    answer,
+    mode: "document-ai",
+    sectionIndex: null,
+    sectionTitle: null,
+  });
+  await render_with_providers(<AskVotic />, { documents: [book], reduceMotion: true });
+  askVoticMock.mockResolvedValueOnce(reply("Real answer."));
+  await ask("Why focus?");
+  await screen.findByText("Real answer.");
+  askVoticMock.mockRejectedValueOnce(new Error(CONNECTION_ERROR));
+  await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+  await screen.findByText(CONNECTION_ERROR);
+  askVoticMock.mockResolvedValueOnce(reply("The short version."));
+  await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("The short version.")).toBeTruthy();
+  expect(askVoticMock.mock.calls.at(-1)?.[4]).toBe("summary");
 });
 
 describe("Ask Votic answers", () => {
@@ -182,7 +233,7 @@ it("offers opt-in read aloud below an Ask answer", async () => {
   await render_with_providers(<AskVotic />, { reduceMotion: true });
   await ask("What is ATP?");
   expect(Speech.speak).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole("button", { name: "Read answer aloud" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Listen to answer" }));
   expect(Speech.speak).toHaveBeenCalledWith("ATP stores energy.", expect.anything());
   await fireEvent.press(screen.getByRole("button", { name: "Stop reading answer" }));
 });

@@ -541,13 +541,14 @@ export function create_votic_handler(options = {}) {
       // Bind a retry to the exact input. The durable credit ledger never stores the question or answer.
       const retry_key = requestId && createHash("sha256")
         .update(JSON.stringify([requestId, feature_name, help_client, question, safe_document, safe_history, style])).digest("hex");
+      let retryable = false;
       let answer = local_help_answer(question, help_client), mode = "built-in", sectionIndex = null, sectionTitle = null, quote = null;
       if (safe_document) {
         const limit_message = env.OPENAI_API_KEY ? take_ai_call(ai_client) : null;
         if (!env.OPENAI_API_KEY) answer = "Answers about this document are temporarily unavailable. I can still help you use Votic without sending the document.";
         else if (limit_message) answer = `${limit_message} Your document remains open, and I can still help with Votic’s controls.`;
         else try { ({ answer, sectionIndex, sectionTitle, quote } = await with_credits(plan, feature_name, credit_cost(feature_name, Buffer.byteLength(JSON.stringify({ question, document: safe_document, history: safe_history }), "utf8")), (fetch_impl) => answer_document_question(question, safe_document, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style }), retry_key)); mode = "document-ai"; }
-        catch (error) { if (error.status === 429) throw error; logger.warn?.("Votic document help unavailable; using built-in guidance", ai_failure_reason(error)); answer = "I could not answer from this document right now. Your document remains open, and I can still help with Votic’s controls."; }
+        catch (error) { if (error.status === 429) throw error; logger.warn?.("Votic document help unavailable; using built-in guidance", ai_failure_reason(error)); retryable = true; answer = "I could not answer from this document right now. Your document remains open, and I can still help with Votic’s controls."; }
       } else if (env.OPENAI_API_KEY && !take_ai_call(ai_client)) {
         try { answer = await with_credits(plan, feature_name, credit_cost("help"), (fetch_impl) => answer_with_ai(question, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style, client: help_client }), retry_key); mode = "ai"; }
         catch (error) {
@@ -556,7 +557,7 @@ export function create_votic_handler(options = {}) {
           if (error.status !== 429) logger.warn?.("Votic AI help unavailable; using built-in guidance", ai_failure_reason(error));
         }
       }
-      send_json(response, 200, { answer, mode, sectionIndex, sectionTitle, quote });
+      send_json(response, 200, { answer, mode, sectionIndex, sectionTitle, quote, ...(retryable ? { retryable } : {}) });
     return;
   }
    if (request.method === "POST" && path === "/api/review") {
@@ -788,7 +789,8 @@ function rethrow_parser_failure(error, signal, name, logger) {
   if (error.code === "PARSER_TIMEOUT") throw new HttpError(504, error.message);
   if (error.code === "PARSER_STOPPED") {
     logger.warn?.("Votic document parser stopped unexpectedly", { type: name.split(".").at(-1)?.toLowerCase() });
-    throw new HttpError(422, error.message);
+    // 503, not 4xx: the reader failed, which says nothing about the document, so the app offers to try again.
+    throw new HttpError(503, error.message);
   }
 }
 function extraction_error_message(error) {

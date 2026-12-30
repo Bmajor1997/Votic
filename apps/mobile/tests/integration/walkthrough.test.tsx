@@ -746,8 +746,11 @@ describe("Reader walkthrough", () => {
     // Let the answer write out, "Writing" melt away, and the source chip appear.
     for (let i = 0; i < 20; i += 1) await act(async () => jest.advanceTimersByTime(500));
     await wait_for_walkthrough();
-    expect(in_card("Where this answer came from")).toBeTruthy();
+    // A note inside the conversation: no card or dimmed screen covers the answer.
+    expect(card()).toBeNull();
+    expect(screen.getByText(/Tap the passage above an answer to see where it came from/)).toBeTruthy();
     await press("Got it");
+    expect(screen.queryByText(/Tap the passage above an answer/)).toBeNull();
     expect((await saved())["reader.answer"]?.status).toBe("completed");
   });
 

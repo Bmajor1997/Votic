@@ -3,6 +3,8 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { Alert, StyleSheet } from "react-native";
 import Documents from "../../app/(tabs)/documents";
+import { RetryableError } from "../../src/api/retryableError";
+import { remove_import_temp } from "../../src/documents/importCache";
 import { extract_document, scan_document_image } from "../../src/api/voticApi";
 import { router } from "../mocks/expoRouter";
 import { create_document_store } from "../../src/documents/documentStorage";
@@ -10,6 +12,10 @@ import { render_with_providers } from "../renderWithProviders";
 
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("../../src/api/voticApi", () => ({ extract_document: jest.fn(), scan_document_image: jest.fn() }));
+jest.mock("../../src/documents/importCache", () => ({
+  ...jest.requireActual<typeof import("../../src/documents/importCache")>("../../src/documents/importCache"),
+  remove_import_temp: jest.fn(),
+}));
 const realFetch = global.fetch;
 afterEach(() => {
   global.fetch = realFetch;
@@ -205,4 +211,64 @@ it("adds a text PDF and says when words in its pictures weren't read", async () 
     ),
   );
   expect(screen.getByText("Added to your library")).toBeTruthy();
+});
+
+describe("a file that could not be imported", () => {
+  const FILE = {
+    name: "report.pdf",
+    uri: "file:///report.pdf",
+    mimeType: "application/pdf",
+    lastModified: 1,
+  };
+  async function import_report() {
+    jest.mocked(remove_import_temp).mockClear();
+    jest.mocked(extract_document).mockReset();
+    jest.mocked(DocumentPicker.getDocumentAsync).mockClear();
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets: [FILE] });
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new TextEncoder().encode("%PDF-1.4").buffer,
+    })) as unknown as typeof fetch;
+  }
+  async function pick() {
+    await render_with_providers(<Documents />);
+    await fireEvent.press(screen.getByRole("button", { name: "Add document" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Choose file or cloud storage" }));
+  }
+
+  it("is sent again without choosing it twice when the fault was Votic's", async () => {
+    await import_report();
+    jest
+      .mocked(extract_document)
+      .mockRejectedValueOnce(new RetryableError("Votic's document reader stopped before it finished."))
+      .mockResolvedValueOnce("The quarterly report explains the plan.");
+    await pick();
+    await screen.findByText("Votic's document reader stopped before it finished.");
+    expect(remove_import_temp).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByText("Added to your library")).toBeTruthy());
+    expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(1);
+    expect(extract_document).toHaveBeenCalledTimes(2);
+    expect(remove_import_temp).toHaveBeenCalledWith(FILE.uri);
+  });
+
+  it("offers only another file when this one can't be read, and keeps no copy of it", async () => {
+    await import_report();
+    jest.mocked(extract_document).mockRejectedValueOnce(new Error("This document is password-protected."));
+    await pick();
+    await screen.findByText("This document is password-protected.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose another file" })).toBeTruthy();
+    expect(remove_import_temp).toHaveBeenCalledWith(FILE.uri);
+  });
+
+  it("lets go of the kept copy when the message is dismissed", async () => {
+    await import_report();
+    jest.mocked(extract_document).mockRejectedValueOnce(new RetryableError("Votic could not connect."));
+    await pick();
+    await screen.findByText("Votic could not connect.");
+    await fireEvent.press(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("Votic could not connect.")).toBeNull();
+    expect(remove_import_temp).toHaveBeenCalledWith(FILE.uri);
+  });
 });

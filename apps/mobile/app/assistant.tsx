@@ -4,14 +4,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Animated,
   Easing,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -55,6 +53,11 @@ import { AskLink } from "../src/ask/documentSections";
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
 import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { AskFailureCard } from "../src/ask/AskFailureCard";
+import { ask_text } from "../src/ask/askText";
+import { conversation_turns } from "../src/ask/conversationTurns";
+import { ConversationTurns, NewAnswerButton } from "../src/ask/ConversationTurns";
+import { useConversationScroll } from "../src/ask/useConversationScroll";
 import { useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { useActivity } from "../src/activity/ActivityProvider";
@@ -111,7 +114,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const contextKey = ask_votic_context_key(activeDocument?.id, params);
   const initialQuestion = initial_question_from_params(params);
   const notesScopeLabel = context.kind === "notes" || context.kind === "notes-missing" ? context.label : "";
-  const { reduceMotion, handsFreeSend } = useAccessibilityPreferences();
+  const { reduceMotion, handsFreeSend, textSize } = useAccessibilityPreferences();
   // Chosen from the person's personalization answers, or the purpose chosen in earlier versions.
   // Asked about notes, the suggestions talk about notes instead of "this document".
   const aboutNotes = context.kind === "notes";
@@ -135,11 +138,14 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const [retrying, setRetrying] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState("");
-  const scrollRef = useRef<ScrollView>(null);
+  const [attachConversation, conversation] = useConversationScroll(
+    messages.filter((message) => message.role === "votic").length,
+  );
+  const text = ask_text(textSize);
   const inputRef = useRef<TextInput>(null);
   useWebAutoGrow(inputRef, question, INPUT_MIN_HEIGHT, INPUT_MAX_HEIGHT);
   const lastQuestion = useRef("");
-  const { ask_once } = useAskOnce();
+  const { summaryFailed, setSummaryFailed, ask_once } = useAskOnce();
   const [flight, setFlight] = useState<PromptFlight | null>(null);
   const rootRef = useRef<View>(null);
   const composerTargetRef = useRef<View>(null);
@@ -147,7 +153,6 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const promptEntry = useState(() => new Animated.Value(1))[0];
   const sendBounce = useState(() => new Animated.Value(0))[0];
   const flightProgress = useState(() => new Animated.Value(0))[0];
-  const retryScale = useState(() => new Animated.Value(1))[0];
   // The Ask tab stays mounted, so start a fresh conversation whenever its document or notes context changes.
   const contextKeyRef = useRef(contextKey);
   const generation = useRef(0);
@@ -251,6 +256,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     const askContext = context;
     const askGeneration = generation.current;
     const current = () => askGeneration === generation.current;
+    setSummaryFailed(false);
     if (retry) setRetrying(true);
     else {
       // The send arrow lifts away on its own (SendArrow) as the question goes.
@@ -325,6 +331,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     const askGeneration = generation.current;
     setSending(true);
     setSummarizing(true);
+    setSummaryFailed(false);
     setError("");
     try {
       const request = conversation_summary_request(messages, explanationStyle);
@@ -337,6 +344,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
       );
       if (askGeneration !== generation.current) return;
       if (!answered_from_context(request, answer)) {
+        setSummaryFailed(true);
         setError(answer.answer);
         return;
       }
@@ -353,8 +361,10 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
         },
       ]);
     } catch (error) {
-      if (askGeneration === generation.current)
+      if (askGeneration === generation.current) {
+        setSummaryFailed(true);
         setError(error instanceof Error ? error.message : "Votic could not summarize this conversation.");
+      }
     } finally {
       sendLock.current = false;
       if (askGeneration === generation.current) {
@@ -402,18 +412,113 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     if (!save_passage(note.documentId, note.passage)) return;
     setMessages((current) => current.map((item, i) => (i === index ? { ...item, saved: true } : item)));
   }
-  function animate_retry(toValue: number) {
-    if (reduceMotion) {
-      retryScale.setValue(1);
-      return;
-    }
-    Animated.spring(retryScale, {
-      toValue,
-      useNativeDriver: true,
-      damping: 18,
-      stiffness: 260,
-      mass: 0.55,
-    }).start();
+  function message_view(m: Message, i: number) {
+    return (
+      <View
+        key={i}
+        style={[
+          s.message,
+          m.role === "user" ? s.userMessage : s.voticMessage,
+          m.role === "user" && { backgroundColor: theme.accent },
+        ]}
+      >
+        {m.role === "votic" ? (
+          <View>
+            {/* The source chip and title go under the status row, so "Thinking" turns into
+                          "Writing" in place instead of dropping below the chip. */}
+            <AIResponse
+              text={m.text}
+              animate={!m.fallback}
+              style={[text.words, { color: theme.text }]}
+              header={
+                <>
+                  {(() => {
+                    // The same passage chip as the Reader's Ask panel, leading the answer it supports.
+                    const link = m.link;
+                    const target = link && documents.find((document) => document.id === link.documentId);
+                    return link && target ? (
+                      <View style={s.answerSourceInResponse}>
+                        <AskAnswerSourceChip
+                          kind="passage"
+                          passage={link.sentenceIndex + 1}
+                          section={m.sectionTitle}
+                          documentTitle={readable_title(target.title)}
+                          filename={target.sourceName}
+                          on_press={() => open_answer_link(link)}
+                        />
+                      </View>
+                    ) : null;
+                  })()}
+                  {m.summary ? (
+                    <Text style={[text.words, { color: theme.text, fontWeight: "700" }]}>
+                      Conversation summary
+                    </Text>
+                  ) : null}
+                </>
+              }
+            />
+          </View>
+        ) : (
+          <Text style={[text.words, { color: "#FFF" }]}>{m.text}</Text>
+        )}
+        {m.role === "votic" ? (
+          <AskAnswerFooter
+            reportText={!m.fallback ? m.text : undefined}
+            style={s.answerFooter}
+            listen={{
+              playing: answerListening.playingKey === String(i),
+              failed: answerListening.errorKey === String(i),
+              disabled: voiceBusy,
+              on_press: () => void answerListening.toggle(String(i), m.text),
+            }}
+            save={
+              can_save_answer(m) ? { saved: Boolean(m.saved), on_press: () => save_answer_to_notes(i) } : null
+            }
+          />
+        ) : null}
+      </View>
+    );
+  }
+  function ask_again() {
+    if (summaryFailed) void summarize_conversation();
+    else void send(lastQuestion.current);
+  }
+  /** What sits under the last message: the status word while Votic works, or why there is no answer. */
+  function pending_views() {
+    const views = [];
+    if (sending)
+      views.push(
+        // Same frame as an answer, so its status word sits exactly where the answer's "Writing" will.
+        <View key="thinking" style={[s.message, s.voticMessage]}>
+          <AIThinking
+            summary={summarizing}
+            question={messages.filter((message) => message.role === "user").at(-1)?.text}
+            grounded={context.kind === "document" || context.kind === "notes"}
+          />
+        </View>,
+      );
+    if (error || retrying)
+      views.push(
+        <AskFailureCard
+          key="failure"
+          message={error}
+          retrying={retrying}
+          disabled={sending}
+          on_retry={ask_again}
+        />,
+      );
+    return views;
+  }
+  function conversation_views() {
+    // A summary has no question above it, so its status, its text and its failure make a turn of their own.
+    const alone = summarizing || (Boolean(error) && summaryFailed);
+    return conversation_turns([
+      ...messages.map((message, index) => ({
+        starts: message.role === "user" || Boolean(message.summary),
+        view: message_view(message, index),
+      })),
+      ...pending_views().map((view, index) => ({ starts: alone && index === 0, view })),
+    ]);
   }
   return (
     <SafeAreaView
@@ -462,159 +567,62 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
               ]}
             />
           </View>
-          <FadingScrollView
-            ref={scrollRef}
-            contentContainerStyle={s.messages}
-            keyboardShouldPersistTaps="handled"
-            onLayout={() => scrollRef.current?.scrollToEnd({ animated: false })}
-            onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
-          >
-            {messages.length === 0 ? (
-              <View style={s.welcome}>
-                <AskVoticEmptyAnimation />
-                <Text style={[s.welcomeTitle, { color: theme.text }]}>What can I help you with?</Text>
-                <Text style={[s.body, s.welcomeBody, { color: theme.mutedText }]}>
-                  {welcome_text(aboutNotes, Boolean(activeDocument))}
-                </Text>
-                <View style={s.prompts}>
-                  {suggestedPrompts.map((label, i) => (
-                    <Pressable
-                      ref={(node) => {
-                        promptRefs.current[label] = node;
-                      }}
-                      key={label}
-                      onPress={() => choose_prompt(label)}
-                      style={({ pressed }) => [
-                        s.prompt,
-                        { backgroundColor: theme.surfaceMuted, opacity: pressed ? 0.68 : 1 },
-                      ]}
-                    >
-                      <Ionicons
-                        name={
-                          i === 0
-                            ? "sparkles-outline"
-                            : i === 1
-                              ? "bulb-outline"
-                              : i === 2
-                                ? "school-outline"
-                                : "search-outline"
-                        }
-                        size={17}
-                        color={theme.accent}
-                      />
-                      <Text style={[s.promptText, { color: theme.accent }]}>{label}</Text>
-                    </Pressable>
-                  ))}
+          <View style={s.safe}>
+            <FadingScrollView
+              ref={attachConversation}
+              testID="ask-conversation"
+              contentContainerStyle={s.messages}
+              keyboardShouldPersistTaps="handled"
+              onLayout={conversation.measure}
+              on_offset={conversation.track_offset}
+              onScrollBeginDrag={conversation.take_over}
+            >
+              {messages.length === 0 ? (
+                <View style={s.welcome}>
+                  <AskVoticEmptyAnimation />
+                  <Text style={[s.welcomeTitle, { color: theme.text }]}>What can I help you with?</Text>
+                  <Text style={[s.body, s.welcomeBody, { color: theme.mutedText }]}>
+                    {welcome_text(aboutNotes, Boolean(activeDocument))}
+                  </Text>
+                  <View style={s.prompts}>
+                    {suggestedPrompts.map((label, i) => (
+                      <Pressable
+                        ref={(node) => {
+                          promptRefs.current[label] = node;
+                        }}
+                        key={label}
+                        onPress={() => choose_prompt(label)}
+                        style={({ pressed }) => [
+                          s.prompt,
+                          { backgroundColor: theme.surfaceMuted, opacity: pressed ? 0.68 : 1 },
+                        ]}
+                      >
+                        <Ionicons
+                          name={
+                            i === 0
+                              ? "sparkles-outline"
+                              : i === 1
+                                ? "bulb-outline"
+                                : i === 2
+                                  ? "school-outline"
+                                  : "search-outline"
+                          }
+                          size={17}
+                          color={theme.accent}
+                        />
+                        <Text style={[s.promptText, { color: theme.accent }]}>{label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ) : (
-              messages.map((m, i) => (
-                <View
-                  key={i}
-                  style={[
-                    s.message,
-                    m.role === "user" ? s.userMessage : s.voticMessage,
-                    m.role === "user" && { backgroundColor: theme.accent },
-                  ]}
-                >
-                  {m.role === "votic" ? (
-                    <View>
-                      {/* The source chip and title go under the status row, so "Thinking" turns into
-                          "Writing" in place instead of dropping below the chip. */}
-                      <AIResponse
-                        text={m.text}
-                        animate={!m.fallback}
-                        style={[s.body, { color: theme.text }]}
-                        header={
-                          <>
-                            {(() => {
-                              // The same passage chip as the Reader's Ask panel, leading the answer it supports.
-                              const link = m.link;
-                              const target =
-                                link && documents.find((document) => document.id === link.documentId);
-                              return link && target ? (
-                                <View style={s.answerSourceInResponse}>
-                                  <AskAnswerSourceChip
-                                    kind="passage"
-                                    passage={link.sentenceIndex + 1}
-                                    section={m.sectionTitle}
-                                    documentTitle={readable_title(target.title)}
-                                    filename={target.sourceName}
-                                    on_press={() => open_answer_link(link)}
-                                  />
-                                </View>
-                              ) : null;
-                            })()}
-                            {m.summary ? (
-                              <Text style={[s.body, { color: theme.text, fontWeight: "700" }]}>
-                                Conversation summary
-                              </Text>
-                            ) : null}
-                          </>
-                        }
-                      />
-                    </View>
-                  ) : (
-                    <Text style={[s.body, { color: "#FFF" }]}>{m.text}</Text>
-                  )}
-                  {m.role === "votic" ? (
-                    <AskAnswerFooter
-                      reportText={!m.fallback ? m.text : undefined}
-                      style={s.answerFooter}
-                      listen={{
-                        playing: answerListening.playingKey === String(i),
-                        failed: answerListening.errorKey === String(i),
-                        disabled: voiceBusy,
-                        on_press: () => void answerListening.toggle(String(i), m.text),
-                      }}
-                      save={
-                        can_save_answer(m)
-                          ? { saved: Boolean(m.saved), on_press: () => save_answer_to_notes(i) }
-                          : null
-                      }
-                    />
-                  ) : null}
-                </View>
-              ))
-            )}
-            {sending ? (
-              // Same frame as an answer, so its status word sits exactly where the answer's "Writing" will.
-              <View style={[s.message, s.voticMessage]}>
-                <AIThinking
-                  summary={summarizing}
-                  question={messages.filter((message) => message.role === "user").at(-1)?.text}
-                  grounded={context.kind === "document" || context.kind === "notes"}
-                />
-              </View>
-            ) : null}
-            {error || retrying ? (
-              <View accessibilityLiveRegion="polite" style={[s.error, { borderColor: theme.border }]}>
-                {error ? <Text style={[s.body, { color: theme.text }]}>{error}</Text> : null}
-                <Animated.View style={{ alignSelf: "flex-start", transform: [{ scale: retryScale }] }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Retry question"
-                    accessibilityState={{ busy: retrying, disabled: sending }}
-                    disabled={sending}
-                    onPressIn={() => animate_retry(0.97)}
-                    onPressOut={() => animate_retry(1)}
-                    onPress={() => void send(lastQuestion.current)}
-                    style={({ pressed }) => [s.retry, { opacity: sending ? 0.55 : pressed ? 0.72 : 1 }]}
-                  >
-                    {retrying ? (
-                      <ActivityIndicator size="small" color={theme.accent} />
-                    ) : (
-                      <Ionicons name="refresh" size={18} color={theme.accent} />
-                    )}
-                    <Text style={[s.retryText, { color: theme.accent }]}>
-                      {retrying ? "Trying again…" : "Try again"}
-                    </Text>
-                  </Pressable>
-                </Animated.View>
-              </View>
-            ) : null}
-            <UsageLimitNotice />
-          </FadingScrollView>
+              ) : (
+                <ConversationTurns turns={conversation_views()} scroll={conversation} style={s.turn} />
+              )}
+              {messages.length === 0 ? pending_views() : null}
+              <UsageLimitNotice />
+            </FadingScrollView>
+            <NewAnswerButton scroll={conversation} />
+          </View>
           <View>
             {voiceError && voiceError !== NO_SPEECH_MESSAGE ? (
               <Text
@@ -803,6 +811,7 @@ const s = StyleSheet.create({
   title: { ...typography.sectionTitle },
   context: { fontSize: 12, maxWidth: "90%" },
   messages: { padding: spacing.xl, gap: spacing.lg, flexGrow: 1 },
+  turn: { gap: spacing.lg },
   welcome: { marginTop: spacing.md, gap: spacing.sm, alignItems: "center" },
   searchMascot: { width: 150, height: 126, marginBottom: spacing.sm },
   welcomeTitle: { ...typography.screenTitle, fontSize: 26, textAlign: "center" },
@@ -825,15 +834,6 @@ const s = StyleSheet.create({
   // The response already spaces its parts by spacing.xs; together they keep the chip spacing.sm above the answer.
   answerSourceInResponse: { marginBottom: spacing.xs },
   status: { fontSize: 14 },
-  error: { borderWidth: 1, borderRadius: 12, padding: spacing.md, gap: spacing.sm },
-  retry: {
-    minHeight: 48,
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  retryText: { ...typography.control },
   composer: {
     borderTopWidth: 1,
     padding: spacing.md,

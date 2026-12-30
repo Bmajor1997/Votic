@@ -116,11 +116,21 @@
           "server"
         ],
         "method": "contract"
+      },
+      {
+        "id": "VOTIC-IMPORT-001-A3",
+        "text": "A file that failed through a fault of the service can be sent again without choosing it twice",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
-      "app_parts/document_file_tools.js"
+      "app_parts/document_file_tools.js",
+      "apps/mobile/src/documents/useDocumentImport.ts"
     ],
     "verification": [
       {
@@ -161,6 +171,14 @@
         "runner": "device",
         "criteria": [
           "VOTIC-IMPORT-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/documentImport.component.test.tsx",
+        "case": "is sent again without choosing it twice when the fault was Votic's",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-IMPORT-001-A3"
         ]
       }
     ],
@@ -576,12 +594,41 @@
           "integration"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A5",
+        "text": "A conversation holds still while an answer arrives, and a new answer never pulls someone away from an earlier one",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A6",
+        "text": "Questions and answers follow the reading text size",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A7",
+        "text": "An answer can be reported after saying what is shared, and a report that failed keeps its note",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/app/assistant.tsx",
       "app_parts/ai_usage.js",
-      "votic_server.js"
+      "votic_server.js",
+      "apps/mobile/src/ask/useConversationScroll.ts",
+      "apps/mobile/src/ask/ReportAnswerButton.tsx"
     ],
     "verification": [
       {
@@ -632,6 +679,62 @@
           "VOTIC-ASK-001-A1",
           "VOTIC-ASK-001-A3",
           "VOTIC-ASK-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "holds still while an answer grows, with its question at the top",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "moves a new question to the top once, with room below it for a short answer",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "leaves someone who is reading an earlier answer where they are, and offers the new one",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "shows questions and answers at the size chosen for reading",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A6"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reportAnswer.component.test.tsx",
+        "case": "says what is shared before sending, then sends only the selected answer and note",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A7"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reportAnswer.component.test.tsx",
+        "case": "can close without sending and retry an unsuccessful report inside the app",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A7"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "offers Try again when the AI service failed, and asks the very same question again",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A3"
         ]
       }
     ],

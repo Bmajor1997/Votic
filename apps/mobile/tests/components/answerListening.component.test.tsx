@@ -40,16 +40,16 @@ function Answers({ context = "book", enabled = true, first = "**First** answer."
 it("reads only on demand, replaces the previous answer, and ignores its late callbacks", async () => {
   await render_with_providers(<Answers />);
   expect(speak).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   expect(speak).toHaveBeenLastCalledWith("First answer.", expect.objectContaining({ rate: 1.2 }));
   const old = speak.mock.calls.at(-1)![1]!;
-  await fireEvent.press(screen.getByRole("button", { name: "Read answer aloud" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Listen to answer" }));
   expect(speak).toHaveBeenLastCalledWith("Second answer.", expect.anything());
   await act(async () => old.onDone?.());
   expect(speak).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("button", { name: "Stop reading answer" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Stop reading answer" }));
-  expect(screen.getAllByRole("button", { name: "Read answer aloud" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Listen to answer" })).toHaveLength(2);
 });
 
 it("does not start after a pending native stop resolves following cancellation", async () => {
@@ -61,7 +61,7 @@ it("does not start after a pending native stop resolves following cancellation",
         resolve = done;
       }),
   );
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   await fireEvent.press(screen.getByRole("button", { name: "Stop reading answer" }));
   await act(async () => resolve());
   expect(speak).not.toHaveBeenCalled();
@@ -69,13 +69,13 @@ it("does not start after a pending native stop resolves following cancellation",
 
 it("bounds long utterances and offers retry after a speech failure", async () => {
   await render_with_providers(<Answers first={"A ".repeat(160)} />);
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   expect(speak.mock.calls[0][0].length).toBeLessThanOrEqual(100);
   await act(async () => speak.mock.calls[0][1]?.onDone?.());
   expect(speak).toHaveBeenCalledTimes(2);
   await act(async () => speak.mock.calls[1][1]?.onError?.(new Error("engine failed")));
   expect(screen.getByRole("alert")).toBeTruthy();
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(speak).toHaveBeenCalledTimes(3);
 });
@@ -88,11 +88,11 @@ it("stops on background, context changes, recording, and leaving the screen", as
     return { remove };
   });
   const result = await render_with_providers(<Answers />);
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   await act(async () => changes.forEach((change) => change("background")));
   await act(async () => jest.advanceTimersByTime(20));
   expect(screen.queryByRole("button", { name: "Stop reading answer" })).toBeNull();
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   await result.rerender(
     <AppProviders>
       <Answers context="other" />
@@ -100,20 +100,20 @@ it("stops on background, context changes, recording, and leaving the screen", as
   );
   await act(async () => jest.advanceTimersByTime(20));
   expect(screen.queryByRole("button", { name: "Stop reading answer" })).toBeNull();
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   await result.rerender(
     <AppProviders>
       <Answers context="other" enabled={false} />
     </AppProviders>,
   );
   await act(async () => jest.advanceTimersByTime(20));
-  expect(screen.getAllByRole("button", { name: "Read answer aloud", disabled: true })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Listen to answer", disabled: true })).toHaveLength(2);
   await result.rerender(
     <AppProviders>
       <Answers />
     </AppProviders>,
   );
-  await fireEvent.press(screen.getAllByRole("button", { name: "Read answer aloud" })[0]);
+  await fireEvent.press(screen.getAllByRole("button", { name: "Listen to answer" })[0]);
   const count = stop.mock.calls.length;
   await result.unmount();
   expect(stop.mock.calls.length).toBeGreaterThan(count);

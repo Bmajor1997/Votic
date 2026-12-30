@@ -1,8 +1,9 @@
 import { useImportSave } from "./useImportSave";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
-import { RefObject, useState } from "react";
+import { RefObject, useEffect, useRef, useState } from "react";
 import { Alert, Text, View } from "react-native";
+import { RetryableError } from "../api/retryableError";
 import { useDocumentTransition } from "../navigation/DocumentTransitionProvider";
 import { useVoticPurpose } from "../personalization/PurposeProvider";
 import { IMPORT_TYPES, is_page_photo, validate_import } from "./importDocument";
@@ -13,7 +14,18 @@ import { useImportSession } from "./useImportSession";
 import { remove_import_temp } from "./importCache";
 import { FreeDocumentLimitError, useDocumentLibrary } from "./DocumentLibraryProvider";
 
-export type ImportFailure = { name: string | null; message: string };
+/** `can_retry`: the file is fine as far as Votic knows, so the same one can be sent again. */
+export type ImportFailure = { name: string | null; message: string; can_retry: boolean };
+type PickedFile = DocumentPicker.DocumentPickerAsset;
+
+function drop_copy(file: PickedFile | null) {
+  if (!file) return;
+  try {
+    remove_import_temp(file.uri);
+  } catch {
+    /* Retried by account cache cleanup. */
+  }
+}
 
 /**
  * Picks a file, reads it, adds it to the library, and opens it in the Reader from `sourceRef`.
@@ -30,12 +42,32 @@ export function useDocumentImport(sourceRef: RefObject<View | null>, { inlineErr
   /** The file being read, shown while Votic extracts its text. */
   const [processingName, setProcessingName] = useState<string | null>(null);
   const [failure, setFailure] = useState<ImportFailure | null>(null);
+  /** The copy of a file that failed for a reason that can pass, kept so it can be sent again without the picker. */
+  const kept = useRef<PickedFile | null>(null);
+  function release_kept() {
+    drop_copy(kept.current);
+    kept.current = null;
+  }
+  useEffect(
+    () => () => {
+      drop_copy(kept.current);
+      kept.current = null;
+    },
+    [],
+  );
+
+  /** Keeps a copy that can be sent again, and leaves nothing for the caller to clean up. */
+  function keep_for_retry(copy: PickedFile | null) {
+    if (!inlineErrors) return copy;
+    kept.current = copy;
+    return null;
+  }
 
   /** Tells the person why an import failed; reaching the Free document limit already showed its own sheet. */
   function report_failure(error: unknown, name: string | null) {
     if (error instanceof FreeDocumentLimitError) return;
     const message = error instanceof Error ? error.message : "Votic could not read this document.";
-    if (inlineErrors) setFailure({ name, message });
+    if (inlineErrors) setFailure({ name, message, can_retry: kept.current !== null });
     else if (error instanceof UnfinishedScanError)
       Alert.alert("Finish your saved scan first", message, [
         { text: "Not now", style: "cancel" },
@@ -44,24 +76,21 @@ export function useDocumentImport(sourceRef: RefObject<View | null>, { inlineErr
     else Alert.alert("Could not import document", message);
   }
 
-  async function import_document() {
+  /** Asks for a file, or sends `again`, the one that failed. */
+  async function import_document(again?: PickedFile) {
     const job = session.start();
     if (!job) return;
+    // From here the file is this attempt's to clean up; one that was kept for another try is no longer needed.
+    if (again) kept.current = null;
+    else release_kept();
     setImporting(true);
     setFailure(null);
     let name: string | null = null;
-    let temporaryUri: string | undefined;
+    let copy: PickedFile | null = null;
     try {
-      const result = await job.away(() =>
-        DocumentPicker.getDocumentAsync({
-          type: Object.keys(IMPORT_TYPES),
-          copyToCacheDirectory: true,
-          multiple: false,
-        }),
-      );
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      temporaryUri = asset.uri;
+      const asset = again ?? (await job.away(pick_file));
+      if (!asset) return;
+      copy = asset;
       if (!job.current()) return;
       name = asset.name;
       setProcessingName(asset.name);
@@ -83,13 +112,11 @@ export function useDocumentImport(sourceRef: RefObject<View | null>, { inlineErr
         show_pictures_notice(picture_pages);
       }
     } catch (error) {
-      if (job.current()) report_failure(error, name);
+      if (!job.current()) return;
+      if (error instanceof RetryableError) copy = keep_for_retry(copy);
+      report_failure(error, name);
     } finally {
-      try {
-        remove_import_temp(temporaryUri);
-      } catch {
-        /* Retried by account cache cleanup. */
-      }
+      drop_copy(copy);
       job.finish();
       setImporting(false);
       setProcessingName(null);
@@ -100,9 +127,22 @@ export function useDocumentImport(sourceRef: RefObject<View | null>, { inlineErr
     importing,
     processingName,
     failure,
-    dismiss_failure: () => setFailure(null),
-    importDocument: import_document,
+    dismiss_failure: () => {
+      release_kept();
+      setFailure(null);
+    },
+    retry_import: () => (kept.current ? import_document(kept.current) : Promise.resolve()),
+    importDocument: () => import_document(),
   };
+}
+
+async function pick_file(): Promise<PickedFile | null> {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: Object.keys(IMPORT_TYPES),
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+  return result.canceled ? null : result.assets[0];
 }
 
 /** Grows the Reader out of `sourceRef`, or opens it directly when there is nothing on screen to grow from. */

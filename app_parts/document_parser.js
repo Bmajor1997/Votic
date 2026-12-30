@@ -57,7 +57,7 @@ export function parse_document_isolated(name, bytes, { timeoutMs = 15_000, signa
     child.once("error", (error) => complete(error));
     child.once("exit", () => {
       if (settled) return;
-      const error = new Error("Votic couldn't read this document. Try saving it again, or choose another file.");
+      const error = new Error("Votic's document reader stopped before it finished, so the problem may not be your file. Try again, or choose another file.");
       error.code = "PARSER_STOPPED";
       complete(error);
     });

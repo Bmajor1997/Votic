@@ -98,8 +98,9 @@ test("a parser that crashes gives a clear error, and the server keeps running", 
   const warnings = [];
   await with_server({ parserWorkerUrl: crashingWorker, logger: { warn: (...args) => warnings.push(args), error() {} } }, async (base) => {
     const response = await upload(base, Buffer.from("%PDF-1.4"));
-    assert.equal(response.status, 422);
-    assert.match((await response.json()).error, /Try saving it again/);
+    // 5xx tells the app that the same file can be sent again; the message must not blame the document.
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /problem may not be your file\. Try again/);
     assert.deepEqual(warnings, [["Votic document parser stopped unexpectedly", { type: "pdf" }]]);
     // The server is still up for the next request.
     assert.equal((await fetch(base + "/healthz")).status, 200);

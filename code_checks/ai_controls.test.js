@@ -107,6 +107,8 @@ test("only an administrator can use the switch, and built-in help still answers 
       const refused = await post("/api/help", about, "person");
       assert.equal(refused.status, 200);
       assert.match(refused.json.answer, /taking a short break.*Your document remains open/);
+      // Asking again can't help while AI is off, so the app is not told to offer it.
+      assert.equal(refused.json.retryable, undefined);
     }
     assert.equal(paid, 0);
     // Those refusals passed the day's limit of two calls, yet none counted: turning AI on works at once.
