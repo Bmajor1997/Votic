@@ -23,6 +23,8 @@ assert.match(styles, /<style name="AppTheme"[^>]*>\s*<item name="android:windowB
 assert.match(styles, /name="windowSplashScreenBackground">@color\/splashscreen_background</);
 assert.match(styles, /name="windowSplashScreenAnimatedIcon">@drawable\/splashscreen_logo</);
 assert.match(styles, /name="postSplashScreenTheme">@style\/AppTheme</);
+assert.match(styles, /name="android:windowSplashScreenBehavior" tools:targetApi="33">/);
+assert.doesNotMatch(fs.readFileSync(path.join(res, "values/strings.xml"), "utf8"), /expo_splash_screen_resize_mode/);
 // The launch colors are the app's own light and dark pages, so opening the app never flashes black or white.
 for (const [folder, color] of [["values", "#F3F6FD"], ["values-night", "#080E24"]]) {
   assert.match(fs.readFileSync(path.join(res, folder, "colors.xml"), "utf8"),
