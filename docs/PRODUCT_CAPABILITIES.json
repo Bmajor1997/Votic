@@ -1832,11 +1832,39 @@
           "recovery"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-NOTES-001-A4",
+        "text": "A note's color follows its type, amber, green, violet or the app's white or navy, on Home and in Notes, and the type is also in words",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-NOTES-001-A5",
+        "text": "A note's card shows its text large with its document underneath, and the newest notes come before the notebooks",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-NOTES-001-A6",
+        "text": "An answer saved from Ask Votic says that it is Votic's answer, and a person's own note never does",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/app/(tabs)/notes.tsx",
-      "apps/mobile/src/notes/notesList.ts"
+      "apps/mobile/src/notes/notesList.ts",
+      "apps/mobile/src/notes/notePalette.ts",
+      "apps/mobile/src/notes/components/NoteCard.tsx"
     ],
     "verification": [
       {
@@ -1879,6 +1907,62 @@
           "VOTIC-NOTES-001-A1",
           "VOTIC-NOTES-001-A2",
           "VOTIC-NOTES-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "is the same on Home, where the type is in words too",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "does not depend on the document or its file type",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "shows on the note's own page, and Quick Notes keep a neutral notebook",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "shows the text large, with a title of its own above and the document underneath",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "has three recent notes above the notebooks, and the rest one tap away",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "speaks the first words of a very long note, not all of it",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/noteColors.component.test.tsx",
+        "case": "says Votic's answer on an answer saved from Ask Votic, in the list and on its page",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-NOTES-001-A6"
         ]
       }
     ],

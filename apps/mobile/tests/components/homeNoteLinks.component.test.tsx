@@ -49,14 +49,14 @@ describe("Home note links", () => {
     const card = (name: RegExp) => screen.getByRole("button", { name });
     const activeBefore = screen.getByTestId("active").props.children;
 
-    expect(card(/^Groceries body\./).props.accessibilityHint).toBe("Opens this note");
-    await fireEvent.press(card(/^Groceries body\./));
+    expect(card(/^Note\. Groceries body\./).props.accessibilityHint).toBe("Opens this note");
+    await fireEvent.press(card(/^Note\. Groceries body\./));
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: "/notes",
       params: { note: "q-groceries", notebook: "quick", from: "home" },
     });
 
-    await fireEvent.press(card(/^Call the dentist body\./));
+    await fireEvent.press(card(/^Note\. Call the dentist body\./));
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: "/notes",
       params: { note: "q-call", notebook: "quick", from: "home" },
@@ -65,8 +65,10 @@ describe("Home note links", () => {
     expect(router.push).not.toHaveBeenCalledWith("/reader");
     expect(screen.getByTestId("active").props.children).toBe(activeBefore);
 
-    expect(card(/^Third idea body\./).props.accessibilityHint).toBe("Opens the document at this passage");
-    await fireEvent.press(card(/^Third idea body\./));
+    expect(card(/^Note\. Third idea body\./).props.accessibilityHint).toBe(
+      "Opens the document at this passage",
+    );
+    await fireEvent.press(card(/^Note\. Third idea body\./));
     expect(router.push).toHaveBeenLastCalledWith("/reader");
     expect(screen.getByTestId("active").props.children).toBe("book@2");
   });

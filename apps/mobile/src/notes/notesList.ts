@@ -1,5 +1,5 @@
 import { SavedPassage, VoticDocument } from "../documents/types";
-import { automatic_note_title, note_type_label } from "./noteMetadata";
+import { automatic_note_title, note_kinds, note_type_label } from "./noteMetadata";
 
 export type NotesFilter = "all" | "notes" | "saved" | "pinned" | "key-point" | "question" | "definition";
 export type DateFilter = "all" | "today" | "week" | "month";
@@ -42,6 +42,11 @@ export function available_tags(documents: VoticDocument[]) {
   ].sort((a, b) => a.localeCompare(b));
 }
 
+/** A keyboard may type a straight or a curly apostrophe. */
+function search_form(text: string) {
+  return text.toLocaleLowerCase().replace(/’/g, "'");
+}
+
 function matches(document: VoticDocument, passage: SavedPassage, view: NotesView, now: number) {
   const hasNote = Boolean(passage.note.trim());
   if (view.notebookId && document.id !== view.notebookId) return false;
@@ -51,7 +56,7 @@ function matches(document: VoticDocument, passage: SavedPassage, view: NotesView
   if (TYPE_FILTERS.includes(view.filter) && (passage.noteType || "note") !== view.filter) return false;
   if (view.tagFilter && !(passage.tags || []).includes(view.tagFilter)) return false;
   if (view.dateFilter !== "all" && now - passage.updatedAt > DATE_LIMITS_MS[view.dateFilter]) return false;
-  const needle = view.query.trim().toLocaleLowerCase();
+  const needle = search_form(view.query.trim());
   if (!needle) return true;
   const searchable = [
     document.title,
@@ -59,11 +64,10 @@ function matches(document: VoticDocument, passage: SavedPassage, view: NotesView
     passage.note,
     passage.title || "",
     note_type_label(passage.noteType),
+    ...note_kinds(passage),
     ...(passage.tags || []),
-  ]
-    .join(" ")
-    .toLocaleLowerCase();
-  return searchable.includes(needle);
+  ].join(" ");
+  return search_form(searchable).includes(needle);
 }
 
 /**
