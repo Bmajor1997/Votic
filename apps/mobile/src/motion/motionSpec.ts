@@ -8,6 +8,8 @@ export const MOTION = {
   saved: { duration: 340, hold: 2600 },
   finish: { ring: 520, short: 140, long: 180, totals: 240, actions: 220 },
   feedback: { duration: 280 },
+  // One swing of the wings behind Listen, from side to side.
+  sway: { duration: 2600, angle: 2.5, distance: 7 },
 } as const;
 
 /** Two rectangles per scanline form one triangle, then separate into the two pause bars. */

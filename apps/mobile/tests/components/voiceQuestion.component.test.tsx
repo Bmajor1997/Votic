@@ -182,7 +182,7 @@ describe("Ask Votic recording composer", () => {
     await render_with_providers(<OpenedReader />, { documents: [test_document("voice-doc", "Voice book")] });
     // Let the Reader finish opening (its first frame resets Ask Votic) before asking.
     await act(async () => jest.advanceTimersByTime(50));
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await act(async () => jest.advanceTimersByTime(500));
     const transcript = "What does the author mean by saving, and how would I start doing that?";
     jest.mocked(transcribe_voice_question).mockResolvedValueOnce(transcript);
@@ -333,8 +333,8 @@ describe("Ask Votic recording composer", () => {
         documents: [test_document("voice-doc", "Voice book")],
         reduceMotion: true,
       });
-      if (screen.queryByRole("button", { name: "Ask Votic about this page" }))
-        await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+      if (screen.queryByRole("button", { name: "Ask about this part" }))
+        await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
       await start();
       const shown = screen.getByText(/Voice questions are unavailable right now\./);
       expect(shown.props.children).toBe(
@@ -376,8 +376,8 @@ describe("Ask Votic recording composer", () => {
       documents: [test_document("voice-doc", "Voice book")],
       reduceMotion: true,
     });
-    if (screen.queryByRole("button", { name: "Ask Votic about this page" }))
-      await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    if (screen.queryByRole("button", { name: "Ask about this part" }))
+      await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await start();
     // The microphone is never requested for someone who can't use voice questions.
     expect(requestRecordingPermissionsAsync).not.toHaveBeenCalled();
@@ -733,7 +733,7 @@ describe("Ask Votic recording composer", () => {
       documents: [test_document("voice-doc", "Voice book")],
       reduceMotion: true,
     });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     const compactHeight = StyleSheet.flatten(screen.getByTestId("ask-votic-panel").props.style).height;
     await start();
     const composer = screen.getByTestId("voice-composer");
@@ -835,7 +835,7 @@ it("uses the recording composer inside Reader and releases it on Close", async (
     documents: [test_document("voice-doc", "Voice book")],
     reduceMotion: true,
   });
-  await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
   const compactHeight = StyleSheet.flatten(screen.getByTestId("ask-votic-panel").props.style).height;
   await start();
   expect(StyleSheet.flatten(screen.getByTestId("ask-votic-panel").props.style).height).toBe(compactHeight);
@@ -844,7 +844,7 @@ it("uses the recording composer inside Reader and releases it on Close", async (
   expect(screen.queryByRole("button", { name: "Send question" })).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: "Close Ask Votic" }));
   expect(stream.stop).toHaveBeenCalledTimes(1);
-  await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
   expect(screen.getByLabelText("Ask Votic a question")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Ask by voice" })).toBeTruthy();
 });

@@ -85,7 +85,8 @@ describe("Reader", () => {
       sectionTitle: null,
     });
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await expand_listening_controls();
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     expect(screen.queryByRole("button", { name: "Quick notes" })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "My first question?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
@@ -185,24 +186,25 @@ describe("Reader", () => {
     expect(screen.queryByRole("button", { name: "Catch up" })).toBeNull();
     for (const name of ["Text", "Color", "Bookmark"])
       expect(screen.getByRole("button", { name })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ask Votic about this page" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask about this part" })).toBeTruthy();
   });
 
   it("shows the document's passages and reading progress", async () => {
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await expand_listening_controls();
     expect(screen.getByText("Field Guide")).toBeTruthy();
     expect(screen.getByText("First passage here.")).toBeTruthy();
     expect(screen.getByText("Third passage ends.")).toBeTruthy();
     expect(screen.getByText("0% read")).toBeTruthy();
     expect(screen.getByText("2 passages left")).toBeTruthy();
-    expect(screen.getByText("Ask Votic")).toBeTruthy();
-    expect(screen.getByText("More")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Expand listening controls" })).toBeTruthy();
+    expect(screen.getByText("Ask about this part")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Collapse listening controls" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
   });
 
   it("reads the current passage aloud and continues to the next", async () => {
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await expand_listening_controls();
     await fireEvent.press(screen.getByRole("button", { name: "Play" }));
     await waitFor(() => expect(speak).toHaveBeenCalled());
     expect(last_speech().text).toBe("First passage here.");
@@ -288,6 +290,7 @@ describe("Reader", () => {
 
     it("ignores boundaries from speech that was stopped", async () => {
       await render_with_providers(<OpenedReader />, { documents: [story], reduceMotion: true });
+      await expand_listening_controls();
       await fireEvent.press(screen.getByRole("button", { name: "Play" }));
       await waitFor(() => expect(speak).toHaveBeenCalled());
       await speak_word("brown");
@@ -512,7 +515,7 @@ describe("Reader", () => {
       sectionTitle: "Field Guide · 1/1",
     });
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
 
     expect(screen.getByLabelText("Ask Votic conversation")).toBeTruthy();
     expect(screen.queryByText("This document only")).toBeNull();
@@ -610,7 +613,7 @@ describe("Reader", () => {
       sectionTitle: null,
     });
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
     const input = screen.getByLabelText("Ask Votic a question");
     await act(async () => {
@@ -625,7 +628,7 @@ describe("Reader", () => {
   it("asks a question that failed again without typing it, and shows it once", async () => {
     askVoticMock.mockRejectedValueOnce(new Error("Votic could not reach its server."));
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
     await fireEvent(screen.getByLabelText("Ask Votic a question"), "submitEditing");
     const retry = await screen.findByRole("button", { name: "Try again" });
@@ -655,7 +658,7 @@ describe("Reader", () => {
       sectionTitle: null,
     });
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
     await waitFor(() => expect(screen.getByText(LIMIT)).toBeTruthy());
@@ -691,7 +694,7 @@ describe("Reader", () => {
 
   it("summarizes the whole conversation, and shows a limit notice instead of a summary", async () => {
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     for (let turn = 1; turn <= 5; turn += 1) {
       askVoticMock.mockResolvedValueOnce({
         answer: `Answer ${turn}.`,
@@ -725,7 +728,7 @@ describe("Reader", () => {
 
   it("sends a summary that got lost again as the same request", async () => {
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     const reply = { mode: "document-ai", sectionIndex: null, sectionTitle: null };
     askVoticMock.mockResolvedValueOnce({ ...reply, answer: "First answer." });
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why focus?");
@@ -745,7 +748,7 @@ describe("Reader", () => {
 
   it("offers a second conversation summary to someone who scrolled up while it was being written", async () => {
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     const reply = { mode: "document-ai", sectionIndex: null, sectionTitle: null };
     const ask = async (question: string, answer: string) => {
       askVoticMock.mockResolvedValueOnce({ ...reply, answer });
@@ -789,17 +792,17 @@ describe("Reader", () => {
       documents: [{ ...book, sentenceIndex: 1 }],
       reduceMotion: true,
     });
+    await expand_listening_controls();
     const readerPaddingBefore = StyleSheet.flatten(
       screen.getByTestId("reader-scroll").props.contentContainerStyle,
     ).paddingBottom;
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
-    // Opens straight into a dock-sized composer: the document's title, progress, and current passage
-    // stay visible, and the listening dock is replaced rather than a large panel being added.
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
+    // Opens straight into a dock-sized composer: the document's title and current passage stay visible, and the listening dock is replaced rather than a large panel being added.
     expect(screen.getByLabelText("Ask Votic conversation")).toBeTruthy();
     expect(ask_panel_offset()).toBe(0);
     expect(ask_panel_height()).toBeLessThan(Dimensions.get("window").height * 0.2);
     expect(screen.getByText("Field Guide")).toBeTruthy();
-    expect(screen.getByText("1 passage left")).toBeTruthy();
+    expect(screen.getByText("1 passage left", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText("Second passage there.")).toBeTruthy();
     expect(
       StyleSheet.flatten(screen.getByTestId("reader-scroll").props.contentContainerStyle).paddingBottom,
@@ -860,8 +863,9 @@ describe("Reader", () => {
         sectionTitle: "Field Guide · 1/1",
       });
       await render_with_providers(<OpenedReader />, { documents: [{ ...book, sentenceIndex: 1 }] });
+      await expand_listening_controls();
       await act(async () => jest.advanceTimersByTime(300)); // the Reader's own opening transition
-      await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
       await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
       await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
       await screen.findByText(answer);
@@ -936,7 +940,7 @@ describe("Reader", () => {
     it("replaces the dock with a compact composer while the Reader stays in view", async () => {
       await render_with_providers(<OpenedReader />, { documents: [{ ...book, sentenceIndex: 1 }] });
       await act(async () => jest.advanceTimersByTime(300)); // the Reader's own opening transition
-      await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
 
       // Mid-transition: the panel is on its way up.
       await act(async () => jest.advanceTimersByTime(150));
@@ -974,8 +978,9 @@ describe("Reader", () => {
 
     it("turns back smoothly when closed while still opening", async () => {
       await render_with_providers(<OpenedReader />, { documents: [{ ...book, sentenceIndex: 1 }] });
+      await expand_listening_controls();
       await act(async () => jest.advanceTimersByTime(300));
-      await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
       await act(async () => jest.advanceTimersByTime(120));
       const partway = ask_panel_offset();
       await fireEvent.press(screen.getByRole("button", { name: "Close Ask Votic" }));
@@ -1030,7 +1035,7 @@ describe("Reader", () => {
       await act(async () => jest.advanceTimersByTime(550));
       await fireEvent.press(screen.getByRole("button", { name: "Play" }));
       await waitFor(() => expect(last_speech().text).toBe("Second passage there."));
-      await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
       expect(screen.getByText(answer)).toBeTruthy();
     });
   });
@@ -1046,8 +1051,9 @@ describe("Reader", () => {
       documents: [{ ...book, sentenceIndex: 2 }],
       reduceMotion: true,
     });
+    await expand_listening_controls();
     expect(screen.getByText("0 passages left")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Where does it start?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^From passage 1,/ }));
@@ -1064,8 +1070,9 @@ describe("Reader", () => {
       quote: "Third passage ends.",
     });
     await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await expand_listening_controls();
     expect(screen.getByText("2 passages left")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "How does it end?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
     // The section starts at passage 1, but the quoted sentence is passage 3.
@@ -1079,7 +1086,7 @@ describe("Reader", () => {
       sectionTitle: null,
       quote: null,
     });
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Who wrote it?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
     expect(await screen.findByText("Searched this document")).toBeTruthy();
@@ -1094,7 +1101,7 @@ it("reads an Ask answer and ignores late callbacks after the panel closes", asyn
     sectionTitle: null,
   });
   await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
-  await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
   await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why focus?");
   await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
   const before = speak.mock.calls.length;

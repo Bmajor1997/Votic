@@ -35,7 +35,7 @@ export function SleepTimerControl() {
           setOpen(true);
         }}
       >
-        <Text style={{ color: theme.accentText }}>
+        <Text style={{ color: theme.accentText, fontWeight: "700" }}>
           {state?.sleepDeadline
             ? `Until ${new Date(state.sleepDeadline).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
             : active

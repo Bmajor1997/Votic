@@ -7,7 +7,7 @@ export function useReaderFind(
   passages: string[],
   stop: () => Promise<void>,
   scroll: (at: number) => void,
-  savedIndex: number,
+  on_close: () => void,
 ) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -73,7 +73,7 @@ export function useReaderFind(
       setOpen(true);
     },
     close: () => {
-      if (open) navigate.current(savedIndex);
+      if (open) on_close();
       setOpen(false);
       setQuery("");
     },

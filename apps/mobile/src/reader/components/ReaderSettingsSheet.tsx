@@ -14,6 +14,13 @@ import { sheetStyles } from "./sheetStyles";
 
 export type ReaderSheet = "text" | "color" | "focus" | "listen" | "voice" | null;
 
+const PAGE_COLORS = [
+  { label: "Document color", value: "document" },
+  { label: "Light", value: "light" },
+  { label: "Dark", value: "dark" },
+  { label: "Sepia", value: "sepia" },
+] as const;
+
 const SHEET_COPY = {
   text: { title: "Text", subtitle: "Size, font, and spacing. Changes appear in the document immediately." },
   color: {
@@ -53,7 +60,8 @@ export function ReaderSettingsSheet({
   on_preview_voice: (voice: DeviceVoice, name: string) => void;
   on_select_voice: (voice: DeviceVoice) => void;
 }) {
-  const { theme, appearanceMode, setReaderAppearanceMode } = useVoticTheme();
+  const { theme, readerAppearanceMode, setReaderAppearanceMode } = useVoticTheme();
+  const pageColor: ReaderAppearanceMode | "document" = readerAppearanceMode ?? "document";
   const accessibility = useAccessibilityPreferences();
   const copy = sheet ? SHEET_COPY[sheet] : SHEET_COPY.listen;
   return (
@@ -173,25 +181,20 @@ export function ReaderSettingsSheet({
             {sheet === "color" ? (
               <>
                 <Setting label="Theme">
-                  <Choice
-                    label="Light"
-                    value="light"
-                    current={appearanceMode}
-                    on_change={(value: ReaderAppearanceMode) => setReaderAppearanceMode(value)}
-                  />
-                  <Choice
-                    label="Dark"
-                    value="dark"
-                    current={appearanceMode}
-                    on_change={(value: ReaderAppearanceMode) => setReaderAppearanceMode(value)}
-                  />
-                  <Choice
-                    label="Sepia"
-                    value="sepia"
-                    current={appearanceMode}
-                    on_change={(value: ReaderAppearanceMode) => setReaderAppearanceMode(value)}
-                  />
+                  {PAGE_COLORS.map(({ label, value }) => (
+                    <Choice
+                      key={value}
+                      label={label}
+                      value={value}
+                      current={pageColor}
+                      on_change={(chosen) => setReaderAppearanceMode(chosen === "document" ? null : chosen)}
+                    />
+                  ))}
                 </Setting>
+                <Text style={[s.toggleDescription, { color: theme.mutedText }]}>
+                  Document color fills the Listen page with the document’s own color. Read keeps a white or
+                  navy page. High contrast turns document colors off.
+                </Text>
                 <View style={[s.toggleRow, { borderColor: theme.border }]}>
                   <View style={s.toggleCopy}>
                     <Text style={[s.toggleTitle, { color: theme.text }]}>High contrast</Text>

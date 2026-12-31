@@ -298,7 +298,7 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
         when: (c) => Boolean(c.listening),
         title: "Listen",
         message:
-          "Tap Play and Votic reads aloud from where you are. It highlights each sentence and makes the spoken word bigger, so you can follow along.",
+          "Tap Play and Votic reads aloud from where you are. The sentence being read is large, and the spoken word stands out. Tap another sentence to jump to it.",
       },
       {
         target: "reader.bookmark",
@@ -318,7 +318,7 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
         title: "More controls",
         message: (c) =>
           c.listening
-            ? "Tap More to skip between passages, change the speed, and adjust how the Reader looks."
+            ? "Tap More to adjust how the page looks, what is highlighted, and how a word is said."
             : "Tap More for reading tools: text, color, and bookmarks.",
       },
       {
@@ -326,7 +326,7 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
         title: "Make it yours",
         message: (c) =>
           c.listening
-            ? "Text and Color set size, font, spacing, and theme. Listen sets voice and speed. The ••• button at the end opens Reading focus: word or sentence highlighting."
+            ? "Text and Color set size, font, spacing, and page color. Focus sets word or sentence highlighting, and Pronounce fixes how a word is said."
             : "Text and Color adjust size, font, spacing, and theme, and Bookmark saves this passage to Notes.",
       },
       {

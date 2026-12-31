@@ -190,7 +190,7 @@ def ask_again():
     services(answers=False)
     open_document("Read")
     question = "How does it begin?"
-    tap("Ask Votic about this page")
+    tap("Ask about this part")
     fill("Ask Votic a question", question)
     tap("Send question")
     agree_to_ai()

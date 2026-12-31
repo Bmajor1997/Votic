@@ -100,18 +100,18 @@ describe("walkthrough steps", () => {
       .slice(more, more + 2)
       .map((step) => copy_for(step, { listening: true }).message);
     expect(listening[0]).toBe(
-      "Tap More to skip between passages, change the speed, and adjust how the Reader looks.",
+      "Tap More to adjust how the page looks, what is highlighted, and how a word is said.",
     );
-    // The second control is described by its icon and purpose, never just as "More".
+    // The second control is described by its labels and purpose, never just as "More".
     expect(listening[1]).not.toMatch(/\bMore\b/);
-    expect(listening[1]).toMatch(/••• button .* word or sentence highlighting/);
-    expect(listening[1]).toMatch(/Reading focus/);
+    expect(listening[1]).toMatch(/Focus sets word or sentence highlighting/);
+    expect(listening[1]).toMatch(/Pronounce fixes how a word is said/);
     // Read mode has no audio controls, so its More opens the reading tools.
     const reading = FLOWS.reader.steps
       .slice(more, more + 2)
       .map((step) => copy_for(step, { listening: false }).message);
     expect(reading[0]).toBe("Tap More for reading tools: text, color, and bookmarks.");
-    expect(reading[1]).not.toMatch(/•••/);
+    expect(reading[1]).not.toMatch(/Focus|Pronounce/);
   });
   it("keeps every message short", () => {
     for (const flow of Object.values(FLOWS))

@@ -560,13 +560,26 @@
           "screen"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-READ-001-A8",
+        "text": "Read keeps its own page color, with the document's color only in the header",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
       "apps/mobile/src/reader/readerText.ts",
       "apps/mobile/src/design/Text.tsx",
-      "apps/mobile/src/theme/ThemeProvider.tsx"
+      "apps/mobile/src/theme/ThemeProvider.tsx",
+      "apps/mobile/src/reader/components/ListenPage.tsx",
+      "apps/mobile/src/reader/components/ReaderPanel.tsx",
+      "apps/mobile/src/reader/components/ReaderHeader.tsx",
+      "apps/mobile/src/reader/listenLook.ts",
+      "apps/mobile/src/reader/useListenScroll.ts"
     ],
     "verification": [
       {
@@ -673,6 +686,14 @@
         "criteria": [
           "VOTIC-READ-001-A7"
         ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "is only in the header while reading",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A8"
+        ]
       }
     ],
     "dimensions": [
@@ -750,11 +771,154 @@
           "accessibility"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A7",
+        "text": "Listen fills its page with the document's color for someone who never chose a Reader page color",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A8",
+        "text": "Someone who chose Light, Dark or Sepia for the Reader keeps it in Listen",
+        "covers": [
+          "screen",
+          "storage"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A9",
+        "text": "High contrast turns the document's color and the wings off in the Reader",
+        "covers": [
+          "accessibility",
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A10",
+        "text": "Document color can be chosen in the Reader's color settings, and is saved",
+        "covers": [
+          "screen",
+          "storage"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A11",
+        "text": "The spoken sentence is the largest text, and the sentences around it are smaller and softer",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A12",
+        "text": "The highlight setting still decides whether the spoken word and sentence are marked",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A13",
+        "text": "Tapping a sentence in Listen moves there, and keeps speaking only if Votic was speaking",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A14",
+        "text": "Someone who scrolls away while Votic speaks stays there and can come back to the spoken sentence",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A15",
+        "text": "The wings behind Listen sway only while Votic speaks",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A16",
+        "text": "With Reduce Motion the wings behind Listen never move",
+        "covers": [
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A17",
+        "text": "The pronunciation of the marked word can be fixed from the Listen controls",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A18",
+        "text": "Listen gives the time in and the time left, and all its controls are at least 48 points high",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A19",
+        "text": "A spoken sentence taller than the page is followed word by word to its last line",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A20",
+        "text": "A Find result stays in view when the Listen page changes size, and closing Find returns to the spoken sentence",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A21",
+        "text": "An answer's source link shows its sentence in Listen, also after scrolling away",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A22",
+        "text": "With Sentence flow off, a change in the Listen page's size does not pull the page to the voice",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/src/playback/NotificationPlaybackSync.tsx",
-      "apps/mobile/app/reader.tsx"
+      "apps/mobile/app/reader.tsx",
+      "apps/mobile/src/reader/components/ListenPage.tsx",
+      "apps/mobile/src/reader/components/ReaderPanel.tsx",
+      "apps/mobile/src/reader/components/ReaderHeader.tsx",
+      "apps/mobile/src/reader/listenLook.ts",
+      "apps/mobile/src/reader/useListenScroll.ts"
     ],
     "verification": [
       {
@@ -819,6 +983,134 @@
         "runner": "device",
         "criteria": [
           "VOTIC-AUDIO-001-A1"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "is the document's when no Reader page color was ever chosen",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A7"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "stays the one the person chose",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "and all decoration are off with High contrast",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A9"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "can be chosen again as Document color, and is saved",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A10"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "is the largest, and the ones around it are smaller and softer",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A11"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "has no marked word when only the sentence is highlighted, and nothing is highlighted when it is off",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A12"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "changes to the one that is tapped, and keeps speaking from there",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A13"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "can be scrolled away from and come back to while Votic keeps speaking",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A14"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "sway while Votic speaks and stop when it pauses",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A15"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "stay still with Reduce Motion",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A16"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "fixes a pronunciation from the panel, for the word that is marked",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A17"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "gives the time in, the time left and every control in Listen a place to tap of at least 48 points",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A18"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "measures sentences from the top of the scrolled page, and follows the word through a tall one",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A19"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "keeps the Find result in view when the keyboard closes, and returns to the spoken sentence after Find",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A20"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "shows the sentence an answer came from, also after scrolling away from it",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A21"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "leaves the page alone when it changes size with Sentence flow off and the voice has moved on",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A22"
         ]
       }
     ],

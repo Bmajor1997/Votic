@@ -1,8 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useMotionValue } from "../../motion/useMotionValue";
 import { MOTION } from "../../motion/motionSpec";
 import { router } from "expo-router";
-import { Animated, Pressable, View } from "react-native";
+import { Animated, Pressable, useWindowDimensions, View } from "react-native";
 import { Text, TextInput } from "../../design/Text";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import type { useReaderFind } from "../useReaderFind";
@@ -13,22 +12,19 @@ export function ReaderTools({
   listening,
   stop,
   find,
-  voiceName,
-  on_voice,
 }: {
   listening: boolean;
   stop: () => Promise<void>;
   find: ReturnType<typeof useReaderFind>;
-  /** The voice reading this document, always shown while listening so people know they can change it. */
-  voiceName: string;
-  on_voice: () => void;
 }) {
   const { theme } = useVoticTheme();
   const modeProgress = useMotionValue(listening ? 1 : 0, MOTION.mode.duration);
   const button = { minHeight: 48, paddingHorizontal: 12, justifyContent: "center" as const };
   const modeTarget = useWalkthroughTarget("reader.mode");
   const findTarget = useWalkthroughTarget("reader.find");
-  const voiceTarget = useWalkthroughTarget("reader.voice");
+  // Read and Listen grow with the text, up to half the row each.
+  const { width, fontScale } = useWindowDimensions();
+  const pillWidth = Math.min((width - 32) / 2, MOTION.mode.pillWidth * Math.max(1, fontScale));
   return (
     <View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
@@ -44,14 +40,14 @@ export function ReaderTools({
               top: 3,
               bottom: 3,
               left: 3,
-              width: MOTION.mode.pillWidth - 6,
+              width: pillWidth - 6,
               borderRadius: 22,
               backgroundColor: theme.sentenceHighlight,
               transform: [
                 {
                   translateX: modeProgress.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [0, MOTION.mode.pillWidth],
+                    outputRange: [0, pillWidth],
                   }),
                 },
               ],
@@ -62,7 +58,7 @@ export function ReaderTools({
               key={mode}
               accessibilityRole="tab"
               accessibilityState={{ selected: listening === (mode === "listen") }}
-              style={[button, { width: MOTION.mode.pillWidth, alignItems: "center" }]}
+              style={[button, { width: pillWidth, alignItems: "center" }]}
               onPress={() => {
                 if (listening === (mode === "listen")) return;
                 find.close();
@@ -87,22 +83,8 @@ export function ReaderTools({
           onPress={find.show}
           style={button}
         >
-          <Text style={{ color: theme.accentText }}>Find</Text>
+          <Text style={{ color: theme.accentText, fontWeight: "700" }}>Find</Text>
         </Pressable>
-        {listening ? (
-          <Pressable
-            ref={voiceTarget}
-            accessibilityRole="button"
-            accessibilityLabel={`Voice: ${voiceName}. Change voice`}
-            onPress={on_voice}
-            style={[button, { flexDirection: "row", alignItems: "center", gap: 6 }]}
-          >
-            <Ionicons name="person-circle-outline" size={18} color={theme.accentText} />
-            <Text numberOfLines={1} style={{ color: theme.accentText, fontWeight: "600" }}>
-              Voice: {voiceName}
-            </Text>
-          </Pressable>
-        ) : null}
         {listening ? <SleepTimerControl /> : null}
       </View>
       {find.open ? (
