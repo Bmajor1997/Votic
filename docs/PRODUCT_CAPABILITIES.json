@@ -267,11 +267,39 @@
           "storage"
         ],
         "method": "journey"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A6",
+        "text": "Home shows the document to continue and the shelf in each document's own color, with the time left in words",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A7",
+        "text": "Home starts with one line of this week's time that opens Statistics",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A8",
+        "text": "Long and missing titles are shown on Home without being cut, at the largest text size",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/src/storage/AccountDataProvider.tsx",
-      "apps/mobile/src/storage/libraryBackup.ts"
+      "apps/mobile/src/storage/libraryBackup.ts",
+      "apps/mobile/app/(tabs)/index.tsx",
+      "apps/mobile/src/home/HomeWidgets.tsx"
     ],
     "verification": [
       {
@@ -330,6 +358,38 @@
           "VOTIC-LIBRARY-001-A1",
           "VOTIC-LIBRARY-001-A2",
           "VOTIC-LIBRARY-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/homeWidgets.component.test.tsx",
+        "case": "draws the card and the cover in their document's own color and says the time left",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A6"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/homeWidgets.component.test.tsx",
+        "case": "starts with one line about the week that opens Statistics",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A7"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/homeWidgets.component.test.tsx",
+        "case": "never cuts a long title on the card or on a cover, at the largest text size",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/homeWidgets.component.test.tsx",
+        "case": "keeps a cover usable when its document has no title and no text",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A8"
         ]
       }
     ],

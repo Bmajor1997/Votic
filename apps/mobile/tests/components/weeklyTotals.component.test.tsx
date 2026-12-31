@@ -5,7 +5,7 @@ import { screen } from "@testing-library/react-native";
 import Statistics from "../../app/statistics";
 import { ACTIVITY_KEY } from "../../src/activity/ActivityProvider";
 import { add_interval, empty_log, period_for } from "../../src/activity/activityModel";
-import { WeekWidget } from "../../src/home/HomeWidgets";
+import { WeekLine } from "../../src/home/HomeWidgets";
 import { render_with_providers } from "../renderWithProviders";
 
 const MIN = 60_000;
@@ -22,7 +22,7 @@ async function seed_week(readingMinutes: number, listeningMinutes: number) {
 }
 
 async function home_total() {
-  const view = await render_with_providers(<WeekWidget />);
+  const view = await render_with_providers(<WeekLine />);
   const text = screen.getByTestId("home-week-total").props.children as string;
   await view.unmount();
   return text;

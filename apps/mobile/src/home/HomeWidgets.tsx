@@ -1,23 +1,24 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text, TextNode } from "../design/Text";
 import { format_duration, shown_total, spoken_duration } from "../activity/activityModel";
 import { useActivity } from "../activity/ActivityProvider";
 import { AppCard } from "../components/AppCard";
+import { DocumentWings } from "../components/DocumentWings";
 import { EmptyState } from "../components/EmptyState";
 import { HorizontalShelf } from "../components/HorizontalShelf";
 import { SectionHeader } from "../components/SectionHeader";
+import { document_color, DOCUMENT_INK } from "../design/documentColors";
+import { title_growth } from "../design/titleGrowth";
 import { controlSizes, radii, spacing, type } from "../design/tokens";
-import { document_meta_line, readable_title } from "../documents/documentDisplay";
-import { useDocumentLibrary } from "../documents/DocumentLibraryProvider";
+import { document_meta_line, readable_title, time_left_label } from "../documents/documentDisplay";
 import { VoticDocument } from "../documents/types";
 import { NoteSnippetCard } from "../notes/components/NoteSnippetCard";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { useWalkthroughTarget } from "../walkthrough/WalkthroughProvider";
-import { HomeDocumentArtwork } from "./HomeCardArtwork";
-import { NoteItem, change_label, home_insight, relative_day, week_activity } from "./homeModel";
+import { NoteItem, relative_day, this_week } from "./homeModel";
 
 type Target = (node: View | null) => void;
 
@@ -55,119 +56,46 @@ export function EmptyContinueWidget({
 
 // ---------- This week ----------
 
-/**
- * This week at a glance. With no activity it's one compact row that points to Statistics; with activity it shows
- * the time and a small day-by-day chart. The whole card opens Statistics.
- */
-export function WeekWidget() {
+/** Reading and listening time this week, in one line at the top of Home that opens Statistics. */
+export function WeekLine() {
   const { theme } = useVoticTheme();
   const { log, hydrated } = useActivity();
-  const { documents } = useDocumentLibrary();
   const weekTarget = useWalkthroughTarget("home.week");
   // Until the log has loaded, nothing is shown rather than a misleading "0 min".
   if (!hydrated) return null;
-  const week = week_activity(log);
-  if (!week.total)
-    return (
-      <Pressable
-        ref={weekTarget}
-        testID="home-week-card"
-        accessibilityRole="button"
-        accessibilityLabel="This week: no reading or listening yet. Start listening to build your week. Open Statistics."
-        accessibilityHint="Shows your reading and listening activity"
-        onPress={() => router.push("/statistics")}
-        style={({ pressed }) => [
-          s.weekCompact,
-          { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
-        ]}
-      >
-        <Ionicons name="stats-chart-outline" size={20} color={theme.mutedText} accessible={false} />
-        <Text style={[s.weekCompactText, { color: theme.text }]}>Start listening to build your week</Text>
-        <View style={s.link}>
-          <Text style={[s.linkText, { color: theme.accentText }]}>Statistics</Text>
-          <Ionicons name="chevron-forward" size={16} color={theme.accentText} accessible={false} />
-        </View>
-      </Pressable>
-    );
-  const insight = home_insight(log, documents);
-  const peak = Math.max(...week.days.map((day) => day.total), 1);
-  const spoken = [
-    `This week: ${spoken_duration(shown_total(week))}`,
-    `reading ${spoken_duration(week.reading)}, listening ${spoken_duration(week.listening)}`,
-    week.change !== null ? change_label(week.change) : null,
-    insight,
-    "Open Statistics.",
-  ]
-    .filter(Boolean)
-    .join(". ");
+  const week = this_week(log);
+  const total = shown_total(week);
   return (
     <Pressable
       ref={weekTarget}
-      testID="home-week-card"
+      testID="home-week-line"
       accessibilityRole="button"
-      accessibilityLabel={spoken}
+      accessibilityLabel={
+        week.total
+          ? `This week: ${spoken_duration(total)}. Open Statistics.`
+          : "This week: no reading or listening yet. Start listening to build your week. Open Statistics."
+      }
       accessibilityHint="Shows your reading and listening activity"
       onPress={() => router.push("/statistics")}
-      style={({ pressed }) => [
-        s.week,
-        { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
-      ]}
+      style={({ pressed }) => [s.week, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <View style={s.weekHeader}>
-        <Text style={[s.eyebrow, { color: theme.mutedText }]}>THIS WEEK</Text>
-        <View style={s.link}>
-          <Text style={[s.linkText, { color: theme.accentText }]}>Statistics</Text>
-          <Ionicons name="chevron-forward" size={16} color={theme.accentText} accessible={false} />
-        </View>
-      </View>
-      <View style={s.weekBody}>
-        <View style={s.grow}>
-          <Text testID="home-week-total" style={[s.weekTotal, { color: theme.text }]}>
-            {format_duration(shown_total(week))}
-          </Text>
-          <Text style={[s.meta, { color: theme.mutedText }]}>
-            {week.change !== null
-              ? change_label(week.change)
-              : `Reading ${format_duration(week.reading)} · Listening ${format_duration(week.listening)}`}
-          </Text>
-        </View>
-        <View style={s.days} importantForAccessibility="no-hide-descendants">
-          {week.days.map((day, index) => (
-            <View key={index} style={s.day}>
-              <View style={s.dayBarArea}>
-                <View
-                  style={[
-                    s.dayBar,
-                    {
-                      height: day.total ? Math.max(4, (day.total / peak) * 36) : 3,
-                      backgroundColor: day.total ? theme.accent : theme.border,
-                    },
-                  ]}
-                />
-              </View>
-              <Text
-                style={[
-                  s.dayLabel,
-                  {
-                    color: day.isToday ? theme.text : theme.mutedText,
-                    fontWeight: day.isToday ? "800" : "600",
-                  },
-                ]}
-              >
-                {day.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-      {insight ? <Text style={[s.meta, { color: theme.mutedText }]}>{insight}</Text> : null}
+      <Text style={[s.weekText, { color: theme.mutedText }]}>
+        {week.total ? (
+          <>
+            <Text testID="home-week-total">{format_duration(total)}</Text> this week
+          </>
+        ) : (
+          "Start listening to build your week"
+        )}
+      </Text>
+      <Ionicons name="chevron-forward" size={18} color={theme.mutedText} accessible={false} />
     </Pressable>
   );
 }
 
 // ---------- Recent documents ----------
 
-/** Recently opened documents as a short horizontal shelf. The Documents tab has the full library. */
+/** Recently opened documents, as covers in their own colors on a shelf that scrolls sideways. The Documents tab has the full library. */
 export function RecentShelf({
   documents,
   on_open,
@@ -188,7 +116,7 @@ export function RecentShelf({
   if (!documents.length)
     return (
       <View style={s.section}>
-        <SectionHeader title="Recent files" />
+        <SectionHeader title="Your shelf" />
         <EmptyState
           compact
           icon="time-outline"
@@ -200,7 +128,7 @@ export function RecentShelf({
   return (
     <View ref={targetRef} collapsable={false} style={s.section}>
       <SectionHeader
-        title="Recent files"
+        title="Your shelf"
         actionLabel="See all documents"
         on_action={() => router.push("/documents")}
       />
@@ -230,39 +158,38 @@ function RecentCard({
   on_more: () => void;
   moreRef?: Target;
 }) {
-  const { theme } = useVoticTheme();
   const { fontScale } = useWindowDimensions();
   const ref = useRef<View>(null);
   const titleRef = useRef<TextNode>(null);
   const title = readable_title(document.title);
-  const meta = document_meta_line(document, { opened: true });
+  const color = document_color(document.id);
+  const left = useMemo(() => time_left_label(document), [document]);
+  const width = Math.min(300, 176 * Math.max(1, fontScale));
+  // A long title, or a long word, is a little smaller so the cover stays a cover.
+  const titleStyle = title.length > 40 || /\S{12}/.test(title) ? s.coverLongTitle : s.coverTitle;
   return (
     <View
       ref={ref}
       collapsable={false}
       testID="home-recent-card"
-      style={[s.recent, { width: Math.min(300, 176 * Math.max(1, fontScale)) }]}
+      style={[s.cover, { width, backgroundColor: color.main }]}
     >
+      <DocumentWings color={color} width={130} style={s.coverWings} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${title}`}
-        accessibilityHint={meta}
+        accessibilityHint={`${left}. ${document_meta_line(document, { opened: true })}`}
         onPress={() => on_open(ref, { text: title, node: titleRef.current })}
-        style={({ pressed }) => [s.recentMain, { opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [s.coverMain, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <View style={s.recentCover}>
-          <HomeDocumentArtwork document={document} />
-        </View>
-        <View style={s.recentCopy}>
-          <Text
-            ref={titleRef}
-            numberOfLines={fontScale > 1.2 ? undefined : 2}
-            style={[s.recentTitle, { color: theme.text }]}
-          >
-            {title}
-          </Text>
-          <Text style={[s.meta, { color: theme.mutedText }]}>{meta}</Text>
-        </View>
+        <Text
+          ref={titleRef}
+          maxFontSizeMultiplier={title_growth(title, titleStyle.fontSize, width - 2 * spacing.lg)}
+          style={titleStyle}
+        >
+          {title}
+        </Text>
+        <Text style={s.coverLeft}>{left}</Text>
       </Pressable>
       <Pressable
         ref={moreRef}
@@ -270,9 +197,9 @@ function RecentCard({
         accessibilityLabel={`More options for ${title}`}
         accessibilityHint="Shows document actions"
         onPress={on_more}
-        style={s.recentMore}
+        style={({ pressed }) => [s.coverMore, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <Ionicons name="ellipsis-horizontal" size={20} color={theme.mutedText} />
+        <Ionicons name="ellipsis-horizontal" size={24} color={DOCUMENT_INK} />
       </Pressable>
     </View>
   );
@@ -323,56 +250,30 @@ export function NotesShelf({ notes, on_open }: { notes: NoteItem[]; on_open: (it
 const Shelf = HorizontalShelf;
 
 const s = StyleSheet.create({
-  grow: { flex: 1, minWidth: 0 },
   section: { gap: spacing.sm },
-  eyebrow: { ...type.eyebrow },
-  meta: { ...type.meta },
-  link: { minHeight: controlSizes.minimumTouch, flexDirection: "row", alignItems: "center", gap: 2 },
-  linkText: { ...type.label, fontSize: 14 },
-
-  weekCompact: {
-    minHeight: 64,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.md,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  weekCompactText: { ...type.label, flex: 1, minWidth: 160 },
+  // Close to the logo above it and the card below it, and still a full-size target.
   week: {
-    borderWidth: 1,
-    borderRadius: radii.card,
-    padding: spacing.lg,
-    paddingTop: spacing.xs,
-    gap: spacing.sm,
-  },
-  weekHeader: {
+    minHeight: controlSizes.minimumTouch,
+    marginVertical: -spacing.md,
+    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
+    gap: spacing.xs,
   },
-  weekBody: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: spacing.lg },
-  weekTotal: { fontSize: 28, lineHeight: 34, fontWeight: "800", letterSpacing: -0.4 },
-  days: { flexDirection: "row", gap: 6 },
-  day: { alignItems: "center", gap: 4, minWidth: 14 },
-  dayBarArea: { height: 36, justifyContent: "flex-end" },
-  dayBar: { width: 10, borderRadius: 3 },
-  dayLabel: { fontSize: 12 },
+  weekText: { ...type.body, flexShrink: 1 },
 
-  recent: { width: 176 },
-  recentMain: { gap: spacing.sm },
-  recentCover: { height: 200 },
-  recentCopy: { paddingRight: 40, gap: 4 },
-  recentTitle: { ...type.cardTitle, fontSize: 16, lineHeight: 21 },
-  // Beside the title, under the cover, never on top of the artwork.
-  recentMore: {
+  // Covers in one row are all as tall as the tallest, so a long title never gets cut.
+  cover: { minHeight: 196, borderRadius: radii.lg, overflow: "hidden" },
+  coverWings: { right: -34, bottom: -26 },
+  // The bottom row is the menu's.
+  coverMain: { flexGrow: 1, padding: spacing.lg, paddingBottom: controlSizes.minimumTouch, gap: spacing.sm },
+  coverTitle: { ...type.cardTitle, fontSize: 22, lineHeight: 28, color: DOCUMENT_INK },
+  coverLongTitle: { ...type.cardTitle, color: DOCUMENT_INK },
+  coverLeft: { ...type.label, color: DOCUMENT_INK },
+  coverMore: {
     position: "absolute",
-    top: 200 + spacing.xs,
-    right: -8,
+    right: 0,
+    bottom: 0,
     width: controlSizes.minimumTouch,
     height: controlSizes.minimumTouch,
     alignItems: "center",

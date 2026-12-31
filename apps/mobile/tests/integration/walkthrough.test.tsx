@@ -250,7 +250,7 @@ describe("Home walkthrough", () => {
     });
     expect(
       screen.getByText(
-        "Pick up where you left off. Continue Listening plays from your spot, and Continue Reading opens it to read on your own.",
+        "Pick up where you left off. Listen plays from your spot, and Read opens it to read on your own.",
       ),
     ).toBeTruthy();
     await press("Next");
@@ -291,7 +291,7 @@ describe("Home walkthrough", () => {
     expect(titles).toEqual([
       "Welcome to Home",
       "Your week",
-      "Recent documents",
+      "Your shelf",
       "From your notes",
       "Your documents",
     ]);

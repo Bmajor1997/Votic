@@ -169,10 +169,22 @@ export function progress_short(document: Pick<VoticDocument, "progress">) {
   return `${Math.max(1, Math.round(document.progress * 100))}%`;
 }
 
-/** The Continue card's progress line: "12% · 18 min left", or "Not started" / "Finished". */
+function minutes_left(document: VoticDocument) {
+  return document.progress >= 1 ? 0 : estimated_minutes_remaining(document);
+}
+
+/** How long a document still takes: "12 min left" or "Finished". Without text to time: "Not started" or "40%". */
+export function time_left_label(document: VoticDocument) {
+  const minutes = minutes_left(document);
+  return minutes ? `${minutes} min left` : progress_short(document);
+}
+
+/** How far a document is and what is left: "12% heard, 18 min left", "Not started, 25 min" or "Finished". */
 export function continue_progress_label(document: VoticDocument) {
-  if (document.progress >= 1 || !document.progress) return progress_short(document);
-  return `${progress_short(document)} · ${estimated_minutes_remaining(document)} min left`;
+  const minutes = minutes_left(document);
+  if (!minutes) return progress_short(document);
+  if (!document.progress) return `Not started, ${minutes} min`;
+  return `${progress_short(document)} heard, ${minutes} min left`;
 }
 
 /** "today", "yesterday", "3d ago", or a short date, for "Opened …". */
