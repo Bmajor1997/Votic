@@ -159,9 +159,19 @@ def server_pdf():
     finish_setup()
     add_document(REPORT)
     in_order = ("Section 1.", "Paragraph 1", "Short end 1.", "Section 2.")
-    page = page_with(*in_order)
+    page = page_with("Page 1 of", "Section 1.")
+    turned = 0
+    while in_order[-1] not in page and turned < 3:
+        turned += 1
+        tap("Next page")
+        page += page_with(f"Page {turned + 1} of")
+    missing = [words for words in in_order if words not in page]
+    assert not missing, f"Expected {missing} in the first pages:\n{page}"
     places = [page.index(words) for words in in_order]
     assert places == sorted(places), page
+    for number in range(turned, 0, -1):
+        tap("Previous page")
+        page_with(f"Page {number} of")
     tap("Close reader")
     restart()
     open_document("Read", "two.column.mixed.fonts")
