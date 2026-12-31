@@ -144,7 +144,8 @@ export default function Documents() {
     if (!clean) return;
     // Reuse an existing collection whose name differs only in capitals, rather than filtering on a name that isn't saved.
     const saved = add_collection(clean);
-    setFilters((current) => ({ ...current, collection: saved }));
+    // With nothing to show yet, a filter would only hide the first document that is added.
+    if (documents.length) setFilters((current) => ({ ...current, collection: saved }));
     setCollectionName("");
     setCreateOpen(false);
   }
@@ -376,7 +377,12 @@ export default function Documents() {
         <EmptyState
           art={<DocumentsEmptyAnimation />}
           title="No documents yet"
-          message="Tap Add to add a file, scan pages, or import a webpage to read and listen."
+          message={`Tap Add to add a file, scan pages, or import a webpage to read and listen.${
+            collections.length ? ` Your collections: ${collections.join(", ")}.` : ""
+          }`}
+          actionLabel="New collection"
+          actionHint="Creates a collection to group your documents"
+          on_action={() => setCreateOpen(true)}
         />
       )}
 

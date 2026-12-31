@@ -5,6 +5,7 @@ import { Dimensions, StyleSheet } from "react-native";
 import Documents from "../../app/(tabs)/documents";
 import { document_color, documentColors, DOCUMENT_INK } from "../../src/design/documentColors";
 import { save_collections } from "../../src/documents/documentStorage";
+import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { library_view_key } from "../../src/documents/useLibraryView";
 import { contrast } from "../contrast";
 import { router } from "../mocks/expoRouter";
@@ -93,6 +94,25 @@ describe("Documents in document colors", () => {
     await press("Clear filters");
     expect(screen.getByRole("button", { name: "Open City Bus Guide" })).toBeTruthy();
     expect(screen.queryByText(/^Showing/)).toBeNull();
+  });
+
+  it("makes a collection in an empty library without hiding the first document added", async () => {
+    let library!: ReturnType<typeof useDocumentLibrary>;
+    function WithLibrary() {
+      library = useDocumentLibrary();
+      return <Documents />;
+    }
+    await render_with_providers(<WithLibrary />);
+    await press("New collection");
+    await fireEvent.changeText(screen.getByLabelText("Collection name"), "Sea");
+    await press("Save collection");
+    expect(screen.getByText(/Your collections: Sea\.$/)).toBeTruthy();
+    await act(async () => {
+      library.add_text_document("First tide.txt", "The tide comes in.");
+    });
+    expect(screen.getByRole("button", { name: "Open First tide" })).toBeTruthy();
+    await press("Sort and filter");
+    expect(screen.getByRole("radio", { name: "Sea", checked: false })).toBeTruthy();
   });
 
   it("never cuts a long or missing title, at the largest text size", async () => {

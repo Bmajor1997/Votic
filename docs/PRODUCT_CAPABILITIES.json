@@ -326,6 +326,14 @@
           "accessibility"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A13",
+        "text": "A collection can be made in an empty library, and does not hide the first document added",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -458,6 +466,14 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-LIBRARY-001-A12"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/libraryLook.component.test.tsx",
+        "case": "makes a collection in an empty library without hiding the first document added",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A13"
         ]
       }
     ],
