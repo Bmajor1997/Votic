@@ -52,16 +52,6 @@ const STATIC: Entrance = {
 export function useWordmarkEntrance() {
   return useContext(EntranceContext) ?? STATIC;
 }
-/** Whether a header should take part in the entrance (it exists and has not finished). */
-export function useWordmarkEntranceActive() {
-  const entrance = useContext(EntranceContext);
-  return entrance !== null && entrance.phase !== "done";
-}
-/** What a header that joined the entrance should show: the finished logo until the entrance actually starts. */
-export function shown_progress(entrance: Entrance) {
-  return entrance.phase === "waiting" ? FINISHED : entrance.progress;
-}
-
 export function WordmarkEntranceProvider({ children }: PropsWithChildren) {
   const { user, hydrated, homeEntrance } = useAuth();
   const setup = useAccountSetup();

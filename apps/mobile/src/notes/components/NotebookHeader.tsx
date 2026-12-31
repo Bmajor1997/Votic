@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../../design/Text";
-import { DocumentTypeIcon } from "../../components/DocumentTypeIcon";
+import { DocumentCover } from "../../components/DocumentCover";
 import { radii, spacing } from "../../design/tokens";
 import { readable_title } from "../../documents/documentDisplay";
 import { VoticDocument } from "../../documents/types";
@@ -37,7 +37,7 @@ export function NotebookHeader({
       </Pressable>
       <View style={[s.hero, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}>
         <View style={s.heading}>
-          <DocumentTypeIcon sourceName={notebook.sourceName} size={44} />
+          <DocumentCover document={notebook} />
           <View style={s.copy}>
             <Text accessibilityRole="header" style={[s.title, { color: theme.text }]}>
               {readable_title(notebook.title)}

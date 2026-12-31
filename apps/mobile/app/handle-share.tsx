@@ -3,10 +3,11 @@ import { FileTypeIcon } from "../src/components/FileTypeIcon";
 import { router } from "expo-router";
 import { clearSharedPayloads, useIncomingShare } from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { spacing, radii } from "../src/design/tokens";
+import { spacing, type } from "../src/design/tokens";
+import { PrimaryButton } from "../src/onboarding/components";
 import {
   IMPORT_TYPES,
   is_page_photo,
@@ -119,7 +120,7 @@ export default function HandleShare() {
 
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: theme.background }]}>
-      <View style={s.content}>
+      <ScrollView contentContainerStyle={s.content}>
         <FileTypeIcon {...fileIdentity} size={64} status={problem ? "failed" : "processing"} />
         <Text accessibilityRole="header" style={[s.title, { color: theme.text }]}>
           {problem ? "Couldn't add that document" : "Adding to Votic"}
@@ -129,13 +130,7 @@ export default function HandleShare() {
             <Text accessibilityRole="alert" style={[s.copy, { color: theme.mutedText }]}>
               {problem}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.replace("/(tabs)/documents")}
-              style={[s.button, { backgroundColor: theme.accent }]}
-            >
-              <Text style={s.buttonText}>Back to Documents</Text>
-            </Pressable>
+            <PrimaryButton label="Back to Documents" on_press={() => router.replace("/(tabs)/documents")} />
           </>
         ) : (
           <View accessibilityLiveRegion="polite" style={s.progress}>
@@ -143,7 +138,7 @@ export default function HandleShare() {
             <Text style={[s.copy, { color: theme.mutedText }]}>{status}</Text>
           </View>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -151,24 +146,15 @@ export default function HandleShare() {
 const s = StyleSheet.create({
   safe: { flex: 1 },
   content: {
-    flex: 1,
+    flexGrow: 1,
     padding: spacing.xl,
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.md,
   },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: "800", textAlign: "center" },
-  copy: { fontSize: 16, lineHeight: 23, textAlign: "center" },
+  title: { ...type.pushedTitle, fontSize: 28, lineHeight: 35, textAlign: "center" },
+  copy: { ...type.body, textAlign: "center" },
   progress: { alignItems: "center", gap: spacing.md },
-  button: {
-    minHeight: 52,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: spacing.sm,
-  },
-  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
 });
 
 /** Validates a shared file and, for a photo, checks a text review can open before paying for text recognition. */

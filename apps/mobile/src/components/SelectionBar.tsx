@@ -37,7 +37,7 @@ export function SelectionBar({
   on_cancel: () => void;
 }>) {
   const { theme } = useVoticTheme();
-  const destructive = theme.isDark ? "#FFB4B4" : "#B91C1C";
+  const destructive = theme.danger;
   const allChosen = total > 0 && count >= total;
   const pill = [s.pill, { borderColor: theme.controlBorder, backgroundColor: theme.surface }];
   return (

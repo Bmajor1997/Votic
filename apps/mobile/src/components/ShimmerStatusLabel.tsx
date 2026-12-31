@@ -263,11 +263,6 @@ export function status_colors(theme: { mode: string; mutedText: string; text: st
   return { base, light: theme.text };
 }
 
-/** A row that holds a status label at a steady height, for content that will replace it in place. */
-export function StatusSlot({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[s.slot, style]}>{children}</View>;
-}
-
 export const statusTextStyle: TextStyle = {
   fontSize: 15,
   lineHeight: 20,
@@ -281,5 +276,4 @@ const s = StyleSheet.create({
   stage: { position: "relative", flexShrink: 1 },
   leaving: { position: "absolute", left: 0, top: 0 },
   word: statusTextStyle,
-  slot: { minHeight: 48, justifyContent: "center" },
 });

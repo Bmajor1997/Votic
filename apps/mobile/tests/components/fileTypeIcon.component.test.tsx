@@ -83,7 +83,7 @@ describe("FileTypeIcon", () => {
     expect(screen.queryByRole("image")).toBeNull();
     expect(screen.getByText("FILE", { includeHiddenElements: true })).toBeTruthy();
   });
-  it("shows WEB and SCAN for webpages and scans instead of TXT", async () => {
+  it("shows WEB and SCAN on the covers of webpages and scans instead of TXT", async () => {
     const base = {
       id: "d",
       title: "Doc",

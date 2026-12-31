@@ -142,7 +142,6 @@ const s = StyleSheet.create({
   title: { ...editorial, fontSize: 24, lineHeight: 30 },
   supporting: { fontSize: 16, lineHeight: 23, fontWeight: "700" },
   art: { alignItems: "center", justifyContent: "center" },
-  subtitle: { fontSize: 16, lineHeight: 24 },
   card: {
     width: "100%",
     maxWidth: 420,
@@ -156,11 +155,6 @@ const s = StyleSheet.create({
   labelColumn: { flex: 1.5, padding: 8 },
   valueColumn: { flex: 1, padding: 8, textAlign: "center", textAlignVertical: "center" },
   columnHeading: { fontWeight: "800" },
-  row: { paddingVertical: 8 },
-  // The check sits beside the benefit's title, even when its description wraps.
-  benefitRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  check: { marginTop: -1 },
-  benefitCopy: { flex: 1, gap: 4 },
   helpCard: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 16 },
   help: { gap: 10, paddingBottom: 16 },
 });

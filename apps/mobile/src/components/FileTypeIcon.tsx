@@ -10,8 +10,6 @@ export type FileTypeIconProps = FileTypeInput & {
   accessibilityLabel?: string;
   decorative?: boolean;
   status?: "uploading" | "processing" | "ready" | "failed";
-  /** Shown instead of the extension, for documents whose kind isn't a file type (a webpage or a scan). */
-  monogram?: string;
 };
 
 const STATUS_COLORS: Record<
@@ -32,7 +30,7 @@ const FILE_GLYPHS: Partial<
   slides: "albums-outline",
 };
 
-/** A single, static identity; status sits outside the monogram and never hides the extension. */
+/** A file being added, before it is a document with a color of its own. Its status sits outside the monogram and never hides the extension. */
 export const FileTypeIcon = memo(function FileTypeIcon({
   filename,
   mimeType,
@@ -41,13 +39,12 @@ export const FileTypeIcon = memo(function FileTypeIcon({
   accessibilityLabel,
   decorative = false,
   status,
-  monogram,
 }: FileTypeIconProps) {
   const { theme } = useVoticTheme();
   const type = resolve_file_type({ filename, mimeType, extension });
   const colors = file_type_colors(type, theme.isDark);
   const dimension = Number.isFinite(size) && size > 0 ? Math.max(24, size) : 44;
-  const shown = monogram ?? type.monogram;
+  const shown = type.monogram;
   const fontSize = dimension * (shown.length > 3 ? 0.235 : 0.28);
   const label = accessibilityLabel ?? `${shown} file${status ? `, ${status}` : ""}`;
   return (

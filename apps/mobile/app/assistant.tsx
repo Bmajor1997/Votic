@@ -877,7 +877,6 @@ const s = StyleSheet.create({
   messages: { padding: spacing.xl, gap: spacing.lg, flexGrow: 1 },
   turn: { gap: spacing.lg },
   welcome: { marginTop: spacing.md, gap: spacing.sm, alignItems: "center" },
-  searchMascot: { width: 150, height: 126, marginBottom: spacing.sm },
   welcomeTitle: { ...typography.screenTitle, fontSize: 26, textAlign: "center" },
   welcomeBody: { textAlign: "center" },
   prompts: { width: "100%", gap: 8, marginTop: 12 },
@@ -900,7 +899,6 @@ const s = StyleSheet.create({
   },
   // Its status row is tall enough to tap, so it moves up a little towards the question.
   voticMessage: { marginTop: -spacing.md, gap: spacing.md },
-  status: { fontSize: 14 },
   composer: {
     borderTopWidth: 1,
     padding: spacing.md,
@@ -926,7 +924,6 @@ const s = StyleSheet.create({
     lineHeight: INPUT_LINE,
     fontSize: 16,
   },
-  send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   recording: { flexDirection: "row", alignItems: "center", paddingVertical: 0 },
   flyingWords: { position: "absolute", zIndex: 20, maxWidth: 230 },
   flightText: { fontSize: 14, fontWeight: "700", maxWidth: 220 },

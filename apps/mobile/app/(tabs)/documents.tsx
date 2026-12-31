@@ -275,7 +275,7 @@ export default function Documents() {
       {failure ? (
         <View
           accessibilityRole="alert"
-          style={[s.status, { borderColor: "#DC2626", backgroundColor: theme.surface }]}
+          style={[s.status, { borderColor: theme.danger, backgroundColor: theme.surface }]}
         >
           <FileTypeIcon filename={failure.name} status="failed" decorative />
           <View style={s.grow}>

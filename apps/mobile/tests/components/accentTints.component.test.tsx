@@ -7,7 +7,7 @@ import { render_with_providers } from "../renderWithProviders";
 
 function Tints() {
   const { theme } = useVoticTheme();
-  return <Text testID="tints">{`${theme.brandTint} ${theme.hero}`}</Text>;
+  return <Text testID="tints">{theme.brandTint}</Text>;
 }
 async function tints_for(accentName: string, appearanceMode = "light") {
   await AsyncStorage.setItem(
@@ -26,7 +26,7 @@ describe("Backgrounds behind icons", () => {
     const blue = await tints_for("blue");
     const pink = await tints_for("pink");
     expect(pink).not.toEqual(blue);
-    expect(blue).toBe("#e5ecfd #efeef0");
+    expect(blue).toBe("#e5ecfd");
     expect(await tints_for("pink", "dark")).not.toEqual(await tints_for("blue", "dark"));
   });
 });

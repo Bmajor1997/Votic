@@ -299,7 +299,7 @@ function Action({
   on_press: () => void;
 }) {
   const { theme } = useVoticTheme();
-  const color = destructive ? "#DC2626" : theme.text;
+  const color = destructive ? theme.danger : theme.text;
   return (
     <Pressable
       accessibilityRole="button"

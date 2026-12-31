@@ -69,7 +69,7 @@ export function AccountSettings() {
   const heading = useRef<TextNode>(null);
   const signOutRow = useRef<View>(null);
   const deleteRow = useRef<View>(null);
-  const destructive = theme.isDark ? "#FFB4B4" : "#B91C1C";
+  const destructive = theme.danger;
   function focus(target: TextNode | View | null) {
     // findNodeHandle isn't supported on web, where the browser keeps focus on its own.
     try {
@@ -641,7 +641,7 @@ function AccountRow({
   ref?: Ref<View>;
 }) {
   const { theme } = useVoticTheme();
-  const destructive = theme.isDark ? "#FFB4B4" : "#B91C1C";
+  const destructive = theme.danger;
   return (
     <Pressable
       ref={ref}

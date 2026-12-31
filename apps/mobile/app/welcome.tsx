@@ -49,7 +49,7 @@ export default function Welcome() {
               <>
                 <Text accessibilityRole="header" style={[s.title, { color: theme.text }]}>
                   Create your{"\n"}
-                  <Text style={[s.titleAccent, { color: theme.accentText }]}>account.</Text>
+                  <Text style={{ color: theme.accentText }}>account.</Text>
                 </Text>
                 <Text style={[s.subtitle, { color: theme.mutedText }]}>
                   Your choices from the tour are saved to it.
@@ -59,7 +59,7 @@ export default function Welcome() {
               <>
                 <Text accessibilityRole="header" style={[s.title, { color: theme.text }]}>
                   Make room for{"\n"}
-                  <Text style={[s.titleAccent, { color: theme.accentText }]}>what matters.</Text>
+                  <Text style={{ color: theme.accentText }}>what matters.</Text>
                 </Text>
                 <Text style={[s.subtitle, { color: theme.mutedText }]}>
                   A place to read, listen, and keep your ideas.
@@ -134,7 +134,6 @@ const s = StyleSheet.create({
   bottom: { gap: 12 },
   copy: { alignItems: "center", gap: 10, marginBottom: 12 },
   title: { ...editorial, fontSize: 38, lineHeight: 44, textAlign: "center" },
-  titleAccent: { fontStyle: "italic" },
   subtitle: { fontSize: 16, lineHeight: 23, textAlign: "center", maxWidth: 300 },
   create: {
     minHeight: 56,

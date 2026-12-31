@@ -4,7 +4,9 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { VoticLogo } from "../src/components/VoticLogo";
-import { controlSizes, radii, spacing, typography } from "../src/design/tokens";
+import { DocumentWings } from "../src/components/DocumentWings";
+import { DOCUMENT_INK, document_color } from "../src/design/documentColors";
+import { card, controlSizes, radii, spacing, type, typography } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { readable_title } from "../src/documents/documentDisplay";
 import {
@@ -25,6 +27,7 @@ export default function Recap() {
   const { current, change } = weekly_comparison(documents);
   const weeks = recent_week_activity(documents);
   const recent = most_recent_incomplete(documents);
+  const color = document_color(recent?.id ?? "");
   const maxMinutes = Math.max(1, ...weeks.map((week) => week.readingMinutes));
   const comparison =
     change === null
@@ -167,13 +170,14 @@ export default function Recap() {
         ) : null}
 
         {recent ? (
-          <View style={[s.continueCard, { backgroundColor: theme.surfaceMuted }]}>
+          <View testID="recap-document" style={[s.continueCard, { backgroundColor: color.main }]}>
+            <DocumentWings color={color} width={170} style={s.continueWings} />
             <View style={s.continueCopy}>
-              <Text style={[s.eyebrow, { color: theme.accentText }]}>KEEP GOING</Text>
-              <Text numberOfLines={2} style={[s.continueTitle, { color: theme.text }]}>
+              <Text style={[s.eyebrow, s.onDocument]}>KEEP GOING</Text>
+              <Text numberOfLines={2} style={[s.continueTitle, s.onDocument]}>
                 {readable_title(recent.title)}
               </Text>
-              <Text style={[s.rowDetail, { color: theme.mutedText }]}>
+              <Text style={[s.rowDetail, s.onDocument]}>
                 About {minutes(estimated_minutes_remaining(recent))} remaining
               </Text>
             </View>
@@ -181,7 +185,7 @@ export default function Recap() {
               accessibilityRole="button"
               accessibilityLabel={"Continue " + readable_title(recent.title)}
               onPress={() => open(recent.id)}
-              style={[s.play, { backgroundColor: theme.accent }]}
+              style={s.play}
             >
               <Ionicons name="play" size={22} color="#FFF" />
             </Pressable>
@@ -212,7 +216,7 @@ function Metric({
 }) {
   const { theme } = useVoticTheme();
   return (
-    <View style={[s.metric, { backgroundColor: theme.surfaceMuted }]}>
+    <View style={[s.metric, { backgroundColor: theme.surface }]}>
       <Ionicons name={icon} size={20} color={theme.accentText} />
       <Text style={[s.metricValue, { color: theme.text }]}>{value}</Text>
       <Text style={[s.metricLabel, { color: theme.mutedText }]}>{label}</Text>
@@ -223,7 +227,7 @@ function Metric({
 const s = StyleSheet.create({
   safe: { flex: 1 },
   header: {
-    height: 56,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -244,61 +248,79 @@ const s = StyleSheet.create({
     width: "48%",
     flexGrow: 1,
     minHeight: 104,
-    borderRadius: radii.md,
-    padding: spacing.md,
+    borderRadius: radii.card,
+    padding: spacing.lg,
     gap: spacing.xs,
   },
   metricValue: { fontSize: 22, fontWeight: "800", marginTop: spacing.xs },
-  metricLabel: { fontSize: 13 },
-  card: { borderWidth: 1, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.xs },
+  metricLabel: { ...type.meta, fontSize: 14, lineHeight: 20 },
+  card: { ...card, gap: spacing.xs },
   cardTitle: { ...typography.sectionTitle },
-  cardCopy: { fontSize: 13, lineHeight: 19 },
+  cardCopy: { ...type.meta, fontSize: 14, lineHeight: 20 },
   chart: {
-    height: 170,
     flexDirection: "row",
     alignItems: "flex-end",
     gap: spacing.sm,
     marginTop: spacing.lg,
   },
-  barColumn: { flex: 1, height: "100%", alignItems: "center", gap: spacing.xs },
-  barValue: { fontSize: 11, fontWeight: "700" },
-  barTrack: { width: "70%", flex: 1, borderRadius: radii.sm, overflow: "hidden", justifyContent: "flex-end" },
+  barColumn: { flex: 1, alignItems: "center", gap: spacing.xs },
+  barValue: { ...type.meta, fontWeight: "700" },
+  barTrack: {
+    width: "70%",
+    height: 120,
+    borderRadius: radii.sm,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+  },
   bar: { width: "100%", borderRadius: radii.sm },
-  barLabel: { fontSize: 10, textAlign: "center", minHeight: 24 },
+  barLabel: { ...type.meta, textAlign: "center" },
   section: { gap: spacing.md },
   sectionHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  count: { minWidth: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  count: {
+    minWidth: 28,
+    minHeight: 28,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   countText: { fontSize: 13, fontWeight: "800" },
   row: {
+    ...card,
     minHeight: 68,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
   },
   rowCopy: { flex: 1, gap: 3 },
   rowTitle: { fontSize: 15, fontWeight: "800" },
-  rowDetail: { fontSize: 13, lineHeight: 18 },
+  rowDetail: { ...type.meta, fontSize: 14, lineHeight: 20 },
   empty: { fontSize: 14, lineHeight: 20 },
   continueCard: {
     borderRadius: radii.lg,
+    overflow: "hidden",
     padding: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
   },
+  continueWings: { right: -48, top: -8 },
+  onDocument: { color: DOCUMENT_INK },
   continueCopy: { flex: 1, gap: spacing.xs },
-  continueTitle: { fontSize: 18, fontWeight: "800" },
-  play: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
+  continueTitle: { ...type.cardTitle, fontSize: 22, lineHeight: 28 },
+  play: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: DOCUMENT_INK,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   gentleNote: {
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
+    ...card,
     flexDirection: "row",
     alignItems: "flex-start",
     gap: spacing.md,
   },
-  gentleText: { fontSize: 13, lineHeight: 19, flex: 1 },
+  gentleText: { ...type.meta, fontSize: 14, lineHeight: 20, flex: 1 },
 });

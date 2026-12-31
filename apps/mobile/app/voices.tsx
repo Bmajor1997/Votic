@@ -3,7 +3,7 @@ import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../src/accessibility/AccessibilityProvider";
 import { BackHeader } from "../src/components/BackHeader";
-import { spacing } from "../src/design/tokens";
+import { spacing, type } from "../src/design/tokens";
 import { useVoticTheme } from "../src/theme/ThemeProvider";
 import { VoiceList } from "../src/voices/VoiceList";
 import { useDeviceVoices } from "../src/voices/useDeviceVoices";
@@ -40,6 +40,6 @@ export default function VoicesScreen() {
 }
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md },
-  detail: { fontSize: 16, lineHeight: 24 },
+  content: { padding: spacing.screen, gap: spacing.md },
+  detail: { ...type.body },
 });

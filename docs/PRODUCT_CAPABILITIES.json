@@ -334,6 +334,24 @@
           "screen"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A14",
+        "text": "A document's small cover and the weekly recap show the document in its own color, never its file type's, and Quick Notes is neutral",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A15",
+        "text": "Note drafts and Recently Deleted say under a heading when they are empty",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -343,7 +361,11 @@
       "apps/mobile/src/home/HomeWidgets.tsx",
       "apps/mobile/app/(tabs)/documents.tsx",
       "apps/mobile/src/documents/LibraryCard.tsx",
-      "apps/mobile/src/documents/LibraryOptionsSheet.tsx"
+      "apps/mobile/src/documents/LibraryOptionsSheet.tsx",
+      "apps/mobile/src/components/DocumentCover.tsx",
+      "apps/mobile/app/recap.tsx",
+      "apps/mobile/app/note-drafts.tsx",
+      "apps/mobile/app/recently-deleted.tsx"
     ],
     "verification": [
       {
@@ -475,6 +497,38 @@
         "criteria": [
           "VOTIC-LIBRARY-001-A13"
         ]
+      },
+      {
+        "path": "apps/mobile/tests/components/lastScreens.component.test.tsx",
+        "case": "has the document's own color, whatever its file type, and is skipped by screen readers",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A14"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/lastScreens.component.test.tsx",
+        "case": "is neutral for Quick Notes, which belongs to no document",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A14"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/lastScreens.component.test.tsx",
+        "case": "shows the document to go on with in its own color",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A14"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/lastScreens.component.test.tsx",
+        "case": "say so under a heading, like every other empty page",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A15"
+        ]
       }
     ],
     "dimensions": [
@@ -568,6 +622,15 @@
           "screen"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-READ-001-A9",
+        "text": "The logo's wings in the Reader's Ask bar show faintly before anything is read, and fill in with the reading",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -579,7 +642,8 @@
       "apps/mobile/src/reader/components/ReaderPanel.tsx",
       "apps/mobile/src/reader/components/ReaderHeader.tsx",
       "apps/mobile/src/reader/listenLook.ts",
-      "apps/mobile/src/reader/useListenScroll.ts"
+      "apps/mobile/src/reader/useListenScroll.ts",
+      "apps/mobile/src/components/VoticLogo.tsx"
     ],
     "verification": [
       {
@@ -693,6 +757,14 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-READ-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/lastScreens.component.test.tsx",
+        "case": "show faintly before anything is read, and fill in with the reading",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A9"
         ]
       }
     ],
