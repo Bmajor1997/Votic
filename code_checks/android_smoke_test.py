@@ -134,5 +134,47 @@ elif args[:1] == ["logcat"] and "-d" in args and scenario == "fatal":
                 if scenario != "repeated": self.assertNotIn("shell input tap", commands)
 
 
+class RestartTests(unittest.TestCase):
+    """Votic opened again on a phone whose first tap can be lost, with or without a message about an app in front."""
+
+    def restart(self, message=None, lost=False):
+        spec = importlib.util.spec_from_file_location("journeys", ROOT / "security/android_journeys.py")
+        journeys = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(journeys)
+        phone = {"tab": "Home", "message": None, "taps": 0}
+        box, wait = 'bounds="[0,0][100,100]"', 'bounds="[200,200][300,300]"'
+
+        def shell(command, timeout=30):
+            if "uiautomator" in command:
+                if phone["message"]:
+                    return (f'<h><node text="{phone["message"]} isn\'t responding" {box}/>'
+                            f'<node resource-id="android:id/aerr_wait" text="Wait" {wait}/></h>')
+                return f'<h><node text="{phone["tab"]} is open" {box}/><node content-desc="Documents" {box}/></h>'
+            if command == "input tap 250 250":
+                phone["message"] = None
+            elif command == "input tap 50 50":
+                phone["taps"] += 1
+                if phone["taps"] == 1 and (message or lost):
+                    phone["message"] = message
+                elif not phone["message"]:
+                    phone["tab"] = "Documents"
+            return ""
+
+        with patch.object(journeys, "shell", shell), patch.object(journeys.time, "sleep"):
+            journeys.restart()
+        return phone["tab"], phone["taps"]
+
+    def test_documents_opens_after_an_android_message_took_the_tap(self):
+        self.assertEqual(self.restart(), ("Documents", 1))
+        self.assertEqual(self.restart(message="Pixel Launcher"), ("Documents", 2))
+
+    def test_a_tap_lost_without_a_message_is_not_repeated(self):
+        self.assertEqual(self.restart(lost=True), ("Home", 1))
+
+    def test_votic_not_responding_still_fails(self):
+        with self.assertRaisesRegex(AssertionError, "Votic stopped responding"):
+            self.restart(message="Votic")
+
+
 if __name__ == "__main__":
     unittest.main()
