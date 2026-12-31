@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, TextStyle } from "react-native";
+import { DeviceEventEmitter, Platform, Pressable, StyleSheet, Text, TextStyle } from "react-native";
 import { AskVotic } from "../../app/assistant";
 import { ask_votic } from "../../src/api/voticApi";
 import { document_color } from "../../src/design/documentColors";
@@ -142,4 +142,37 @@ it("keeps the conversation when an answer's passage is opened in the Reader", as
   expect(screen.getByTestId("opened").props.children).toBe("doc-garden");
   expect(screen.getByRole("header", { name: "Asking about Garden" })).toBeTruthy();
   expect(screen.getByLabelText("At dawn.")).toBeTruthy();
+});
+
+describe("typing a question on Android", () => {
+  it("makes room for the keyboard once, even though the tab bar hides at the same time", async () => {
+    const system = jest.replaceProperty(Platform, "OS", "android");
+    await show(documents);
+    const box = () => screen.getByTestId("ask-keyboard-space");
+    const style = () => StyleSheet.flatten(box().props.style);
+    /** Android reports the size the box was given, and Votic's answer to that may change the size again. */
+    const laid_out = async (available: number) => {
+      const { height } = style();
+      const layout = { x: 0, y: 24, width: 400, height: typeof height === "number" ? height : available };
+      await act(async () => void (await box().props.onLayout({ nativeEvent: { layout }, persist() {} })));
+    };
+    await laid_out(700);
+    await act(async () => {
+      const keyboard = { screenX: 0, screenY: 500, width: 400, height: 300 };
+      DeviceEventEmitter.emit("keyboardDidShow", {
+        duration: 0,
+        easing: "keyboard",
+        endCoordinates: keyboard,
+      });
+    });
+    // The tab bar has gone, so there is more room than before.
+    const sizes = [];
+    for (let time = 0; time < 12; time += 1) {
+      await laid_out(776);
+      sizes.push(JSON.stringify([style().height, style().paddingBottom]));
+    }
+    // Its bottom edge meets the top of the keyboard: 24 + 776 - 300 = 500.
+    expect(new Set(sizes)).toEqual(new Set([JSON.stringify([undefined, 300])]));
+    system.restore();
+  });
 });

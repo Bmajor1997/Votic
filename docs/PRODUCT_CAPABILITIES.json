@@ -1254,6 +1254,14 @@
           "integration"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A14",
+        "text": "While a question is typed on Android, its box sits above the keyboard and the screen holds still",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -1580,7 +1588,16 @@
         "runner": "device",
         "criteria": [
           "VOTIC-ASK-001-A10",
-          "VOTIC-ASK-001-A13"
+          "VOTIC-ASK-001-A13",
+          "VOTIC-ASK-001-A14"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "makes room for the keyboard once, even though the tab bar hides at the same time",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A14"
         ]
       }
     ],
