@@ -6,8 +6,6 @@ import { controlSizes, radii, spacing, typography } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { ask_text } from "./askText";
 
-const PROBLEM = "#DC2626";
-
 /** Says why there is no answer, with a button that asks again. The question itself stays above it. */
 export function AskFailureCard({
   message,
@@ -29,11 +27,11 @@ export function AskFailureCard({
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[s.card, { borderColor: PROBLEM, backgroundColor: theme.surface }]}
+      style={[s.card, { borderColor: theme.danger, backgroundColor: theme.surface }]}
     >
       {message ? (
         <View style={s.message}>
-          <Ionicons accessible={false} name="alert-circle-outline" size={22} color={PROBLEM} />
+          <Ionicons accessible={false} name="alert-circle-outline" size={22} color={theme.danger} />
           <Text style={[text.support, s.words, { color: theme.text }]}>{message}</Text>
         </View>
       ) : null}

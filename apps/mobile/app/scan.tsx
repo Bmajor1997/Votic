@@ -9,11 +9,13 @@ import {
   Pressable,
   Platform,
   Linking,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PrimaryButton } from "../src/onboarding/components";
 import { ScanAction, ScanPageReview } from "../src/documents/ScanPageReview";
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { scanStyles as s } from "../src/documents/scanStyles";
@@ -30,43 +32,49 @@ export default function ScanDocumentScreen() {
     );
   if (!permission.granted)
     return (
-      <SafeAreaView style={[s.permission, { backgroundColor: theme.background }]}>
-        <Text accessibilityRole="header" style={[s.permissionTitle, { color: theme.text }]}>
-          Scan with your camera
-        </Text>
-        <Text style={[s.permissionCopy, { color: theme.mutedText }]}>
-          Take photos of every sheet, then tap Finish scan to save them together as one document.
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            void (permission.canAskAgain === false ? Linking.openSettings() : requestPermission())
-          }
-          style={[s.permissionButton, { backgroundColor: theme.accent }]}
-        >
-          <Text style={{ color: theme.onAccent }}>
-            {permission.canAskAgain === false ? "Open settings" : "Allow camera"}
+      <SafeAreaView style={[s.page, { backgroundColor: theme.background }]}>
+        <ScrollView contentContainerStyle={s.permission}>
+          <Text accessibilityRole="header" style={[s.permissionTitle, { color: theme.text }]}>
+            Scan with your camera
           </Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={s.cancelButton}>
-          <Text style={{ color: theme.text }}>Not now</Text>
-        </Pressable>
+          <Text style={[s.permissionCopy, { color: theme.mutedText }]}>
+            Take photos of every sheet, then tap Finish scan to save them together as one document.
+          </Text>
+          <View style={s.permissionButton}>
+            <PrimaryButton
+              label={permission.canAskAgain === false ? "Open settings" : "Allow camera"}
+              on_press={() =>
+                void (permission.canAskAgain === false ? Linking.openSettings() : requestPermission())
+              }
+            />
+          </View>
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={s.cancelButton}>
+            <Text style={[s.cancelText, { color: theme.text }]}>Not now</Text>
+          </Pressable>
+        </ScrollView>
       </SafeAreaView>
     );
   if (!draft.ready)
     return (
-      <SafeAreaView style={[s.permission, { backgroundColor: theme.background }]}>
-        <Text accessibilityRole={draft.error ? "alert" : "text"} style={{ color: theme.text }}>
-          {draft.error || "Loading your saved scan…"}
-        </Text>
-        {draft.error ? (
-          <ScanAction label="Discard unreadable scan" primary on_press={discard} />
-        ) : (
-          <ActivityIndicator />
-        )}
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={s.cancelButton}>
-          <Text style={{ color: theme.text }}>Close scanner</Text>
-        </Pressable>
+      <SafeAreaView style={[s.page, { backgroundColor: theme.background }]}>
+        <ScrollView contentContainerStyle={s.permission}>
+          <Text
+            accessibilityRole={draft.error ? "alert" : "text"}
+            style={[s.permissionCopy, { color: theme.text }]}
+          >
+            {draft.error || "Loading your saved scan…"}
+          </Text>
+          {draft.error ? (
+            <View style={s.permissionButton}>
+              <PrimaryButton label="Discard unreadable scan" on_press={discard} />
+            </View>
+          ) : (
+            <ActivityIndicator />
+          )}
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={s.cancelButton}>
+            <Text style={[s.cancelText, { color: theme.text }]}>Close scanner</Text>
+          </Pressable>
+        </ScrollView>
       </SafeAreaView>
     );
   return <ScannerView scanner={scanner} />;
@@ -218,11 +226,11 @@ function ScannerCapture({ scanner }: { scanner: Scanner }) {
 function ScannerFooter({ scanner }: { scanner: Scanner }) {
   const { draft, pages, busy, discard } = scanner;
   return (
-    <View style={{ backgroundColor: "#111827", padding: 10, gap: 8 }}>
+    <View style={s.footer}>
       <Text
         accessibilityLiveRegion="polite"
         accessibilityRole={draft.error ? "alert" : "text"}
-        style={{ color: "#FFF", textAlign: "center" }}
+        style={s.footerText}
       >
         {draft.error ||
           (Platform.OS === "web"
@@ -236,7 +244,7 @@ function ScannerFooter({ scanner }: { scanner: Scanner }) {
           onPress={discard}
           style={{ minHeight: 48, justifyContent: "center" }}
         >
-          <Text style={{ color: "#FFF", textAlign: "center" }}>Discard scan</Text>
+          <Text style={[s.footerText, s.footerAction]}>Discard scan</Text>
         </Pressable>
       ) : null}
     </View>

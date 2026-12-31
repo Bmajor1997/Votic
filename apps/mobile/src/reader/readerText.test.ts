@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   clock_label,
-  location_at_scroll,
   location_for_progress,
   passage_tokens,
   progress_for_location,
@@ -23,36 +22,6 @@ import { ACCESSIBLE_FONT } from "./readerFontNames";
 
 // 3 + 2 + 5 = 10 words.
 const passages = ["One two three.", "Four five.", "Six seven eight nine ten."];
-
-describe("read mode position from scrolling", () => {
-  // Each passage is 100 points tall; the viewport is 200 and the content 300.
-  const layouts = { 0: { y: 0, height: 100 }, 1: { y: 100, height: 100 }, 2: { y: 200, height: 100 } };
-  const at = (offset: number) =>
-    location_at_scroll(passages, layouts, { offset, viewport: 200, contentHeight: 400 });
-
-  it("starts at the first word when scrolled to the top", () => {
-    expect(at(0)).toEqual({ sentenceIndex: 0, wordIndex: 0 });
-    expect(progress_for_location(passages, 0, 0)).toBe(0);
-  });
-
-  it("follows the reading line through the document", () => {
-    // Offset 120 puts the line at 120 + 90 = 210: just inside the third passage (5 words).
-    expect(at(120)).toEqual({ sentenceIndex: 2, wordIndex: 0 });
-    // Offset 60 puts the line at 120: 20% into the second passage (2 words).
-    expect(at(60)).toEqual({ sentenceIndex: 1, wordIndex: 0 });
-  });
-
-  it("reaches the last word, and 100%, at the end of the document", () => {
-    const end = at(200)!;
-    expect(end).toEqual({ sentenceIndex: 2, wordIndex: 4 });
-    expect(progress_for_location(passages, end.sentenceIndex, end.wordIndex)).toBe(1);
-  });
-
-  it("waits for layout before reporting a position", () => {
-    expect(location_at_scroll(passages, layouts, { offset: 0, viewport: 0, contentHeight: 0 })).toBeNull();
-    expect(location_at_scroll([], layouts, { offset: 0, viewport: 200, contentHeight: 300 })).toBeNull();
-  });
-});
 
 describe("reading position", () => {
   it("maps progress to a passage and word", () => {

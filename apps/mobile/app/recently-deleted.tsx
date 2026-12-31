@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppCard } from "../src/components/AppCard";
 import { BackHeader } from "../src/components/BackHeader";
+import { EmptyState } from "../src/components/EmptyState";
+import { controlSizes, spacing, type } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { useVoticTheme } from "../src/theme/ThemeProvider";
 
@@ -29,33 +32,30 @@ export default function RecentlyDeletedScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <BackHeader title="Recently Deleted" />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
-        <Text style={{ color: theme.mutedText }}>
+      <ScrollView contentContainerStyle={s.content}>
+        <Text style={[s.copy, { color: theme.mutedText }]}>
           Restore items for 30 days. Deleting a document also hides its notes. Items still use device storage
           and are included in library backups until permanently deleted or expired. Older exported backups
           keep their own copies.
         </Text>
         {error || recovery.error || persistenceError ? (
-          <Text accessibilityRole="alert" style={{ color: theme.text }}>
+          <Text accessibilityRole="alert" style={[s.copy, { color: theme.text }]}>
             {error || recovery.error || persistenceError}
           </Text>
         ) : null}
-        {!items.length ? <Text style={{ color: theme.text }}>No recently deleted items</Text> : null}
+        {!items.length ? <EmptyState icon="trash-outline" title="No recently deleted items" /> : null}
         {items.map((item) => (
-          <View
-            key={JSON.stringify([item.documentId, item.passageId || null])}
-            style={{ padding: 16, gap: 8, backgroundColor: theme.surface, borderRadius: 16 }}
-          >
-            <Text numberOfLines={3} style={{ color: theme.text, fontSize: 18 }}>
+          <AppCard key={JSON.stringify([item.documentId, item.passageId || null])}>
+            <Text numberOfLines={3} style={[s.title, { color: theme.text }]}>
               {item.title}
             </Text>
-            <Text style={{ color: theme.mutedText }}>
+            <Text style={[s.meta, { color: theme.mutedText }]}>
               {item.detail} · Deleted {new Date(item.at).toLocaleDateString()}
             </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Restore ${item.title}`}
-              style={{ minHeight: 48, justifyContent: "center" }}
+              style={s.action}
               onPress={() => {
                 recovery.restore(item.documentId, item.passageId);
                 void flush().catch(() =>
@@ -63,11 +63,11 @@ export default function RecentlyDeletedScreen() {
                 );
               }}
             >
-              <Text style={{ color: theme.accentText }}>Restore</Text>
+              <Text style={[s.actionText, { color: theme.accentText }]}>Restore</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              style={{ minHeight: 48, justifyContent: "center" }}
+              style={s.action}
               onPress={() =>
                 Alert.alert(
                   "Delete permanently?",
@@ -91,11 +91,20 @@ export default function RecentlyDeletedScreen() {
                 )
               }
             >
-              <Text style={{ color: theme.text }}>Delete permanently</Text>
+              <Text style={[s.actionText, { color: theme.text }]}>Delete permanently</Text>
             </Pressable>
-          </View>
+          </AppCard>
         ))}
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  content: { padding: spacing.screen, gap: spacing.lg, flexGrow: 1 },
+  copy: { ...type.body },
+  title: { ...type.cardTitle },
+  meta: { ...type.meta, fontSize: 14, lineHeight: 20 },
+  action: { minHeight: controlSizes.minimumTouch, justifyContent: "center" },
+  actionText: { ...type.label, fontSize: 16 },
+});

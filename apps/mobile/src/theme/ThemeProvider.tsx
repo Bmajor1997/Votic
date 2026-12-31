@@ -179,14 +179,9 @@ export function make_theme(
     // Soft backgrounds behind icons and highlighted cards, made from the chosen accent so they change with it
     // (with blue they match Votic's original light blues and navies).
     brandTint: resolvedMode === "dark" ? mix("#1B2550", accent, 0.25) : mix("#FFFFFF", accent, 0.12),
-    hero: resolvedMode === "dark" ? mix("#101839", accent, 0.24) : mix("#F8F5F0", accent, 0.045),
     spotlight: mix("#11213D", accent, 0.12),
     spotlightText: "#FFFFFF",
     spotlightMuted: "#CBD7EA",
-    heroText: resolvedMode === "dark" ? "#F2F6FF" : shade(accent, 0.55),
-    heroMuted: resolvedMode === "dark" ? tint(accent, 0.7) : mix("#53637B", accent, 0.3),
-    // One card style, with no shadow. Kept as an empty style so older spreads stay harmless.
-    elevation: {},
     // The one featured card on a screen (Home's Continue card, the Statistics total): navy, made from the accent.
     featured: mix("#11213D", accent, 0.12),
     featuredBorder: mix("#11213D", accent, 0.3),
@@ -202,6 +197,8 @@ export function make_theme(
     switchTrackOn: resolvedMode === "dark" ? tint(accent, 0.15) : accent,
     switchTrackOff: resolvedMode === "dark" ? "#7480AE" : "#76809C",
     switchThumb: "#FFFFFF",
+    // Deleting something, and problems. Always beside words or an icon that say so.
+    danger: resolvedMode === "dark" ? "#FFB4B4" : "#B91C1C",
     accent,
     logoWing: accent,
     playButton: accent,

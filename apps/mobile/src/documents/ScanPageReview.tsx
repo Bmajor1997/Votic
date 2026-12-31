@@ -1,7 +1,9 @@
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../subscription/UsageLimitNotice";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../design/Text";
+import { radii, type } from "../design/tokens";
 import { ScanDraft } from "./scanDraftModel";
+import { SCAN_COLORS } from "./scanStyles";
 
 type Props = {
   /** The scanner's one limit notice, so its Votic Plus sheet opens once whichever view is showing. */
@@ -59,7 +61,7 @@ export function ScanPageReview(props: Props) {
         onChangeText={props.on_title}
         style={s.input}
         placeholder="Name this document"
-        placeholderTextColor="#CBD5E1"
+        placeholderTextColor={SCAN_COLORS.mutedText}
       />
       <View style={s.actions}>
         <ScanAction label="Retake page" on_press={props.on_retake} disabled={props.busy} />
@@ -112,28 +114,34 @@ export function ScanAction({
       onPress={on_press}
       style={[s.action, primary && s.primary, disabled && { opacity: 0.5 }]}
     >
-      <Text style={[s.actionText, primary && { color: "#111827" }]}>{label}</Text>
+      <Text style={[s.actionText, primary && { color: SCAN_COLORS.background }]}>{label}</Text>
     </Pressable>
   );
 }
 const s = StyleSheet.create({
-  panel: { flexGrow: 0, maxHeight: "62%", backgroundColor: "rgba(0,0,0,0.92)" },
+  panel: { flexGrow: 0, maxHeight: "62%", backgroundColor: SCAN_COLORS.background },
   content: { padding: 16, gap: 12 },
-  title: { color: "#FFF", fontSize: 21, fontWeight: "800" },
-  copy: { color: "#E2E8F0", fontSize: 14, lineHeight: 21 },
+  title: { ...type.sectionTitle, color: SCAN_COLORS.text, fontSize: 21, lineHeight: 28 },
+  copy: { color: SCAN_COLORS.mutedText, fontSize: 14, lineHeight: 21 },
   label: { color: "#FFF", fontSize: 15, fontWeight: "700" },
   input: {
     color: "#FFF",
     borderWidth: 1,
-    borderColor: "#94A3B8",
-    borderRadius: 12,
+    borderColor: SCAN_COLORS.controlBorder,
+    borderRadius: radii.md,
     padding: 12,
     minHeight: 48,
     fontSize: 16,
   },
   thumbnails: { gap: 10 },
-  thumbnail: { padding: 6, borderWidth: 2, borderColor: "#64748B", borderRadius: 10, gap: 4 },
-  selected: { borderColor: "#FFF", backgroundColor: "#334155" },
+  thumbnail: {
+    padding: 6,
+    borderWidth: 2,
+    borderColor: SCAN_COLORS.controlBorder,
+    borderRadius: radii.sm,
+    gap: 4,
+  },
+  selected: { borderColor: "#FFF", backgroundColor: SCAN_COLORS.surfaceMuted },
   photo: { width: 64, height: 70 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   action: {
@@ -141,9 +149,9 @@ const s = StyleSheet.create({
     minWidth: 48,
     paddingHorizontal: 12,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: "#94A3B8",
+    borderColor: SCAN_COLORS.controlBorder,
     justifyContent: "center",
     flexGrow: 1,
   },

@@ -227,8 +227,8 @@ function ReportSheet({
             </Text>
           ) : null}
           {error ? (
-            <View accessible accessibilityRole="alert" style={[s.error, { borderColor: PROBLEM }]}>
-              <Ionicons accessible={false} name="alert-circle-outline" size={22} color={PROBLEM} />
+            <View accessible accessibilityRole="alert" style={[s.error, { borderColor: theme.danger }]}>
+              <Ionicons accessible={false} name="alert-circle-outline" size={22} color={theme.danger} />
               <Text style={[s.body, s.grow, { color: theme.text }]}>{error}</Text>
             </View>
           ) : null}
@@ -239,7 +239,6 @@ function ReportSheet({
     </KeyboardAvoidingView>
   );
 }
-const PROBLEM = "#DC2626";
 
 const s = StyleSheet.create({
   flag: {

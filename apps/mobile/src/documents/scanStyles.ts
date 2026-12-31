@@ -1,4 +1,9 @@
 import { StyleSheet } from "react-native";
+import { controlSizes, spacing, type } from "../design/tokens";
+import { navigationPalettes } from "../theme/ThemeProvider";
+
+/** The scanner is always dark, around the camera's picture, in the same navy as Votic's dark mode. */
+export const SCAN_COLORS = navigationPalettes.dark;
 export const scanStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#000" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
@@ -11,9 +16,9 @@ export const scanStyles = StyleSheet.create({
     justifyContent: "space-between",
   },
   roundButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: controlSizes.minimumTouch,
+    height: controlSizes.minimumTouch,
+    borderRadius: controlSizes.minimumTouch / 2,
     backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
     justifyContent: "center",
@@ -62,16 +67,20 @@ export const scanStyles = StyleSheet.create({
     justifyContent: "center",
   },
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: "#FFF" },
-  permission: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 30 },
-  permissionTitle: { fontSize: 25, fontWeight: "800", textAlign: "center", marginBottom: 10 },
-  permissionCopy: { fontSize: 16, lineHeight: 23, textAlign: "center", maxWidth: 420, marginBottom: 24 },
-  permissionButton: {
-    width: "100%",
-    maxWidth: 360,
-    minHeight: 52,
-    borderRadius: 14,
+  page: { flex: 1 },
+  permission: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 30,
+    paddingVertical: spacing.xl,
   },
-  cancelButton: { padding: 16 },
+  permissionTitle: { ...type.pushedTitle, textAlign: "center", marginBottom: 10 },
+  permissionCopy: { fontSize: 16, lineHeight: 23, textAlign: "center", maxWidth: 420, marginBottom: 24 },
+  permissionButton: { width: "100%", maxWidth: 360 },
+  cancelButton: { padding: 16, minHeight: controlSizes.minimumTouch, justifyContent: "center" },
+  cancelText: { ...type.label, fontSize: 16 },
+  footer: { backgroundColor: SCAN_COLORS.surface, padding: spacing.md, gap: spacing.xs },
+  footerText: { ...type.meta, fontSize: 14, lineHeight: 20, color: SCAN_COLORS.text, textAlign: "center" },
+  footerAction: { ...type.label },
 });

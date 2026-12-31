@@ -297,14 +297,6 @@ export function ReaderSettingsSheet({
 
 const s = StyleSheet.create({
   sheetContent: { paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
-  offlineCard: {
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    flexDirection: "row",
-    gap: spacing.md,
-    alignItems: "flex-start",
-  },
   toggleRow: {
     minHeight: 72,
     borderWidth: 1,

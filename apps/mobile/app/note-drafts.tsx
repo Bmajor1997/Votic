@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppCard } from "../src/components/AppCard";
 import { BackHeader } from "../src/components/BackHeader";
+import { EmptyState } from "../src/components/EmptyState";
+import { controlSizes, spacing, type } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { useAccountData } from "../src/storage/AccountDataProvider";
 import { useVoticTheme } from "../src/theme/ThemeProvider";
@@ -32,31 +35,28 @@ export default function NoteDraftsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <BackHeader title="Note drafts" />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <Text style={{ color: theme.mutedText }}>
+      <ScrollView contentContainerStyle={s.content}>
+        <Text style={[s.copy, { color: theme.mutedText }]}>
           Drafts are private to this account on this device. Review before saving. They are not included in
           library backups.
         </Text>
         {error ? (
-          <Text accessibilityRole="alert" style={{ color: theme.text }}>
+          <Text accessibilityRole="alert" style={[s.copy, { color: theme.text }]}>
             {error}
           </Text>
         ) : null}
-        {!drafts.length ? <Text style={{ color: theme.text }}>No unfinished notes</Text> : null}
+        {!drafts.length ? <EmptyState icon="create-outline" title="No unfinished notes" /> : null}
         {drafts.map((record) => (
-          <View
-            key={JSON.stringify([record.item.document.id, record.item.passage.id])}
-            style={{ padding: 16, gap: 8, backgroundColor: theme.surface }}
-          >
-            <Text numberOfLines={3} style={{ color: theme.text }}>
+          <AppCard key={JSON.stringify([record.item.document.id, record.item.passage.id])}>
+            <Text numberOfLines={3} style={[s.title, { color: theme.text }]}>
               {record.draft.title || record.draft.note || "Untitled draft"}
             </Text>
-            <Text style={{ color: theme.mutedText }}>
+            <Text style={[s.meta, { color: theme.mutedText }]}>
               {record.item.document.title} · {new Date(record.updatedAt).toLocaleDateString()}
             </Text>
             <Pressable
               accessibilityRole="button"
-              style={{ minHeight: 48, justifyContent: "center" }}
+              style={s.action}
               onPress={() => {
                 const document = library.documents.find((d) => d.id === record.item.document.id);
                 if (
@@ -78,11 +78,11 @@ export default function NoteDraftsScreen() {
                 });
               }}
             >
-              <Text style={{ color: theme.accentText }}>Review draft</Text>
+              <Text style={[s.actionText, { color: theme.accentText }]}>Review draft</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              style={{ minHeight: 48, justifyContent: "center" }}
+              style={s.action}
               onPress={() =>
                 Alert.alert("Discard this draft?", "Your saved note will not change.", [
                   { text: "Cancel", style: "cancel" },
@@ -99,9 +99,9 @@ export default function NoteDraftsScreen() {
                 ])
               }
             >
-              <Text style={{ color: theme.text }}>Discard draft</Text>
+              <Text style={[s.actionText, { color: theme.text }]}>Discard draft</Text>
             </Pressable>
-          </View>
+          </AppCard>
         ))}
       </ScrollView>
       <NoteEditor
@@ -120,3 +120,12 @@ export default function NoteDraftsScreen() {
     </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  content: { padding: spacing.screen, gap: spacing.lg, flexGrow: 1 },
+  copy: { ...type.body },
+  title: { ...type.cardTitle },
+  meta: { ...type.meta, fontSize: 14, lineHeight: 20 },
+  action: { minHeight: controlSizes.minimumTouch, justifyContent: "center" },
+  actionText: { ...type.label, fontSize: 16 },
+});

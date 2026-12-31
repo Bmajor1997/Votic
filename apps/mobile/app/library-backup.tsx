@@ -1,11 +1,14 @@
 import { AppSwitch } from "../src/components/AppSwitch";
 import { decode_document_bytes } from "../src/documents/textEncoding";
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Platform, StyleSheet, View } from "react-native";
 import { Text } from "../src/design/Text";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { PrimaryButton } from "../src/onboarding/components";
+import { AppCard } from "../src/components/AppCard";
+import { spacing, type } from "../src/design/tokens";
 import { SettingsPage } from "../src/settings/SettingsNavigation";
 import { useVoticTheme } from "../src/theme/ThemeProvider";
 import { useAccountData } from "../src/storage/AccountDataProvider";
@@ -110,16 +113,7 @@ export default function LibraryBackupScreen() {
     }
   }
   function button(label: string, action: () => void) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={action}
-        style={[s.button, { backgroundColor: theme.accent, opacity: busy ? 0.5 : 1 }]}
-      >
-        <Text style={s.buttonText}>{label}</Text>
-      </Pressable>
-    );
+    return <PrimaryButton label={label} disabled={busy} on_press={action} />;
   }
   return (
     <SettingsPage title="Library backup & restore">
@@ -137,12 +131,12 @@ export default function LibraryBackupScreen() {
       {button("Save library backup", () => void export_library())}
       {button("Choose backup to restore", () => void pick_backup())}
       {error ? (
-        <Text accessibilityRole="alert" style={{ color: theme.text }}>
+        <Text accessibilityRole="alert" style={[s.body, { color: theme.text }]}>
           {error}
         </Text>
       ) : null}
       {incoming ? (
-        <View style={s.preview}>
+        <AppCard style={s.preview}>
           <Text accessibilityRole="header" style={[s.heading, { color: theme.text }]}>
             Review backup
           </Text>
@@ -174,15 +168,13 @@ export default function LibraryBackupScreen() {
               ],
             ),
           )}
-        </View>
+        </AppCard>
       ) : null}
     </SettingsPage>
   );
 }
 const s = StyleSheet.create({
-  body: { fontSize: 15, lineHeight: 23 },
-  heading: { fontSize: 20, fontWeight: "700" },
-  button: { minHeight: 52, padding: 14, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
-  preview: { gap: 16, paddingVertical: 12 },
+  body: { ...type.body },
+  heading: { ...type.cardTitle, fontSize: 20, lineHeight: 27 },
+  preview: { gap: spacing.lg },
 });

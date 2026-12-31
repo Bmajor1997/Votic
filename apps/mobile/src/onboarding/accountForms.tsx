@@ -219,20 +219,6 @@ function GoogleButton({
   );
 }
 
-/** "or continue with email", shown only when there are other ways to continue above it. */
-export function EmailDivider({ label }: { label: string }) {
-  const { theme } = useVoticTheme();
-  const auth = useAuth();
-  if (!auth.appleAvailable && !auth.googleAvailable) return null;
-  return (
-    <View style={s.divider} accessibilityRole="text">
-      <View style={[s.rule, { backgroundColor: theme.border }]} />
-      <Text style={[s.dividerText, { color: theme.mutedText }]}>{label}</Text>
-      <View style={[s.rule, { backgroundColor: theme.border }]} />
-    </View>
-  );
-}
-
 export function Field({
   label,
   error,
@@ -436,7 +422,6 @@ export function LegalLine() {
 
 export const accountStyles = StyleSheet.create({
   form: { gap: spacing.lg },
-  actions: { gap: spacing.md },
 });
 
 const s = StyleSheet.create({
@@ -469,9 +454,6 @@ const s = StyleSheet.create({
   googleLogo: { width: 22, height: 22 },
   googleText: { fontSize: 17, fontWeight: "700", letterSpacing: 0.1 },
   googleError: { fontSize: 15, lineHeight: 21, textAlign: "center" },
-  divider: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  rule: { flex: 1, height: StyleSheet.hairlineWidth },
-  dividerText: { fontSize: 14, fontWeight: "600" },
   field: { gap: spacing.xs },
   label: { fontSize: 15, fontWeight: "700" },
   input: {

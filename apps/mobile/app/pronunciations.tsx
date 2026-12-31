@@ -12,6 +12,8 @@ import {
 import { useVoticTheme } from "../src/theme/ThemeProvider";
 import { useAuth } from "../src/auth/AuthProvider";
 import { BackHeader } from "../src/components/BackHeader";
+import { card, controlSizes, radii, spacing, type } from "../src/design/tokens";
+import { PrimaryButton } from "../src/onboarding/components";
 
 export default function PronunciationDictionaryScreen() {
   const { theme } = useVoticTheme();
@@ -79,13 +81,7 @@ export default function PronunciationDictionaryScreen() {
             { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.surface },
           ]}
         />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void add()}
-          style={[s.add, { backgroundColor: theme.accent }]}
-        >
-          <Text style={s.addText}>Save pronunciation</Text>
-        </Pressable>
+        <PrimaryButton label="Save pronunciation" on_press={() => void add()} />
         <View style={s.list}>
           {entries.map((entry) => (
             <View
@@ -113,14 +109,17 @@ export default function PronunciationDictionaryScreen() {
 }
 const s = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: 20, gap: 12, paddingBottom: 50 },
-  copy: { fontSize: 15, lineHeight: 22, marginBottom: 6 },
-  input: { minHeight: 50, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 16 },
-  add: { minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  addText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
+  content: { padding: spacing.screen, gap: spacing.md, paddingBottom: 50 },
+  copy: { ...type.body, marginBottom: 6 },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, fontSize: 16 },
   list: { gap: 10, marginTop: 10 },
-  row: { borderWidth: 1, borderRadius: 14, padding: 14, flexDirection: "row", alignItems: "center" },
-  term: { fontSize: 16, fontWeight: "800" },
+  row: { ...card, flexDirection: "row", alignItems: "center" },
+  term: { ...type.cardTitle },
   say: { fontSize: 14, marginTop: 3 },
-  delete: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  delete: {
+    width: controlSizes.minimumTouch,
+    height: controlSizes.minimumTouch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

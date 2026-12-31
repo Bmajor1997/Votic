@@ -109,14 +109,13 @@ describe("Page colors", () => {
           expect_contrast("muted text", theme.mutedText, surface, 4.5);
           expect_contrast("accent text", theme.accentText, surface, 4.5);
           expect_contrast("link", theme.linkText, surface, 4.5);
+          expect_contrast("delete and problems", theme.danger, surface, 4.5);
         }
         expect_contrast("control edge on the page", theme.controlBorder, theme.background, 3);
         expect_contrast("control edge on a card", theme.controlBorder, theme.surface, 3);
         expect_contrast("text on the accent", theme.onAccent, theme.accent, 4.5);
         expect_contrast("switch that is off", theme.switchTrackOff, theme.surface, 3);
         expect_contrast("accent text on its tint", theme.accentText, theme.brandTint, 4.5);
-        expect_contrast("large card text", theme.heroText, theme.hero, 4.5);
-        expect_contrast("large card detail", theme.heroMuted, theme.hero, 4.5);
       }
   });
 

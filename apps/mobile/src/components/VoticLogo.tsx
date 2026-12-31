@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Image, StyleSheet, View } from "react-native";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
-import { useVoticTheme } from "../theme/ThemeProvider";
+import { mix, useVoticTheme } from "../theme/ThemeProvider";
 import { VoticWordmark } from "./VoticWordmark";
 
 export function VoticLogo({
@@ -51,6 +51,7 @@ export function VoticLogo({
     const inset = progress === undefined ? 0 : size * 0.42;
     return (
       <View
+        testID="filled-wing"
         pointerEvents="none"
         style={[
           s.wingClip,
@@ -76,7 +77,13 @@ export function VoticLogo({
 
   // The full logo is the wordmark built from separate V and letter layers; the mark alone keeps its
   // reading-progress wings (Reader and Ask Votic).
-  if (wordmark) return <VoticWordmark compact={compact} pulse={animate && !reduceMotion} />;
+  // The box around it lets a row center the wordmark, which holds itself to the top left.
+  if (wordmark)
+    return (
+      <View>
+        <VoticWordmark compact={compact} pulse={animate && !reduceMotion} />
+      </View>
+    );
   return (
     <View accessible accessibilityRole="image" accessibilityLabel="Votic logo" style={s.row}>
       <View style={{ width: size, height: size, marginTop: 1 }}>
@@ -87,10 +94,12 @@ export function VoticLogo({
           style={{ width: size, height: size }}
         />
         {progress === undefined ? null : (
+          // The empty wings, faint, so the mark is whole before anything is read.
           <Image
+            testID="empty-wings"
             source={require("../../assets/votic-wings-mask.png")}
             resizeMode="contain"
-            tintColor={theme.surface}
+            tintColor={mix(theme.surface, theme.logoWing, 0.3)}
             style={{ position: "absolute", width: size, height: size }}
           />
         )}
