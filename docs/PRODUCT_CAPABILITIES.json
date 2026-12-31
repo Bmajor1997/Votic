@@ -1210,6 +1210,50 @@
           "recovery"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A9",
+        "text": "Ask has a tab in the middle of the bar, and the tour still points at the right tabs",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A10",
+        "text": "The Ask screen names the document it asks about in that document's color, starts with the one opened last, and can change it without opening it",
+        "covers": [
+          "screen",
+          "storage"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A11",
+        "text": "With no documents the Ask screen offers to add one and answers questions about Votic",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A12",
+        "text": "The short first sentence of an answer is asked for first and shown large, and no part of an answer is cut or hidden",
+        "covers": [
+          "screen",
+          "server"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A13",
+        "text": "An answer's passage opens in Listen and is read aloud, from the Ask screen, from Listen and from Read",
+        "covers": [
+          "screen",
+          "integration"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -1217,7 +1261,11 @@
       "app_parts/ai_usage.js",
       "votic_server.js",
       "apps/mobile/src/ask/useConversationScroll.ts",
-      "apps/mobile/src/ask/ReportAnswerButton.tsx"
+      "apps/mobile/src/ask/ReportAnswerButton.tsx",
+      "apps/mobile/src/ask/AskHeader.tsx",
+      "apps/mobile/src/ask/useAskDocument.ts",
+      "apps/mobile/src/ask/answerLead.ts",
+      "apps/mobile/src/ask/HearInDocumentCard.tsx"
     ],
     "verification": [
       {
@@ -1254,7 +1302,7 @@
       },
       {
         "path": "apps/mobile/tests/components/reader.component.test.tsx",
-        "case": "points the chip at the exact passage the answer quotes, and labels answers without one",
+        "case": "points the card at the exact passage the answer quotes, and labels answers without one",
         "runner": "separate",
         "criteria": [
           "VOTIC-ASK-001-A4"
@@ -1420,6 +1468,119 @@
         "runner": "node",
         "criteria": [
           "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/tabMotion.component.test.tsx",
+        "case": "has Ask in the middle of the bar, and the walkthrough points at the tabs where they are",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A9"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/tabMotion.component.test.tsx",
+        "case": "draws the Ask button as decoration, with a ring while its tab is open",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A9"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "is named in the header, in its own color, and starts with the one opened last",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A10"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "can be changed without opening the document or moving its place",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A10"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "follows a document opened later, and forgets the one picked before",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A10"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "can be help with Votic, which sends no document",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A10"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "is useful with no documents: it offers to add one, and answers questions about Votic",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A11"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "shows a short first sentence large, and never cuts or enlarges a long one",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A12"
+        ]
+      },
+      {
+        "path": "code_checks/votic_server.test.js",
+        "case": "asks for a short first sentence that stands alone, except in summaries",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ASK-001-A12"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "follows a document answer with a card that plays its passage in the document",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A13"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askDocument.component.test.tsx",
+        "case": "keeps the conversation when an answer's passage is opened in the Reader",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A13"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
+        "case": "starts at the passage an answer in Ask Votic came from, wherever the document was left",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A13"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/readerModes.component.test.tsx",
+        "case": "changes to Listen and reads the passage aloud when an answer's card is tapped in Read",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A13"
+        ]
+      },
+      {
+        "path": "security/android_account_journeys.py",
+        "case": "an answer on the Ask tab names its document and is heard from its passage",
+        "runner": "device",
+        "criteria": [
+          "VOTIC-ASK-001-A10",
+          "VOTIC-ASK-001-A13"
         ]
       }
     ],

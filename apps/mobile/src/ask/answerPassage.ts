@@ -5,7 +5,7 @@ import { quote_passage } from "./quotePassage";
 
 /**
  * Where an Ask Votic answer points in the Reader, shared by the Reader's Ask panel and the full-screen Ask Votic so
- * both show the same passage chip. The section link is narrowed to the passage holding the quoted sentence, and the
+ * both show the same passage. The section link is narrowed to the passage holding the quoted sentence, and the
  * nearest heading names it. When the quote can't be found, the passage in that section sharing the most words with the
  * answer is used, because a section is a ~3,000-character chunk whose start can be paragraphs (and a heading) away
  * from the answer. When the linked document isn't among `documents`, the section link is kept as it is.

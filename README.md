@@ -24,7 +24,7 @@ A text-to-speech document reader prototype focused on making documents easier to
 ## Project Structure
 
 - `apps/mobile/` contains the React Native/Expo mobile application (TypeScript, expo-router).
-  - `app/(tabs)/` contains the Home, Documents, Notes, and Settings tabs, plus a hidden Ask tab.
+  - `app/(tabs)/` contains the Home, Documents, Ask, Notes, and Settings tabs.
   - `app/reader.tsx` is the Reader: reading, optional listening with synchronized highlighting, and saving passages and notes.
   - `app/assistant.tsx` is Ask Votic, which answers questions about the open document or selected notes.
   - The Reader's end card (`src/reader/components/CompletionModal.tsx`) offers the end-of-document summary. `app/recap.tsx` is a weekly recap that nothing opens yet.
@@ -43,7 +43,7 @@ A text-to-speech document reader prototype focused on making documents easier to
 
 ### Mobile navigation decision
 
-The mobile client uses bottom navigation for four primary destinations: **Home**, **Documents**, **Notes**, and **Settings**. The Reader and Ask Votic open as dedicated screens rather than occupying permanent tabs; Ask Votic is also reachable from Home, the Reader, and Notes. This keeps high-frequency destinations visible on phones and leaves room for future areas without forcing a navigation rewrite.
+The mobile client uses bottom navigation for five primary destinations: **Home**, **Documents**, **Ask**, **Notes**, and **Settings**. Ask Votic starts with the document opened last, and can ask about another one or about using Votic. The Reader opens as a dedicated screen rather than occupying a permanent tab, and has an Ask Votic panel of its own.
 
 ### Mobile-first implementation status
 

@@ -12,8 +12,8 @@ export function AnswerTip({ on_done }: { on_done: () => void }) {
   return (
     <View accessibilityLiveRegion="polite" style={[s.note, { backgroundColor: theme.surfaceMuted }]}>
       <Text style={[text.support, { color: theme.text }]}>
-        Tap the passage above an answer to see where it came from. Listen reads the answer aloud, and Save
-        keeps it in Notes.
+        Tap “Hear it in the document” to listen to the passage an answer came from. Listen reads the answer
+        aloud, and Save to Notes keeps it.
       </Text>
       <Pressable accessibilityRole="button" onPress={on_done} style={s.done}>
         <Text style={[s.label, { color: theme.accentText }]}>Got it</Text>

@@ -332,12 +332,12 @@ export function useWalkthroughTarget(id: TargetId) {
   );
 }
 
-/** Lets an answer's source chip finish fading in before the first-answer note explains it. */
+/** Lets someone see an answer's source before the first-answer note explains it. */
 export const ANSWER_TIP_DELAY_MS = 500;
 
 /**
- * For the newest answer's source chip, which appears once the answer has finished writing. The first time one
- * appears, the second value turns true and a note under the answer explains the chip and the answer's buttons.
+ * For the newest answer's source, which appears once the answer has finished writing. The first time one
+ * appears, the second value turns true and a note under the answer explains it and the answer's buttons.
  */
 export function useAnswerSourceTip() {
   const { hydrated, state, active, complete } = useWalkthrough();

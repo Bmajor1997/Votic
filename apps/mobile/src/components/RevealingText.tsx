@@ -34,6 +34,21 @@ const FORMING = 0.8;
 /** How many letters the band of light travels before it starts again at the back of the glow. */
 const BAND_SPAN = 14;
 
+export type TextLead = { length: number; style: TextStyle };
+const in_lead = (at: number, lead?: TextLead) => (lead && at < lead.length ? lead.style : undefined);
+const edge_start = (edge: { text: string }[], index: number) =>
+  edge.slice(0, index).reduce((length, segment) => length + segment.text.length, 0);
+
+/** Words inside a Text, with the first ones in the lead's style. */
+export function LeadText({ text, lead }: { text: string; lead: TextLead }) {
+  return (
+    <>
+      <Text style={lead.style}>{text.slice(0, lead.length)}</Text>
+      {text.slice(lead.length)}
+    </>
+  );
+}
+
 /**
  * Text being written from left to right: settled words, then a writing edge where letters form out of a soft
  * violet light and settle into ink. Only the rest of the word being written is held invisibly in place, so a word
@@ -44,11 +59,14 @@ export function RevealingText({
   frame,
   style,
   singleLine = false,
+  lead,
 }: {
   frame: TextRevealFrame;
   style?: StyleProp<TextStyle>;
   /** Keep to one line while the words appear, showing the newest ones. */
   singleLine?: boolean;
+  /** The first `length` characters, in a style of their own. */
+  lead?: TextLead;
 }) {
   const { theme } = useVoticTheme();
   const { reduceMotion } = useAccessibilityPreferences();
@@ -70,13 +88,22 @@ export function RevealingText({
       {...(singleLine ? { numberOfLines: 1, ellipsizeMode: "head" as const } : null)}
       style={[style, { color }]}
     >
-      {inked}
+      {lead ? <LeadText text={inked} lead={lead} /> : inked}
       {edge.map((segment, index) => (
-        <Text key={index} style={{ color: edge_color(color, violet, light, segment.position, band) }}>
+        // Each segment is one character, so its place is the settled text plus the segments before it.
+        <Text
+          key={index}
+          style={{
+            ...in_lead(edge_start(edge, index) + inked.length, lead),
+            color: edge_color(color, violet, light, segment.position, band),
+          }}
+        >
           {segment.text}
         </Text>
       ))}
-      {singleLine || !rest ? null : <Text style={{ color: UNWRITTEN_INK }}>{rest}</Text>}
+      {singleLine || !rest ? null : (
+        <Text style={{ ...in_lead(frame.visible.length, lead), color: UNWRITTEN_INK }}>{rest}</Text>
+      )}
     </Text>
   );
 }

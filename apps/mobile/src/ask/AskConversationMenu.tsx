@@ -25,7 +25,14 @@ const SHEET_HANDOFF_MS = 350;
  * The "⋯" button in the Ask Votic header. It holds what applies to the whole conversation (saving it,
  * summarizing it), so those choices don't sit under every answer.
  */
-export function AskConversationMenu({ actions }: { actions: AskConversationAction[] }) {
+export function AskConversationMenu({
+  actions,
+  ink,
+}: {
+  actions: AskConversationAction[];
+  /** The button's color on a header that has a color of its own. */
+  ink?: string;
+}) {
   const { theme } = useVoticTheme();
   const { width, height } = useWindowDimensions();
   const button = useRef<View>(null);
@@ -88,7 +95,7 @@ export function AskConversationMenu({ actions }: { actions: AskConversationActio
         onPress={open}
         style={({ pressed }) => [s.button, { opacity: pressed ? 0.55 : 1 }]}
       >
-        <Ionicons name="ellipsis-horizontal" size={22} color={theme.text} />
+        <Ionicons name="ellipsis-horizontal" size={22} color={ink ?? theme.text} />
       </Pressable>
       <Modal
         visible={Boolean(anchor)}

@@ -9,7 +9,9 @@ import Reader from "../../app/reader";
 import { LIBRARY_KEY } from "../../src/documents/documentStorage";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { ReaderThemeProvider, useVoticTheme } from "../../src/theme/ThemeProvider";
-import { searchParams } from "../mocks/expoRouter";
+import { ask_votic } from "../../src/api/voticApi";
+import { split_passages } from "../../src/documents/passages";
+import { router, searchParams } from "../mocks/expoRouter";
 import { AppProviders, render_with_providers, test_document } from "../renderWithProviders";
 
 jest.mock("expo-speech", () => ({
@@ -214,6 +216,42 @@ describe("Read mode", () => {
     expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     expect(speak).not.toHaveBeenCalled();
     expect(Speech.stop).toHaveBeenCalled();
+  });
+
+  it("starts at the passage an answer in Ask Votic came from, wherever the document was left", async () => {
+    searchParams.current = { mode: "listen", autoplay: "1", passage: "2" };
+    await render_with_providers(<OpenedReader />, {
+      documents: [{ ...long, sentenceIndex: 6 }],
+      reduceMotion: true,
+    });
+    await lay_out();
+    await waitFor(() => expect(speak.mock.calls.at(-1)?.[0]).toBe(split_passages(long.plainText)[2]));
+  });
+
+  it("changes to Listen and reads the passage aloud when an answer's card is tapped in Read", async () => {
+    jest.mocked(ask_votic).mockResolvedValueOnce({
+      answer: "It says so.",
+      mode: "document-ai",
+      sectionIndex: 0,
+      sectionTitle: null,
+      quote: split_passages(long.plainText)[1],
+    } as Awaited<ReturnType<typeof ask_votic>>);
+    searchParams.current = { mode: "read" };
+    const view = await render_with_providers(<OpenedReader />, { documents: [long], reduceMotion: true });
+    await lay_out();
+    await fireEvent.press(screen.getByRole("button", { name: /^Ask/ }));
+    await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Where?");
+    await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Hear it in the document, Passage 2/ }));
+    expect(speak).not.toHaveBeenCalled();
+    expect(router.setParams).toHaveBeenCalledWith({ mode: "listen", autoplay: "0" });
+    searchParams.current = { mode: "listen", autoplay: "0" };
+    await view.rerender(
+      <AppProviders>
+        <OpenedReader />
+      </AppProviders>,
+    );
+    await waitFor(() => expect(speak.mock.calls.at(-1)?.[0]).toBe(split_passages(long.plainText)[1]));
   });
 
   it("stops narration on a reused route and ignores a late completed-utterance callback", async () => {

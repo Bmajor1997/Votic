@@ -37,10 +37,8 @@ export function AskAnswerFooter({ save, listen, style, reportText }: Props) {
         {save ? (
           <AnswerButton
             icon={save.saved ? "bookmark" : "bookmark-outline"}
-            text={save.saved ? "Saved" : "Save"}
-            label={
-              save.saved ? (save.savedLabel ?? "Saved to Notes") : (save.label ?? "Save answer to Notes")
-            }
+            text={save.saved ? "Saved to Notes" : "Save to Notes"}
+            label={save.saved ? (save.savedLabel ?? "Saved to Notes") : (save.label ?? "Save to Notes")}
             selected={save.saved}
             disabled={save.saved}
             on_press={save.on_press}

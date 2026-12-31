@@ -4,6 +4,7 @@ import {
   Easing,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextStyle,
@@ -12,16 +13,20 @@ import {
 import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { ShimmerStatusLabel } from "./ShimmerStatusLabel";
-import { RevealingText } from "./RevealingText";
+import { LeadText, RevealingText, type TextLead } from "./RevealingText";
 import { lay_down_text, readable_ai_text, type TextRevealFrame } from "./textReveal";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { ask_status } from "../ask/askStatus";
+import { answer_lead_length, answer_lead_type } from "../ask/answerLead";
+
+/** The room beside an answer on the Ask screen, which is never less than in the Reader's Ask panel. */
+const ANSWER_MARGINS = 48;
 
 /**
  * Reveal completed answers in reading order; the complete answer remains available to assistive technology.
  * While the answer is being written, its status row comes first, in the same place and at the same height as
  * the AIThinking row it replaces, so the word ("Reading", "Thinking"…) turns into "Writing" where it already is
- * instead of dropping below. When the answer is done, "Writing" fades away and `header` (a source chip or title)
+ * instead of dropping below. When the answer is done, "Writing" fades away and `header` (a source line or title)
  * fades in where it was.
  */
 export function AIResponse({
@@ -29,14 +34,18 @@ export function AIResponse({
   style,
   animate = true,
   header,
+  leads = false,
 }: {
   text: string;
   style?: StyleProp<TextStyle>;
   animate?: boolean;
+  /** Show the answer's short first sentence large, when it has one. */
+  leads?: boolean;
   header?: ReactNode;
 }) {
   const text = readable_ai_text(raw);
   const { reduceMotion } = useAccessibilityPreferences();
+  const lead = useAnswerLead(text, leads);
   const [frame, setFrame] = useState<TextRevealFrame>({
     text,
     visible: "",
@@ -57,32 +66,49 @@ export function AIResponse({
         complete={complete}
         skipped={instant}
         header={header}
+        holds={leads}
         on_skip={() => setSkippedText(text)}
       />
       {reduceMotion || !animate || skipped ? (
         <Text selectable accessibilityLabel={text} style={style}>
-          {text}
+          {lead ? <LeadText text={text} lead={lead} /> : text}
         </Text>
       ) : (
         <RevealingText
           frame={frame.text === text ? frame : { text, visible: "", highlightStart: 0, complete: false }}
           style={style}
+          lead={lead}
         />
       )}
     </View>
   );
 }
-/** The slot above the answer: "Writing" while it's written, a short fade when it's done, then the source chip. */
+function useAnswerLead(text: string, leads: boolean): TextLead | undefined {
+  const { width, fontScale } = useWindowDimensions();
+  const { textSize } = useAccessibilityPreferences();
+  const length = leads ? answer_lead_length(text) : 0;
+  if (!length) return undefined;
+  const style = answer_lead_type(text.slice(0, length), textSize, {
+    width: width - ANSWER_MARGINS,
+    fontScale,
+  });
+  // Its line break belongs to it, so its last line keeps the height of large text on Android.
+  return { length: length + 1, style };
+}
+/** The slot above the answer: "Writing" while it's written, a short fade when it's done, then the source line. */
 function AnswerStatus({
   complete,
   skipped,
   header,
+  holds,
   on_skip,
 }: {
   complete: boolean;
   /** No fade: Less motion, a saved answer, or Show all. */
   skipped: boolean;
   header?: ReactNode;
+  /** Keep the row's space even without a header. */
+  holds: boolean;
   on_skip: () => void;
 }) {
   const { theme } = useVoticTheme();
@@ -90,9 +116,11 @@ function AnswerStatus({
   if (!complete && phase !== "writing") setPhase("writing");
   if (complete && phase === "writing") setPhase(skipped ? "done" : "leaving");
   const [faded, setFaded] = useState(false);
-  // The chip takes the exact height of the row it replaces, so the answer below never moves.
+  const [wrote] = useState(phase === "writing");
+  // The header, or an empty space, takes the exact height of the row it replaces, so the answer below never moves.
+  const slot = header || (holds && wrote) ? s.statusSlot : undefined;
   if (phase === "done")
-    return faded ? <FadeIn style={header ? s.statusSlot : undefined}>{header}</FadeIn> : <>{header}</>;
+    return faded ? <FadeIn style={slot}>{header}</FadeIn> : <View style={wrote && slot}>{header}</View>;
   return (
     <View style={[s.statusRow, s.statusRowHeight]}>
       <ShimmerStatusLabel

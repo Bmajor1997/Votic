@@ -18,7 +18,7 @@ import time
 
 import android_journeys as phone
 from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, page_with,
-                              restart, scroll_tap, screen, shell, shown, tap, tap_node, text_of, wait_for)
+                              restart, scroll_tap, screen, shell, shown, tap, tap_node, text_of, wait_for, wait_player)
 
 PASSWORD = "Journey-password-1"
 STATE = Path("device-state.json")
@@ -207,6 +207,36 @@ def ask_again():
     after, left = month_on_server("ada", PASSWORD)
     assert after == before + 1, (before, after)
     assert credits_left() == left < whole, (whole, left)
+
+
+def keep_picture(name):
+    """What the screen looks like, for the person who reviews the change."""
+    Path(f"device-screen-{name}.png").write_bytes(
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30, check=True).stdout)
+
+
+@journey("an answer on the Ask tab names its document and is heard from its passage")
+def ask_tab():
+    begin()
+    sign_in("ada", PASSWORD)
+    finish_setup()
+    add_document()
+    tap("Close reader")
+    tap("Ask")
+    wait_for(re.compile("^Asking about "))
+    wait_for("Change document")
+    fill("Ask Votic a question", "How does it begin?")
+    tap("Send question")
+    agree_to_ai()
+    wait_for(re.compile("It begins with: The Votic journey document"), 60)
+    keep_picture("ask")
+    scroll_tap(re.compile("^Hear it in the document, Passage 1"))
+    wait_player(("3", "PLAYING"), 60)
+    keep_picture("listen")
+    tap("Pause")
+    tap("Close reader")
+    # The conversation is still there.
+    wait_for(re.compile("It begins with: The Votic journey document"))
 
 
 @journey("the plan and its allowance follow the verified subscription, not the phone")
