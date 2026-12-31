@@ -91,7 +91,7 @@ beforeEach(() => {
 describe("Read mode", () => {
   it("shows Ask Votic and More, with no Play button and no audio controls", async () => {
     await open_in("read");
-    expect(screen.getByRole("button", { name: "Ask Votic about this page" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask about this part" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show reading tools" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Playback speed/ })).toBeNull();
@@ -239,7 +239,7 @@ describe("Read mode", () => {
 
   it("opens Ask Votic without leaving Read mode", async () => {
     await open_in("read");
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     expect(screen.getByTestId("ask-votic-panel")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Close Ask Votic" }));
     await act(async () => jest.advanceTimersByTime(500));
@@ -252,12 +252,12 @@ describe("Listen mode", () => {
   it("can turn word enlargement off and back on without losing highlighting", async () => {
     await open_in("listen");
     await fireEvent.press(screen.getByRole("button", { name: "Expand listening controls" }));
-    await fireEvent.press(screen.getByRole("button", { name: "More" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Focus" }));
     const spoken = () => StyleSheet.flatten(screen.getByText("Passage", { exact: true }).props.style);
     expect(spoken().fontWeight).toBe("900");
     const enlargedSize = spoken().fontSize;
-    // Noticeably larger than the 18-point text around it.
-    expect(enlargedSize).toBe(20);
+    // Noticeably larger than the 38-point sentence around it.
+    expect(enlargedSize).toBe(43);
     const highlight = spoken().backgroundColor;
     await fireEvent(screen.getByRole("switch", { name: "Emphasize current word" }), "valueChange", false);
     expect(spoken().fontSize).toBeUndefined();
@@ -280,7 +280,7 @@ describe("Listen mode", () => {
     await open_in("listen");
     await lay_out();
     await fireEvent.press(screen.getByRole("button", { name: "Expand listening controls" }));
-    await fireEvent.press(screen.getByRole("button", { name: "More" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Focus" }));
     await fireEvent(screen.getByRole("switch", { name: "Sentence flow" }), "valueChange", false);
     await fireEvent.press(screen.getAllByRole("button", { name: "Close reader controls" }).at(-1)!);
     await fireEvent.press(screen.getByRole("button", { name: "Play" }));
@@ -299,15 +299,19 @@ describe("Listen mode", () => {
     scroll.mockClear();
     await fireEvent.press(screen.getByRole("button", { name: "Previous passage" }));
     expect(scroll).toHaveBeenCalled();
+    // Narration moves on without the page, then the page catches up once Sentence flow is on again.
+    await waitFor(() => expect(speak.mock.calls.at(-1)?.[0]).toBe("Passage 6."));
     scroll.mockClear();
-    await fireEvent.press(screen.getByRole("button", { name: "More" }));
+    await act(async () => (speak.mock.calls.at(-1)?.[1] as Speech.SpeechOptions).onDone?.());
+    expect(scroll).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Focus" }));
     await fireEvent(screen.getByRole("switch", { name: "Sentence flow" }), "valueChange", true);
     expect(scroll).toHaveBeenCalled();
   });
 
   it("shows Ask Votic, Play, and More", async () => {
     await open_in("listen");
-    expect(screen.getByRole("button", { name: "Ask Votic about this page" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask about this part" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Expand listening controls" })).toBeTruthy();
   });
@@ -317,8 +321,7 @@ describe("Listen mode", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Expand listening controls" }));
     expect(screen.getByRole("button", { name: "Previous passage" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Playback speed/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Listen" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Focus" })).toBeTruthy();
   });
 
   it("moves progress with the spoken word", async () => {
@@ -335,7 +338,7 @@ describe("Listen mode", () => {
 
   it("opens Ask Votic without leaving Listen mode", async () => {
     await open_in("listen");
-    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     expect(screen.getByTestId("ask-votic-panel")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Close Ask Votic" }));
     await act(async () => jest.advanceTimersByTime(500));

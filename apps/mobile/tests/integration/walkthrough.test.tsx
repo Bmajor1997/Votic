@@ -571,7 +571,7 @@ describe("Reader walkthrough", () => {
       expect.arrayContaining([
         "Find within document",
         "Save current passage",
-        "Ask Votic about this page",
+        "Ask about this part",
         "Play",
         "Expand listening controls",
       ]),
@@ -679,7 +679,7 @@ describe("Reader walkthrough", () => {
     await press("Got it");
     expect((await saved()).allSet?.status).toBe("completed");
     // Contextual tips still appear later.
-    await press("Ask Votic about this page");
+    await press("Ask about this part");
     await act(async () => jest.advanceTimersByTime(1000));
     await wait_for_walkthrough();
     expect(screen.getByText("Ask about this document")).toBeTruthy();
@@ -740,7 +740,7 @@ describe("Reader walkthrough", () => {
       reader: { status: "completed", at: 1 },
       "reader.ask": { status: "completed", at: 1 },
     });
-    await press("Ask Votic about this page");
+    await press("Ask about this part");
     await act(async () => jest.advanceTimersByTime(1000));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "What is this about?");
     await press("Send question");
@@ -757,7 +757,7 @@ describe("Reader walkthrough", () => {
 
   it("coaches the compact Ask Votic panel the first time it opens", async () => {
     await render_reader({ reader: { status: "completed", at: 1 } });
-    await press("Ask Votic about this page");
+    await press("Ask about this part");
     await act(async () => jest.advanceTimersByTime(1000));
     await wait_for_walkthrough();
     expect(screen.getByText("Ask about this document")).toBeTruthy();

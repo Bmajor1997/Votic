@@ -1,22 +1,23 @@
+import { document_color } from "../src/design/documentColors";
+import { ListenPage } from "../src/reader/components/ListenPage";
+import { ReaderBackdrop } from "../src/reader/components/ReaderBackdrop";
+import { ReaderHeader } from "../src/reader/components/ReaderHeader";
+import { LARGE_TEXT, ReaderPanel } from "../src/reader/components/ReaderPanel";
+import { document_page_colors, has_colored_page, reader_panel_colors } from "../src/reader/listenLook";
+import { useListenScroll } from "../src/reader/useListenScroll";
 import { can_submit_question } from "../src/voice/questionSubmission";
-import { DocumentCover } from "../src/components/DocumentCover";
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { useReaderMotion } from "../src/motion/useReaderMotion";
 import { useReaderDuration } from "../src/reader/useReaderDuration";
 import { speech_start_guard } from "../src/reader/speechStartGuard";
-import { PlaybackMorph } from "../src/motion/PlaybackMorph";
-import { FeedbackPop } from "../src/motion/FeedbackPop";
-import { ModeMotion } from "../src/motion/ModeMotion";
 import { MotionFeedbackNotice } from "../src/motion/MotionFeedback";
 import { ReaderTitleBridge } from "../src/motion/ReaderTitleBridge";
 import { ReaderTools } from "../src/reader/components/ReaderTools";
-import { FindHighlight } from "../src/reader/components/FindHighlight";
 import { useReaderFind } from "../src/reader/useReaderFind";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Speech from "expo-speech";
 import { type ComponentProps, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { useReaderPreparation } from "../src/reader/useReaderPreparation";
 import {
   Alert,
   AppState,
@@ -25,9 +26,6 @@ import {
   Easing,
   Keyboard,
   KeyboardAvoidingView,
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -35,7 +33,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { AnimatedText, Text, TextInput, TextInputNode } from "../src/design/Text";
+import { Text, TextInput, TextInputNode } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../src/accessibility/AccessibilityProvider";
 import { useActivity } from "../src/activity/ActivityProvider";
@@ -85,7 +83,7 @@ import { summary_failure, useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { AskConversationMenu, type AskConversationAction } from "../src/ask/AskConversationMenu";
 import { VoticLogo } from "../src/components/VoticLogo";
-import { controlSizes, radii, spacing, typography } from "../src/design/tokens";
+import { radii, spacing } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { document_time_spent } from "../src/documents/insights";
 import { document_heading, readable_title } from "../src/documents/documentDisplay";
@@ -96,22 +94,18 @@ import { useOnboarding } from "../src/onboarding/OnboardingProvider";
 import { useVoticPurpose } from "../src/personalization/PurposeProvider";
 import { reader_motion } from "../src/navigation/readerTransform";
 import { clean_tags } from "../src/notes/noteMetadata";
-import { format_playback_rate, normalize_playback_rate } from "../src/playback/rates";
+import { normalize_playback_rate } from "../src/playback/rates";
 import { CompletionModal, type FinishSummary } from "../src/reader/components/CompletionModal";
 import { FINISH_SUMMARY_QUESTION, MIN_PASSAGES_TO_SUMMARIZE, next_up } from "../src/reader/finish";
 import { ReadingPages } from "../src/reader/components/ReadingPages";
-import { SeekableProgress, ToolButton } from "../src/reader/components/ReaderControls";
+import { SeekableProgress } from "../src/reader/components/ReaderControls";
 import { ReaderSettingsSheet, ReaderSheet } from "../src/reader/components/ReaderSettingsSheet";
 import { PassageDraft, SavePassageSheet } from "../src/reader/components/SavePassageSheet";
 import { sheetStyles } from "../src/reader/components/sheetStyles";
 import {
-  clock_label,
-  location_at_scroll,
   location_for_progress,
-  passage_tokens,
   progress_for_location,
   reader_type,
-  spoken_word_size,
   speech_segment,
   word_at_speech_offset,
   word_matches,
@@ -121,7 +115,7 @@ import { DeviceVoice, votic_voice_preview } from "../src/reader/voices";
 import { current_voice_name, useDeviceVoices } from "../src/voices/useDeviceVoices";
 import { pronounce } from "../src/reader/pronunciationDictionary";
 import { PronunciationSheet, usePronunciationEditor } from "../src/reader/components/PronunciationSheet";
-import { ReaderThemeProvider, useVoticTheme } from "../src/theme/ThemeProvider";
+import { ReaderThemeProvider, ThemeColors, useVoticTheme } from "../src/theme/ThemeProvider";
 import { WalkthroughOverlay } from "../src/walkthrough/WalkthroughOverlay";
 import {
   useWalkthrough,
@@ -147,7 +141,8 @@ const ASK_INPUT_MAX_HEIGHT = ASK_INPUT_LINE * 6 + ASK_INPUT_PADDING * 2;
 // Ask Votic never covers more than half the Reader, so the document stays in view; answers scroll inside.
 const ASK_CONVERSATION_MAX_HEIGHT = 460;
 const ASK_CONVERSATION_MAX_SHARE = 0.5;
-const READING_BOTTOM_PADDING = 190;
+// A phone turned sideways has less height than this.
+const SHORT_WINDOW = 500;
 
 /** closed → opening → open → closing → closed; askProgress runs 0 (panel hidden) → 1 (panel up) and back. */
 type AskPhase = "closed" | "opening" | "open" | "closing";
@@ -187,7 +182,7 @@ export default function Reader() {
 function ReaderContent() {
   const usageLimitNotice = useUsageLimitNotice();
   const quickNote = useQuickNoteEditor();
-  const { theme } = useVoticTheme();
+  const { theme, readerAppearanceMode } = useVoticTheme();
   const { uid } = useAccountData();
   const [nativePlayer] = useState(notification_player);
   const accessibility = useAccessibilityPreferences();
@@ -227,14 +222,8 @@ function ReaderContent() {
   const [rate, setRate] = useState(normalize_playback_rate(activeDocument?.playbackRate || 1));
   const [playing, setPlaying] = useState(false);
   const walkthrough = useWalkthrough();
-  const documentTarget = useWalkthroughTarget("reader.document");
   const progressTarget = useWalkthroughTarget("reader.progress");
-  const askTarget = useWalkthroughTarget("reader.ask");
-  const playTarget = useWalkthroughTarget("reader.play");
-  const moreTarget = useWalkthroughTarget("reader.more");
-  const toolsTarget = useWalkthroughTarget("reader.tools");
-  const closeTarget = useWalkthroughTarget("reader.close");
-  const bookmarkTarget = useWalkthroughTarget("reader.bookmark");
+  const documentTarget = useWalkthroughTarget("reader.document");
   const askComposerTarget = useWalkthroughTarget("reader.askComposer");
   const [answerSourceRef, answerTipShown, finish_answer_tip] = useAnswerSourceTip();
   const [sheet, setSheet] = useState<ReaderSheet>(null);
@@ -243,6 +232,7 @@ function ReaderContent() {
   const finishGeneration = useRef(0);
   const [saveOpen, setSaveOpen] = useState(false);
   const [listenExpanded, setListenExpanded] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(56);
   const [dockHeight, setDockHeight] = useState(ASK_COMPOSER_HEIGHT);
   const [askComposerHeight, setAskComposerHeight] = useState(50);
   const [askVoiceErrorHeight, setAskVoiceErrorHeight] = useState(76);
@@ -296,7 +286,6 @@ function ReaderContent() {
   });
   const pronunciations = pronunciationEditor.entries;
   const [previewVoiceIdentifier, setPreviewVoiceIdentifier] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
   // Every summary made counts: a second one replaces the first, so whether one exists would not change.
   const [attachConversation, conversation] = useConversationScroll(
     askMessages.filter((message) => message.role === "votic").length + summary_turn,
@@ -305,10 +294,6 @@ function ReaderContent() {
   const speechSession = useRef(0);
   const speechUtterance = useRef(0);
   const seekWasPlaying = useRef(false);
-  const sentenceLayout = useRef<Record<number, { y: number; height: number }>>({});
-  const scrollOffset = useRef(0);
-  const viewportHeight = useRef(0);
-  const manuallyScrolling = useRef(false);
   const [readerReady, setReaderReady] = useState(false);
   const completedRef = useRef(activeDocument?.progress === 1);
   const askGeneration = useRef(0);
@@ -316,21 +301,19 @@ function ReaderContent() {
   // How someone opened the document decides the controls: Read has no audio controls, Listen does.
   // An explicit Read request takes precedence over a stale autoplay parameter.
   const listening = params.mode !== "read" && (params.mode === "listen" || params.autoplay === "1");
-  const contentHeight = useRef(0);
-  const { readerPrepared, listenScrollPending } = useReaderPreparation(listening);
-  // Set when the position jumps (seek, prev/next) so Read mode scrolls there once.
-  const scrollToPosition = useRef(false);
+  const listenScroll = useListenScroll({
+    passages,
+    index,
+    wordIndex,
+    listening,
+    on_ready: () => {
+      setReaderReady(true);
+      start_reader_transition();
+    },
+  });
   // Reading counts only while someone is engaged with the page; listening counts while narration plays.
   const engaged = useReaderActivity(activeId, playing);
-  const find = useReaderFind(
-    passages,
-    stop,
-    (at) => {
-      const y = sentenceLayout.current[at]?.y;
-      if (y !== undefined) scrollRef.current?.scrollTo({ y, animated: false });
-    },
-    index,
-  );
+  const find = useReaderFind(passages, stop, listenScroll.show_sentence, index);
   const { record_ask } = useActivity();
   const hasAskConversation =
     askMessages.length > 0 || askSending || Boolean(askError) || Boolean(conversationSummary) || summarizing;
@@ -432,15 +415,6 @@ function ReaderContent() {
     else finish_ask_close();
   });
   const on_ask_closed = useEffectEvent(() => finish_ask_close());
-  // Listen mode keeps the spoken word in view. In Read mode the reader's own scrolling sets the
-  // position, so the page only moves for an explicit jump such as a seek.
-  const on_position_change = useEffectEvent(() => {
-    if (scrollToPosition.current) {
-      scrollToPosition.current = false;
-      follow_active_word(true);
-    } else if (listening && accessibility.sentenceFlow) follow_active_word();
-  });
-
   useEffect(
     () => () => {
       speechSession.current += 1;
@@ -477,9 +451,6 @@ function ReaderContent() {
     },
     [progressSync],
   );
-  useEffect(() => {
-    on_position_change();
-  }, [index, wordIndex, accessibility.reduceMotion, accessibility.sentenceFlow]);
   // Read entry cancels queued utterances and voice previews without moving the saved position.
   const on_read_entry = useEffectEvent(() => {
     void progressSync.flush();
@@ -954,64 +925,6 @@ function ReaderContent() {
     // Cleanup starts immediately; a slow native speech promise must not hold navigation hostage.
     transition.close_reader(() => router.back());
   }
-  function prepare_reader() {
-    if (!viewportHeight.current) return;
-    if (passages.length && sentenceLayout.current[index] === undefined) return;
-    if (readerPrepared.current) {
-      // Switching from Read to Listen mounts a new page, which opens at the saved sentence rather than the top.
-      if (listenScrollPending.current) follow_active_word(true, false);
-      listenScrollPending.current = false;
-      return;
-    }
-    readerPrepared.current = true;
-    follow_active_word(true, false);
-    requestAnimationFrame(() => {
-      setReaderReady(true);
-      start_reader_transition();
-    });
-  }
-  /** Keeps narration focused without changing the Reader's layout when its dock changes mode. */
-  function follow_active_word(
-    force = false,
-    animated = !accessibility.reduceMotion,
-    viewport = viewportHeight.current,
-  ) {
-    if (manuallyScrolling.current && !force) return;
-    const layout = sentenceLayout.current[index];
-    if (!layout || !viewport) return;
-    const words = Math.max(1, word_matches(passages[index] || "").length);
-    const wordFraction = Math.max(0, Math.min(1, wordIndex / words));
-    const estimatedY = layout.y + layout.height * wordFraction;
-    const top = scrollOffset.current + 24;
-    const bottom = scrollOffset.current + viewport * 0.7;
-    if (force || estimatedY < top || estimatedY > bottom)
-      scrollRef.current?.scrollTo({ y: Math.max(0, estimatedY - viewport * 0.45), animated });
-  }
-  function measure_sentence(sentenceIndex: number, event: LayoutChangeEvent) {
-    const { y, height } = event.nativeEvent.layout;
-    sentenceLayout.current[sentenceIndex] = { y, height };
-    if (sentenceIndex === index) prepare_reader();
-  }
-  function track_scroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    engaged();
-    scrollOffset.current = event.nativeEvent.contentOffset.y;
-    if (event.nativeEvent.contentSize?.height) contentHeight.current = event.nativeEvent.contentSize.height;
-    // Only the reader's own scrolling moves the reading position, never the Reader's programmatic scrolls.
-    if (manuallyScrolling.current) sync_reading_position();
-  }
-  /** Read mode: the document position follows the reading line as the person scrolls. */
-  function sync_reading_position() {
-    if (listening || completedRef.current) return;
-    const location = location_at_scroll(passages, sentenceLayout.current, {
-      offset: scrollOffset.current,
-      viewport: viewportHeight.current,
-      contentHeight: contentHeight.current,
-    });
-    if (!location) return;
-    // React skips the render when the passage and word have not changed, so small scrolls stay quiet.
-    setIndex(location.sentenceIndex);
-    setWordIndex(location.wordIndex);
-  }
   async function stop() {
     void progressSync.flush();
     speechSession.current += 1;
@@ -1153,13 +1066,16 @@ function ReaderContent() {
   }
   function toggle() {
     if (playing) void stop();
-    else speak();
+    else {
+      if (listenScroll.away) listenScroll.return_to_sentence();
+      speak();
+    }
   }
-  async function jump(delta: number) {
+  async function jump_to(at: number) {
     const resume = playing;
-    const target = Math.max(0, Math.min(passages.length - 1, index + delta));
+    const target = Math.max(0, Math.min(passages.length - 1, at));
     await stop();
-    scrollToPosition.current = true;
+    listenScroll.expect_jump();
     setWordIndex(0);
     setIndex(target);
     if (resume && target !== index) speak(target, 0);
@@ -1180,7 +1096,7 @@ function ReaderContent() {
     speechSession.current += 1;
     await Speech.stop();
     await nativePlayer?.pause().catch(() => {});
-    scrollToPosition.current = true;
+    listenScroll.expect_jump();
     setIndex(location.sentenceIndex);
     setWordIndex(location.wordIndex);
     completedRef.current = false;
@@ -1289,9 +1205,6 @@ function ReaderContent() {
     router.replace({ pathname: "/reader", params: { mode: listening ? "listen" : "read" } });
   }
   const { totalSeconds, elapsedSeconds } = useReaderDuration(activeDocument?.plainText, rate, progress);
-  const sentenceHighlight =
-    accessibility.highlightMode === "sentence" || accessibility.highlightMode === "both";
-  const wordHighlight = accessibility.highlightMode === "word" || accessibility.highlightMode === "both";
   const passageId = "passage-" + index;
   const savedPassage = activeDocument?.savedPassages?.find((saved) => saved.id === passageId);
   function open_save_passage() {
@@ -1367,13 +1280,38 @@ function ReaderContent() {
     dockTravel: dockHeight + spacing.sm,
   });
 
+  // High contrast turns every document color in the Reader off.
+  const documentColor = document_color(activeId ?? "");
+  const { headerColors, pageColors, panelColors } = useMemo(() => {
+    const page = document_page_colors(documentColor);
+    return {
+      headerColors: theme.highContrast ? null : page,
+      pageColors: has_colored_page({
+        listening,
+        chosenPage: readerAppearanceMode,
+        highContrast: theme.highContrast,
+      })
+        ? page
+        : null,
+      panelColors: theme.highContrast ? null : reader_panel_colors(documentColor),
+    };
+  }, [documentColor, listening, readerAppearanceMode, theme.highContrast]);
+  const { readerPrepared } = listenScroll;
+  const passagesLeft = Math.max(0, passages.length - index - 1);
+  // On a phone turned sideways, the controls stand beside the text instead of covering it.
+  const readerHeight = availableHeight ?? window.height;
+  const besidePanel = window.width > window.height && window.height < SHORT_WINDOW;
+  const panelMaxHeight = besidePanel
+    ? readerHeight - spacing.lg
+    : readerHeight * (listenExpanded ? 0.6 : window.fontScale > LARGE_TEXT ? 0.42 : 0.5);
+
   return (
     <View ref={readerRoot} testID="reader-surface" onLayout={start_reader_transition} style={s.safe}>
       <Animated.View
         style={[
           s.safe,
           {
-            backgroundColor: theme.background,
+            backgroundColor: pageColors?.background ?? theme.background,
             transform: [
               {
                 translateX: transition.progress.interpolate({
@@ -1404,6 +1342,13 @@ function ReaderContent() {
         ]}
       >
         <Animated.View onTouchStart={engaged} style={[s.safe, { opacity: readerOpacity }]}>
+          <ReaderBackdrop
+            color={documentColor}
+            listening={listening}
+            filled={Boolean(pageColors)}
+            headerHeight={headerHeight}
+            speaking={playing}
+          />
           <SafeAreaView edges={["top", "bottom", "left", "right"]} style={s.safe}>
             <KeyboardAvoidingView style={s.content} behavior={Platform.OS === "ios" ? "padding" : "height"}>
               <View
@@ -1411,421 +1356,139 @@ function ReaderContent() {
                 style={{ flex: 1 }}
                 onLayout={({ nativeEvent }) => setAvailableHeight(nativeEvent.layout.height)}
               >
-                <View style={s.topBar}>
-                  <Pressable
-                    ref={closeTarget}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close reader"
-                    onPress={() => {
-                      void close_reader();
-                    }}
-                    style={({ pressed }) => [sheetStyles.iconButton, { opacity: pressed ? 0.55 : 1 }]}
-                  >
-                    <Ionicons name="chevron-down" size={27} color={theme.text} />
-                  </Pressable>
-                  {listening ? (
-                    <VoticLogo compact />
-                  ) : (
-                    <Text style={[s.progressText, { color: theme.mutedText, letterSpacing: 2 }]}>
-                      READING
-                    </Text>
-                  )}
-                  <View style={s.headerActions}>
-                    <Pressable
-                      ref={bookmarkTarget}
-                      accessibilityRole="button"
-                      accessibilityLabel={savedPassage ? "Edit saved passage" : "Save current passage"}
-                      accessibilityState={{ selected: Boolean(savedPassage) }}
-                      onPress={open_save_passage}
-                      style={({ pressed }) => [sheetStyles.iconButton, { opacity: pressed ? 0.55 : 1 }]}
-                    >
-                      <FeedbackPop trigger={bookmarkTrigger}>
-                        <Ionicons
-                          name={savedPassage ? "bookmark" : "bookmark-outline"}
-                          size={22}
-                          color={savedPassage ? theme.accentText : theme.text}
+                <View style={[{ flex: 1 }, besidePanel && s.beside]}>
+                  <View style={{ flex: 1 }}>
+                    <ThemeColors colors={headerColors}>
+                      <ReaderHeader
+                        title={document_heading(activeDocument, "Document reader")}
+                        titleNode={titleNode}
+                        titleOpacity={titleOpacity}
+                        on_close={() => void close_reader()}
+                        saved={Boolean(savedPassage)}
+                        on_bookmark={open_save_passage}
+                        bookmarkTrigger={bookmarkTrigger}
+                        on_height={setHeaderHeight}
+                      />
+                    </ThemeColors>
+                    <ThemeColors colors={pageColors}>
+                      <ReaderTools listening={listening} stop={stop} find={find} />
+                      {listening ? (
+                        <ListenPage
+                          passages={passages}
+                          index={index}
+                          wordIndex={wordIndex}
+                          readingType={readingType}
+                          findQuery={find.open ? find.query.trim() : null}
+                          scroll={listenScroll}
+                          on_touch={engaged}
+                          on_sentence={(at) => void jump_to(at)}
+                          on_pronounce={pronunciationEditor.open}
                         />
-                      </FeedbackPop>
-                    </Pressable>
+                      ) : (
+                        <>
+                          <View ref={progressTarget} collapsable={false}>
+                            <View style={s.progressCopy}>
+                              <Text style={[s.progressText, { color: theme.mutedText }]}>
+                                {Math.round(progress * 100)}% read
+                              </Text>
+                              <Text style={[s.progressText, { color: theme.mutedText }]}>
+                                {passages_left_label(passagesLeft)}
+                              </Text>
+                            </View>
+                            <SeekableProgress
+                              value={progress}
+                              on_seek_start={begin_seek}
+                              on_seek={(value) => void seek_to(value)}
+                            />
+                          </View>
+                          <View ref={documentTarget} collapsable={false} style={s.textArea}>
+                            <ReadingPages
+                              passages={passages}
+                              index={find.location?.index ?? index}
+                              wordIndex={find.location?.word ?? wordIndex}
+                              findQuery={find.open ? find.query.trim() : ""}
+                              textStyle={readingType}
+                              on_ready={() => {
+                                if (!readerPrepared.current) {
+                                  readerPrepared.current = true;
+                                  setReaderReady(true);
+                                  start_reader_transition();
+                                }
+                              }}
+                              on_location={(at, word) => {
+                                if (find.open) return;
+                                engaged();
+                                setIndex(at);
+                                setWordIndex(word);
+                                if (activeId)
+                                  update_progress(
+                                    activeId,
+                                    progress_for_location(passages, at, word),
+                                    at,
+                                    word,
+                                  );
+                              }}
+                            />
+                          </View>
+                        </>
+                      )}
+                    </ThemeColors>
                   </View>
-                </View>
-                <ReaderTools
-                  listening={listening}
-                  stop={stop}
-                  find={find}
-                  voiceName={current_voice_name(voiceNames, accessibility.voiceIdentifier)}
-                  on_voice={() => setSheet("voice")}
-                />
-                <View
-                  ref={progressTarget}
-                  collapsable={false}
-                  style={[s.documentHeader, { borderBottomColor: theme.border }]}
-                >
-                  <View style={s.documentIdentity}>
-                    {activeDocument ? <DocumentCover document={activeDocument} size="sm" /> : null}
-                    <AnimatedText
-                      ref={titleNode}
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={1.2}
-                      style={[
-                        s.title,
-                        s.compactTitle,
-                        {
-                          color: theme.text,
-                          opacity: titleOpacity,
-                        },
-                      ]}
-                    >
-                      {document_heading(activeDocument, "Document reader")}
-                    </AnimatedText>
-                  </View>
-                  <View style={s.progressCopy}>
-                    <Text maxFontSizeMultiplier={1.2} style={[s.progressText, { color: theme.mutedText }]}>
-                      {Math.round(progress * 100)}% read
-                    </Text>
-                    <Text maxFontSizeMultiplier={1.2} style={[s.progressText, { color: theme.mutedText }]}>
-                      {passages_left_label(Math.max(0, passages.length - index - 1))}
-                    </Text>
-                  </View>
-                  <SeekableProgress
-                    value={progress}
-                    on_seek_start={begin_seek}
-                    on_seek={(value) => void seek_to(value)}
-                  />
-                </View>
-                {!listening ? (
-                  <View ref={documentTarget} collapsable={false} style={s.textArea}>
-                    <ReadingPages
-                      passages={passages}
-                      index={find.location?.index ?? index}
-                      wordIndex={find.location?.word ?? wordIndex}
-                      findQuery={find.open ? find.query.trim() : ""}
-                      textStyle={readingType}
-                      on_ready={() => {
-                        if (!readerPrepared.current) {
-                          readerPrepared.current = true;
-                          setReaderReady(true);
-                          start_reader_transition();
-                        }
-                      }}
-                      on_location={(at, word) => {
-                        if (find.open) return;
-                        engaged();
-                        setIndex(at);
-                        setWordIndex(word);
-                        if (activeId)
-                          update_progress(activeId, progress_for_location(passages, at, word), at, word);
-                      }}
-                    />
-                  </View>
-                ) : (
-                  <ScrollView
-                    ref={(node) => {
-                      scrollRef.current = node;
-                      documentTarget(node);
-                    }}
-                    testID="reader-scroll"
-                    style={s.textArea}
-                    contentContainerStyle={s.readingContent}
-                    scrollEventThrottle={16}
+                  <Animated.View
+                    testID="reader-dock-container"
                     onLayout={(event) => {
-                      viewportHeight.current = event.nativeEvent.layout.height;
-                      prepare_reader();
+                      const measured = Math.ceil(event.nativeEvent.layout.height);
+                      if (measured > 0 && measured !== dockHeight) setDockHeight(measured);
                     }}
-                    onScroll={track_scroll}
-                    onContentSizeChange={(_width, height) => {
-                      contentHeight.current = height;
-                    }}
-                    onScrollBeginDrag={() => {
-                      manuallyScrolling.current = true;
-                    }}
-                    onMomentumScrollBegin={() => {
-                      manuallyScrolling.current = true;
-                    }}
-                    onScrollEndDrag={() => {
-                      sync_reading_position();
-                      manuallyScrolling.current = false;
-                    }}
-                    onMomentumScrollEnd={() => {
-                      sync_reading_position();
-                      manuallyScrolling.current = false;
-                    }}
+                    style={[
+                      besidePanel && s.panelBeside,
+                      { opacity: dockOpacity, transform: [{ translateY: dockSlide }] },
+                    ]}
+                    pointerEvents={dockCovered ? "none" : "auto"}
+                    accessibilityElementsHidden={dockCovered}
+                    importantForAccessibility={dockCovered ? "no-hide-descendants" : "auto"}
                   >
-                    <View testID="reader-document" style={s.passages}>
-                      {passages.map((passage, passageIndex) => {
-                        const current = passageIndex === index;
-                        const tokens = current && listening ? passage_tokens(passage) : [];
-                        return (
-                          <Text
-                            phoneFont
-                            key={passageIndex}
-                            onLayout={(event) => measure_sentence(passageIndex, event)}
-                            {...(current &&
-                              listening && {
-                                accessibilityActions: [
-                                  { name: "fix_pronunciation", label: "Fix how the current word is said" },
-                                ],
-                                onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
-                                  if (event.nativeEvent.actionName === "fix_pronunciation")
-                                    pronunciationEditor.open(
-                                      tokens.find((token) => token.word === wordIndex)?.text,
-                                    );
-                                },
-                              })}
-                            style={[
-                              s.sentence,
-                              readingType,
-                              { color: theme.text },
-                              // Highlighting follows narration, so Read mode keeps the page plain.
-                              listening &&
-                                current &&
-                                sentenceHighlight && { backgroundColor: theme.sentenceHighlight },
-                            ]}
-                          >
-                            {find.open ? (
-                              <FindHighlight text={passage} query={find.query.trim()} />
-                            ) : current && listening ? (
-                              tokens.map((token, tokenIndex) => {
-                                if (token.word === null) return token.text;
-                                const active = token.word === wordIndex;
-                                return (
-                                  <Text
-                                    key={tokenIndex}
-                                    onLongPress={() => pronunciationEditor.open(token.text)}
-                                    style={
-                                      active && wordHighlight
-                                        ? {
-                                            // The spoken word: its own highlight on top of the sentence's,
-                                            // bold, and larger (the line height stays the same).
-                                            backgroundColor: theme.wordHighlight,
-                                            color: theme.text,
-                                            ...(accessibility.wordEmphasis && {
-                                              fontWeight: "900",
-                                              fontSize: spoken_word_size(readingType.fontSize as number),
-                                            }),
-                                          }
-                                        : undefined
-                                    }
-                                  >
-                                    {token.text}
-                                  </Text>
-                                );
-                              })
-                            ) : (
-                              passage
-                            )}
-                          </Text>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                )}
-                <Animated.View
-                  testID="reader-dock-container"
-                  onLayout={(event) => {
-                    const measured = Math.ceil(event.nativeEvent.layout.height);
-                    if (measured > 0 && measured !== dockHeight) setDockHeight(measured);
-                  }}
-                  style={{ opacity: dockOpacity, transform: [{ translateY: dockSlide }] }}
-                  pointerEvents={dockCovered ? "none" : "auto"}
-                  accessibilityElementsHidden={dockCovered}
-                  importantForAccessibility={dockCovered ? "no-hide-descendants" : "auto"}
-                >
-                  <View style={[s.dock, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-                    <ModeMotion key={listening ? "listen" : "read"} listening={listening}>
-                      <View style={s.compactDockActions}>
-                        <Pressable
-                          ref={askTarget}
-                          accessibilityRole="button"
-                          accessibilityLabel="Ask Votic about this page"
-                          onPress={open_ask_votic}
-                          style={({ pressed }) => [
-                            s.readingAsk,
-                            { backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
-                          ]}
-                        >
-                          <VoticLogo compact markOnly progress={progress} />
-                          <Text numberOfLines={1} style={[s.readingAskText, { color: theme.text }]}>
-                            Ask Votic
-                          </Text>
-                        </Pressable>
-                        {listening && !listenExpanded ? (
-                          <Pressable
-                            ref={playTarget}
-                            accessibilityRole="button"
-                            accessibilityLabel={playing ? "Pause" : "Play"}
-                            onPress={toggle}
-                            style={({ pressed }) => [
-                              s.compactPlay,
-                              { backgroundColor: theme.playButton },
-                              !accessibility.reduceMotion && { transform: [{ scale: pressed ? 0.95 : 1 }] },
-                            ]}
-                          >
-                            <PlaybackMorph playing={playing} size={20} color={theme.playIcon} />
-                          </Pressable>
-                        ) : null}
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            listening
-                              ? listenExpanded
-                                ? "Collapse listening controls"
-                                : "Expand listening controls"
-                              : listenExpanded
-                                ? "Hide reading tools"
-                                : "Show reading tools"
-                          }
-                          ref={moreTarget}
-                          accessibilityState={{ expanded: listenExpanded }}
-                          onPress={() => {
-                            if (!listenExpanded) walkthrough.pressed("reader.more");
-                            setListenExpanded((expanded) => !expanded);
-                          }}
-                          style={({ pressed }) => [s.expandButton, { opacity: pressed ? 0.62 : 1 }]}
-                        >
-                          <Text style={[s.expandLabel, { color: theme.mutedText }]}>
-                            {listenExpanded ? "Less" : "More"}
-                          </Text>
-                          <Ionicons
-                            name={listenExpanded ? "chevron-down" : "chevron-up"}
-                            size={18}
-                            color={theme.mutedText}
-                          />
-                        </Pressable>
-                      </View>
-                      {listening && listenExpanded ? (
-                        <View style={[s.controls, s.compactControls]}>
-                          <Pressable
-                            disabled={index === 0}
-                            accessibilityRole="button"
-                            accessibilityLabel="Previous passage"
-                            onPress={() => jump(-1)}
-                            style={({ pressed }) => [
-                              s.control,
-                              { opacity: index === 0 ? 0.3 : pressed ? 0.55 : 1 },
-                            ]}
-                          >
-                            <Ionicons
-                              name="play-skip-back"
-                              size={25}
-                              color={index === 0 ? theme.mutedText : theme.text}
-                            />
-                          </Pressable>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={playing ? "Pause" : "Play"}
-                            onPress={toggle}
-                            style={({ pressed }) => [
-                              s.play,
-                              { backgroundColor: theme.playButton },
-                              !accessibility.reduceMotion && { transform: [{ scale: pressed ? 0.96 : 1 }] },
-                            ]}
-                          >
-                            <PlaybackMorph playing={playing} size={30} color={theme.playIcon} />
-                          </Pressable>
-                          <Pressable
-                            disabled={!passages.length}
-                            accessibilityRole="button"
-                            accessibilityLabel={
-                              index >= passages.length - 1 ? "Finish document" : "Next passage"
-                            }
-                            onPress={() => (index >= passages.length - 1 ? finish_document() : jump(1))}
-                            style={({ pressed }) => [
-                              s.control,
-                              { opacity: !passages.length ? 0.3 : pressed ? 0.55 : 1 },
-                            ]}
-                          >
-                            <Ionicons
-                              name={index >= passages.length - 1 ? "checkmark" : "play-skip-forward"}
-                              size={index >= passages.length - 1 ? 29 : 25}
-                              color={theme.text}
-                            />
-                          </Pressable>
-                        </View>
-                      ) : null}
-                      {listening && listenExpanded ? (
-                        <View style={s.playbackMeta}>
-                          <Text maxFontSizeMultiplier={1.15} style={[s.timeText, { color: theme.mutedText }]}>
-                            {clock_label(elapsedSeconds)} / {clock_label(totalSeconds)}
-                          </Text>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Voice: ${current_voice_name(voiceNames, accessibility.voiceIdentifier)}. Change voice`}
-                            onPress={() => setSheet("voice")}
-                            style={s.rateButton}
-                          >
-                            <Ionicons name="person-circle-outline" size={15} color={theme.mutedText} />
-                            <Text
-                              maxFontSizeMultiplier={1.15}
-                              numberOfLines={1}
-                              style={[s.rateText, { color: theme.mutedText }]}
-                            >
-                              {current_voice_name(voiceNames, accessibility.voiceIdentifier)}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Playback speed ${format_playback_rate(rate)}`}
-                            onPress={() => setSheet("listen")}
-                            style={s.rateButton}
-                          >
-                            <Text
-                              maxFontSizeMultiplier={1.15}
-                              style={[s.rateText, { color: theme.mutedText }]}
-                            >
-                              {format_playback_rate(rate)}
-                            </Text>
-                            <Ionicons name="speedometer-outline" size={15} color={theme.mutedText} />
-                          </Pressable>
-                        </View>
-                      ) : null}
-                    </ModeMotion>
-                    {/* Progress lives once, under the document title. */}
-                    {listenExpanded ? (
-                      <View
-                        ref={toolsTarget}
-                        collapsable={false}
-                        style={[s.toolRow, { borderTopColor: theme.border }]}
-                      >
-                        <ToolButton
-                          icon="text-outline"
-                          label="Text"
-                          active={sheet === "text"}
-                          on_press={() => setSheet("text")}
-                        />
-                        <ToolButton
-                          icon="color-palette-outline"
-                          label="Color"
-                          active={sheet === "color"}
-                          on_press={() => setSheet("color")}
-                        />
-                        {listening ? (
-                          <ToolButton
-                            icon="headset-outline"
-                            label="Listen"
-                            active={sheet === "listen" || playing}
-                            on_press={() => setSheet("listen")}
-                          />
-                        ) : null}
-                        <ToolButton
-                          icon={savedPassage ? "bookmark" : "bookmark-outline"}
-                          label="Bookmark"
-                          active={saveOpen}
-                          on_press={open_save_passage}
-                        />
-                        {listening ? (
-                          // Reading focus only adjusts the spoken-text highlight, so it belongs to Listen mode.
-                          <ToolButton
-                            icon="ellipsis-horizontal"
-                            label="More"
-                            active={sheet === "focus"}
-                            on_press={() => setSheet("focus")}
-                          />
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </View>
-                </Animated.View>
+                    <ThemeColors colors={panelColors}>
+                      <ReaderPanel
+                        narration={
+                          listening
+                            ? {
+                                playing,
+                                on_toggle: toggle,
+                                atStart: index === 0,
+                                atEnd: index >= passages.length - 1,
+                                empty: !passages.length,
+                                on_previous: () => void jump_to(index - 1),
+                                on_next: () =>
+                                  index >= passages.length - 1 ? finish_document() : void jump_to(index + 1),
+                                elapsedSeconds,
+                                totalSeconds,
+                                passagesLeft,
+                                rate,
+                                voiceName: current_voice_name(voiceNames, accessibility.voiceIdentifier),
+                                on_seek_start: begin_seek,
+                                on_seek: (value) => void seek_to(value),
+                                on_pronounce: () =>
+                                  pronunciationEditor.open(
+                                    word_matches(passages[index] || "")[wordIndex]?.[0],
+                                  ),
+                              }
+                            : null
+                        }
+                        progress={progress}
+                        maxHeight={panelMaxHeight}
+                        expanded={listenExpanded}
+                        on_expanded={setListenExpanded}
+                        sheet={sheet}
+                        on_sheet={setSheet}
+                        saving={saveOpen}
+                        saved={Boolean(savedPassage)}
+                        on_bookmark={open_save_passage}
+                        on_ask={open_ask_votic}
+                      />
+                    </ThemeColors>
+                  </Animated.View>
+                </View>
                 {askOpen ? (
                   <Animated.View
                     accessibilityLabel="Ask Votic conversation"
@@ -2068,11 +1731,13 @@ function ReaderContent() {
           </SafeAreaView>
         </Animated.View>
       </Animated.View>
-      <ReaderTitleBridge
-        rootNode={readerRoot}
-        titleNode={titleNode}
-        title={document_heading(activeDocument, "Document reader")}
-      />
+      <ThemeColors colors={headerColors}>
+        <ReaderTitleBridge
+          rootNode={readerRoot}
+          titleNode={titleNode}
+          title={document_heading(activeDocument, "Document reader")}
+        />
+      </ThemeColors>
       <MotionFeedbackNotice bottom={dockHeight + 20} />
       <WalkthroughOverlay host="reader" />
     </View>
@@ -2121,32 +1786,17 @@ function ConversationSummaryCard({
 const s = StyleSheet.create({
   safe: { flex: 1 },
   content: { flex: 1, paddingHorizontal: spacing.lg, width: "100%", maxWidth: 840, alignSelf: "center" },
-  topBar: { minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerActions: { flexDirection: "row" },
-  documentHeader: {
-    gap: spacing.sm,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  documentIdentity: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  title: { ...typography.screenTitle, fontSize: 25 },
-  compactTitle: { fontSize: 19, lineHeight: 26, flex: 1 },
-  progressCopy: { flexDirection: "row", justifyContent: "space-between" },
-  progressText: { fontSize: 12, fontWeight: "600" },
-  textArea: { flex: 1 },
-  readingContent: { paddingBottom: READING_BOTTOM_PADDING },
-  passages: { paddingTop: spacing.sm },
-  sentence: { marginBottom: spacing.sm, paddingHorizontal: 2, borderRadius: 4 },
-  readingAsk: {
-    minHeight: 44,
-    borderRadius: 999,
-    paddingHorizontal: spacing.sm,
+  beside: { flexDirection: "row", gap: spacing.xl },
+  panelBeside: { width: 330, justifyContent: "center" },
+  progressCopy: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    columnGap: spacing.md,
+    marginTop: spacing.sm,
   },
-  readingAskText: { ...typography.control, fontSize: 12 },
+  progressText: { fontSize: 14, fontWeight: "600" },
+  textArea: { flex: 1 },
   // Occupies the dock's footprint until there is conversation content, then grows into a bounded tray.
   askPanel: {
     position: "absolute",
@@ -2188,7 +1838,6 @@ const s = StyleSheet.create({
   askAnswerSource: { fontSize: 11 },
   // With the response's own spacing.xs gap, keeps the chip spacing.sm above the answer as before.
   askAnswerSourceInResponse: { marginBottom: spacing.xs },
-  askThinking: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   askError: {
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
@@ -2229,78 +1878,6 @@ const s = StyleSheet.create({
     fontSize: 14,
   },
   askComposerTall: { borderRadius: 24, alignItems: "flex-end", paddingVertical: 2 },
-  dock: {
-    borderWidth: 1,
-    borderRadius: radii.sheet,
-    overflow: "hidden",
-    marginBottom: spacing.sm,
-    paddingTop: spacing.xs,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  compactDockActions: {
-    minHeight: 52,
-    paddingHorizontal: spacing.xs,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  compactPlay: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    marginHorizontal: spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  expandButton: {
-    minHeight: 44,
-    paddingHorizontal: spacing.xs,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-  },
-  nowListeningHeader: {
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  compactListeningHeader: { minHeight: 40 },
-  nowListeningCopy: { flex: 1 },
-  nowListeningLabel: { fontSize: 13, fontWeight: "800" },
-  nowListeningTitle: { fontSize: 12, marginTop: 1 },
-  expandLabel: { fontSize: 11, fontWeight: "700" },
-  controls: {
-    height: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xl,
-  },
-  compactControls: { height: 50 },
-  control: {
-    width: controlSizes.minimumTouch,
-    height: controlSizes.minimumTouch,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  play: { width: 48, height: 48, borderRadius: 24, justifyContent: "center", alignItems: "center" },
-  playbackMeta: {
-    paddingHorizontal: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 0,
-  },
-  timeText: { fontSize: 11, fontWeight: "600" },
-  rateButton: { minHeight: 28, flexDirection: "row", alignItems: "center", gap: 4 },
-  rateText: { fontSize: 11, fontWeight: "700" },
-  toolRow: { borderTopWidth: 1, flexDirection: "row", padding: 2 },
 });
 
 function useAskVoicePresentation() {

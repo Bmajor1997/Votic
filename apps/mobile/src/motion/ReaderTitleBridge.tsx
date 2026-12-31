@@ -3,6 +3,7 @@ import { Animated, View } from "react-native";
 import { Text, TextNode } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { DocumentSourceRect, useDocumentTransition } from "../navigation/DocumentTransitionProvider";
+import { readerTitle } from "../reader/components/ReaderHeader";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
 /** An unscaled title travels independently above the expanding reader surface. */
@@ -64,9 +65,9 @@ export function ReaderTitleBridge({
       }}
     >
       <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.2}
-        style={{ color: theme.text, fontSize: 19, lineHeight: 24, fontWeight: "800" }}
+        numberOfLines={readerTitle.numberOfLines}
+        maxFontSizeMultiplier={readerTitle.maxFontSizeMultiplier}
+        style={[readerTitle.style, { color: theme.text }]}
       >
         {title}
       </Text>

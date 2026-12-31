@@ -53,12 +53,10 @@ export function Setting({ label, children }: { label: string; children: ReactNod
 /** A progress bar that can be dragged or tapped, and adjusted with screen-reader actions. */
 export function SeekableProgress({
   value,
-  compact = false,
   on_seek_start,
   on_seek,
 }: {
   value: number;
-  compact?: boolean;
   on_seek_start: () => void;
   on_seek: (value: number) => void;
 }) {
@@ -115,12 +113,22 @@ export function SeekableProgress({
       onResponderRelease={finish}
       onResponderTerminate={finish}
       onResponderTerminationRequest={() => false}
-      style={[s.seekTarget, compact && s.seekTargetCompact]}
+      style={s.seekTarget}
     >
-      <View style={[compact ? s.dockTrack : s.track, { backgroundColor: theme.border }]}>
-        <View style={[s.fill, { backgroundColor: theme.accent, width: `${shown * 100}%` as `${number}%` }]} />
+      {/* Touches land on the target itself, so a place on the bar is measured from its own left edge. */}
+      <View pointerEvents="none" style={[s.track, { backgroundColor: theme.controlBorder }]}>
         <View
-          style={[s.seekThumb, { backgroundColor: theme.accent, left: `${shown * 100}%` as `${number}%` }]}
+          style={[s.fill, { backgroundColor: theme.accentText, width: `${shown * 100}%` as `${number}%` }]}
+        />
+        <View
+          style={[
+            s.seekThumb,
+            {
+              backgroundColor: theme.accentText,
+              borderColor: theme.background,
+              left: `${shown * 100}%` as `${number}%`,
+            },
+          ]}
         />
       </View>
     </View>
@@ -212,16 +220,8 @@ export function ToolButton({
         { backgroundColor: active ? theme.sentenceHighlight : "transparent", opacity: pressed ? 0.65 : 1 },
       ]}
     >
-      <Ionicons name={icon} size={19} color={active ? theme.accentText : theme.text} />
-      <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.72}
-        style={[s.toolLabel, { color: active ? theme.accentText : theme.text }]}
-      >
-        {label}
-      </Text>
+      <Ionicons name={icon} size={22} color={active ? theme.accentText : theme.text} />
+      <Text style={[s.toolLabel, { color: active ? theme.accentText : theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -230,7 +230,7 @@ const s = StyleSheet.create({
   setting: { gap: spacing.sm },
   choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   choice: {
-    minHeight: 44,
+    minHeight: 48,
     borderWidth: 1,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
@@ -239,12 +239,18 @@ const s = StyleSheet.create({
     flexGrow: 1,
   },
   choiceText: { ...typography.control },
-  seekTarget: { minHeight: 36, justifyContent: "center" },
-  seekTargetCompact: { minHeight: 28, marginHorizontal: spacing.md, marginBottom: 0 },
-  track: { height: 4, borderRadius: 2, overflow: "hidden" },
-  dockTrack: { height: 4, borderRadius: 2, overflow: "hidden" },
-  fill: { height: "100%" },
-  seekThumb: { position: "absolute", top: -3, width: 10, height: 10, borderRadius: 5, marginLeft: -5 },
+  seekTarget: { minHeight: 48, justifyContent: "center", marginHorizontal: spacing.sm },
+  track: { height: 8, borderRadius: 4 },
+  fill: { height: "100%", borderRadius: 4 },
+  seekThumb: {
+    position: "absolute",
+    top: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    marginLeft: -10,
+  },
   voiceChoice: {
     width: "100%",
     minHeight: 54,
@@ -266,14 +272,16 @@ const s = StyleSheet.create({
   voiceCopy: { flex: 1, gap: 2 },
   voiceDetail: { fontSize: 13, lineHeight: 18 },
   voiceName: { ...typography.control, fontSize: 15 },
+  // The row wraps at a large text size, so no label is cut.
   tool: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 48,
+    flexGrow: 1,
+    minWidth: 60,
+    minHeight: 52,
+    paddingHorizontal: 2,
     borderRadius: radii.md,
     alignItems: "center",
     justifyContent: "center",
-    gap: 1,
+    gap: 2,
   },
-  toolLabel: { fontSize: 10, fontWeight: "700", maxWidth: "100%" },
+  toolLabel: { fontSize: 12, fontWeight: "700" },
 });

@@ -58,3 +58,10 @@ beforeEach(async () => {
   fakeAuth.reset();
   fakeSubscriptions.reset();
 });
+
+// The status bar's component clears its last timer by number, and Jest starts the numbers again for every test, so it
+// would cancel a timer of the next one. It draws nothing, so tests that need it read its props here instead.
+jest.mock("react-native/Libraries/Components/StatusBar/StatusBar", () => ({
+  __esModule: true,
+  default: Object.assign(() => null, { setBarStyle: () => {}, setHidden: () => {}, currentHeight: 0 }),
+}));

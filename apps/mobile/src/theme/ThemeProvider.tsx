@@ -2,7 +2,9 @@ import { track_settings_save } from "../storage/settingsSaves";
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from "react";
 import { useColorScheme } from "react-native";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
+import { mix } from "../design/colorMix";
 import { load_theme_preferences, save_theme_preferences } from "../preferences/preferenceStorage";
+export { mix };
 export type AccentName = "blue" | "purple" | "pink" | "orange" | "green" | "graphite";
 export type AppearanceMode = "light" | "dark" | "system";
 export type ReaderAppearanceMode = "light" | "dark" | "sepia";
@@ -47,17 +49,6 @@ function shade(hex: string, amount: number) {
 function tint(hex: string, amount: number) {
   const channel = (start: number) =>
     Math.round(parseInt(hex.slice(start, start + 2), 16) * (1 - amount) + 255 * amount)
-      .toString(16)
-      .padStart(2, "0");
-  return `#${channel(1)}${channel(3)}${channel(5)}`;
-}
-/** Blends two #RRGGBB colors: `amount` 0 is all `a`, 1 is all `b`. */
-export function mix(a: string, b: string, amount: number) {
-  const channel = (start: number) =>
-    Math.round(
-      parseInt(a.slice(start, start + 2), 16) * (1 - amount) +
-        parseInt(b.slice(start, start + 2), 16) * amount,
-    )
       .toString(16)
       .padStart(2, "0");
   return `#${channel(1)}${channel(3)}${channel(5)}`;
@@ -322,6 +313,18 @@ export function useVoticTheme() {
   const c = useContext(C);
   if (!c) throw new Error("useVoticTheme must be used inside ThemeProvider");
   return c;
+}
+
+type ThemeOverrides = Partial<Record<keyof ReturnType<typeof make_theme>, string | boolean>>;
+
+/** Gives one part of a screen some colors of its own, such as a page in its document's color. Null changes nothing. */
+export function ThemeColors({ colors, children }: PropsWithChildren<{ colors: ThemeOverrides | null }>) {
+  const parent = useVoticTheme();
+  const value = useMemo(
+    () => (colors ? { ...parent, theme: { ...parent.theme, ...colors } } : parent),
+    [parent, colors],
+  );
+  return <C.Provider value={value}>{children}</C.Provider>;
 }
 
 /** Scope the document palette and its controls to the Reader route. */
