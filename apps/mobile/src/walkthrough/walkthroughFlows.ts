@@ -56,7 +56,6 @@ export type TargetId =
   | "reader.close"
   | "reader.bookmark"
   | "reader.askComposer"
-  | "reader.answerSource"
   | "settings.preferences"
   | "settings.help";
 
@@ -452,14 +451,9 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
     id: "reader.answer",
     kind: "tip",
     host: "reader",
-    steps: [
-      {
-        target: "reader.answerSource",
-        title: "Where this answer came from",
-        message:
-          "Tap here to jump to the passage Votic used. Under the answer, the speaker reads it aloud and the bookmark saves it to Notes.",
-      },
-    ],
+    // Shown as a note inside the conversation (AnswerTip), never as a card over it. It is listed here so that it
+    // is remembered, and replayed from Help, like every other tip.
+    steps: [],
   },
 };
 

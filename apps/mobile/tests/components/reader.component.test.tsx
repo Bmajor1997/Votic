@@ -9,6 +9,7 @@ import { ONBOARDING_KEY } from "../../src/onboarding/OnboardingProvider";
 import { ask_votic } from "../../src/api/voticApi";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { router, searchParams } from "../mocks/expoRouter";
+import { RetryableError } from "../../src/api/retryableError";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
 jest.mock("expo-crypto", () => ({
@@ -627,7 +628,7 @@ describe("Reader", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why does focus help?");
     await fireEvent(screen.getByLabelText("Ask Votic a question"), "submitEditing");
-    const retry = await screen.findByRole("button", { name: "Retry question" });
+    const retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.getByText("Votic could not reach its server.")).toBeTruthy();
     askVoticMock.mockResolvedValue({
       answer: "It saves time.",
@@ -642,7 +643,7 @@ describe("Reader", () => {
     const [first, second] = askVoticMock.mock.calls;
     expect(second).toEqual(first);
     expect(screen.getAllByText("Why does focus help?")).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Retry question" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("shows a limit notice as a notice, not as an answer from the document", async () => {
@@ -712,6 +713,7 @@ describe("Reader", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
     await waitFor(() => expect(screen.getByText(LIMIT)).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByLabelText("Conversation notes preview")).toBeNull();
     // All ten messages were sent, not just the last six.
     const transcript = askVoticMock.mock.calls.at(-1)?.[1]?.sections[0].text;
@@ -719,6 +721,61 @@ describe("Reader", () => {
       expect(transcript).toContain(`You: Question ${turn}?`);
       expect(transcript).toContain(`Votic: Answer ${turn}.`);
     }
+  });
+
+  it("sends a summary that got lost again as the same request", async () => {
+    await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    const reply = { mode: "document-ai", sectionIndex: null, sectionTitle: null };
+    askVoticMock.mockResolvedValueOnce({ ...reply, answer: "First answer." });
+    await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why focus?");
+    await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+    await screen.findByText("First answer.");
+    askVoticMock.mockRejectedValueOnce(new RetryableError("Votic could not connect."));
+    await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+    await screen.findByText("Votic could not connect.");
+    askVoticMock.mockResolvedValueOnce({ ...reply, answer: "The short version." });
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("The short version.");
+    const [failed, retried] = askVoticMock.mock.calls.slice(-2);
+    expect(retried).toEqual(failed);
+    expect(retried?.[5]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("offers a second conversation summary to someone who scrolled up while it was being written", async () => {
+    await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    const reply = { mode: "document-ai", sectionIndex: null, sectionTitle: null };
+    const ask = async (question: string, answer: string) => {
+      askVoticMock.mockResolvedValueOnce({ ...reply, answer });
+      await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), question);
+      await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+      await screen.findByText(answer);
+    };
+    const summarize = async () => {
+      await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+      await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+    };
+    await ask("Why focus?", "First answer.");
+    askVoticMock.mockResolvedValueOnce({ ...reply, answer: "The first summary." });
+    await summarize();
+    await screen.findByText("The first summary.");
+    await ask("Why rest?", "Second answer.");
+
+    let finish!: (value: Awaited<ReturnType<typeof ask_votic>>) => void;
+    askVoticMock.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await summarize();
+    await fireEvent(screen.getByTestId("latest-turn"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 1400, width: 360, height: 300 } },
+    });
+    const conversation = screen.getByTestId("ask-conversation");
+    const position = { contentOffset: { x: 0, y: 300 }, layoutMeasurement: { width: 360, height: 300 } };
+    await fireEvent(conversation, "scrollBeginDrag", { nativeEvent: position });
+    await fireEvent.scroll(conversation, { nativeEvent: position });
+    expect(screen.queryByRole("button", { name: "New answer" })).toBeNull();
+    await act(async () => finish({ ...reply, answer: "The second summary." }));
+    expect(screen.getByRole("button", { name: "New answer" })).toBeTruthy();
   });
 
   it("closes Ask Votic at once with Reduce Motion and returns to the Reader where it was", async () => {
@@ -835,6 +892,33 @@ describe("Reader", () => {
         expect(screen.queryByRole("button", { name: "Show full response" })).toBeNull();
       },
     );
+
+    it("keeps a later answer as it was when the conversation is summarized a second time", async () => {
+      await open_ask_with_answer();
+      const summarize = async (text: string) => {
+        askVoticMock.mockResolvedValueOnce({
+          answer: text,
+          mode: "document-ai",
+          sectionIndex: 0,
+          sectionTitle: null,
+        });
+        await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+        await screen.findByText(text);
+      };
+      await act(async () => jest.advanceTimersByTime(16000));
+      await summarize("The first summary.");
+      await act(async () => jest.advanceTimersByTime(16000));
+      await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "And rest?");
+      await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+      await waitFor(() => expect(screen.getAllByText(answer)).toHaveLength(2));
+      await act(async () => jest.advanceTimersByTime(16000));
+      expect(screen.queryByRole("button", { name: "Show full response" })).toBeNull();
+      await summarize("The second summary.");
+      expect(screen.queryByText("The first summary.")).toBeNull();
+      // Only the new summary is writing. The answer it moved past did not start over.
+      expect(screen.getAllByRole("button", { name: "Show full response" })).toHaveLength(1);
+    });
 
     /** Ask Votic is fully closed and the Reader is back where it was, with nothing spoken or stopped. */
     function expect_reader_restored() {
@@ -1014,7 +1098,7 @@ it("reads an Ask answer and ignores late callbacks after the panel closes", asyn
   await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Why focus?");
   await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
   const before = speak.mock.calls.length;
-  await fireEvent.press(screen.getByRole("button", { name: "Read answer aloud" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Listen to answer" }));
   expect(speak.mock.calls.length).toBeGreaterThan(before);
   expect(last_speech().text).toBe("Focus supports learning.");
   const options = last_speech().options;

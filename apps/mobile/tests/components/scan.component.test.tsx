@@ -96,7 +96,12 @@ it("waits for camera readiness and reviews/corrects OCR before opening its saved
   expect(mockTakePhoto).toHaveBeenCalled();
   await fireEvent.press(screen.getByRole("button", { name: "Finish scan" }));
   expect(mockReadPhoto).toHaveBeenCalled();
-  expect(scan_document_image).toHaveBeenCalledWith("scan-page-1.jpg", photoBytes, expect.any(AbortSignal));
+  expect(scan_document_image).toHaveBeenCalledWith(
+    "scan-page-1.jpg",
+    photoBytes,
+    expect.any(AbortSignal),
+    expect.stringMatching(/^[\w.-]{16,80}$/),
+  );
   expect(router.replace).not.toHaveBeenCalled();
   expect(await screen.findByRole("header", { name: "Review recognized text" })).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("Recognized text, page 1"), "Corrected recognized page.");

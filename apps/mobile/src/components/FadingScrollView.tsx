@@ -43,7 +43,7 @@ type Props = Omit<ComponentProps<typeof Animated.ScrollView>, "onScroll" | "scro
   /** The color content fades into; the screen's background by default. */
   fadeColor?: string;
   /** Called with the scroll position as it changes. */
-  on_offset?: (y: number) => void;
+  on_offset?: (y: number, viewport: number) => void;
 };
 
 /**
@@ -91,8 +91,9 @@ export const FadingScrollView = forwardRef<ScrollView, Props>(function FadingScr
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
           listener: on_offset
-            ? (event: { nativeEvent: { contentOffset: { y: number } } }) =>
-                on_offset(event.nativeEvent.contentOffset.y)
+            ? (event: {
+                nativeEvent: { contentOffset: { y: number }; layoutMeasurement: { height: number } };
+              }) => on_offset(event.nativeEvent.contentOffset.y, event.nativeEvent.layoutMeasurement.height)
             : undefined,
         })}
       >

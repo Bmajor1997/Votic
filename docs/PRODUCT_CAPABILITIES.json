@@ -116,11 +116,30 @@
           "server"
         ],
         "method": "contract"
+      },
+      {
+        "id": "VOTIC-IMPORT-001-A3",
+        "text": "A file that failed through a fault of the service can be sent again without choosing it twice",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-IMPORT-001-A4",
+        "text": "A photo or scanned PDF sent again after its text got lost costs credits and Free scan pages once",
+        "covers": [
+          "server",
+          "recovery"
+        ],
+        "method": "contract"
       }
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
-      "app_parts/document_file_tools.js"
+      "app_parts/document_file_tools.js",
+      "apps/mobile/src/documents/useDocumentImport.ts"
     ],
     "verification": [
       {
@@ -161,6 +180,23 @@
         "runner": "device",
         "criteria": [
           "VOTIC-IMPORT-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/documentImport.component.test.tsx",
+        "case": "is sent again without choosing it twice when the fault was Votic's",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-IMPORT-001-A3",
+          "VOTIC-IMPORT-001-A4"
+        ]
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "sending the same photo or scanned PDF again after its text got lost is not charged twice",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-IMPORT-001-A4"
         ]
       }
     ],
@@ -576,12 +612,50 @@
           "integration"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A5",
+        "text": "A conversation holds still while an answer arrives, and a new answer never pulls someone away from an earlier one",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A6",
+        "text": "Questions and answers follow the reading text size",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A7",
+        "text": "An answer can be reported after saying what is shared, and a report that failed keeps its note",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-ASK-001-A8",
+        "text": "A conversation summary that got lost is sent again as the same request, and one that can't succeed isn't offered again",
+        "covers": [
+          "screen",
+          "recovery"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/app/assistant.tsx",
       "app_parts/ai_usage.js",
-      "votic_server.js"
+      "votic_server.js",
+      "apps/mobile/src/ask/useConversationScroll.ts",
+      "apps/mobile/src/ask/ReportAnswerButton.tsx"
     ],
     "verification": [
       {
@@ -632,6 +706,158 @@
           "VOTIC-ASK-001-A1",
           "VOTIC-ASK-001-A3",
           "VOTIC-ASK-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "holds still while an answer grows, with its question at the top",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "moves a new question to the top once, with room below it for a short answer",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "leaves someone who is reading an earlier answer where they are, and offers the new one",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "shows questions and answers at the size chosen for reading",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A6"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reportAnswer.component.test.tsx",
+        "case": "says what is shared before sending, then sends only the selected answer and note",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A7"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reportAnswer.component.test.tsx",
+        "case": "can close without sending and retry an unsuccessful report inside the app",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A7"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "offers Try again when the AI service failed, and asks the very same question again",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "summarizes again after a failed summary, instead of asking the last question again",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/askVotic.component.test.tsx",
+        "case": "doesn't offer to summarize again when it would only fail the same way",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "sends a summary that got lost again as the same request",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "keeps the question at the top when the keyboard closes after it was sent",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "doesn't pull back someone who scrolled up before the keyboard closed",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "counts scrolling by a screen reader, which reports no drag, as reading an earlier answer",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "brings a new question into view after a failed summary, even for someone who had scrolled up",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/conversationScroll.component.test.tsx",
+        "case": "follows the latest question when something above it goes away, unless the person scrolled",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "offers a second conversation summary to someone who scrolled up while it was being written",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "keeps a later answer as it was when the conversation is summarized a second time",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/voticApi.test.ts",
+        "case": "tells a refusal that may pass from one that will not",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
+        ]
+      },
+      {
+        "path": "code_checks/ai_usage_api.test.js",
+        "case": "a retry sent while the first request is still being answered says so, and is charged once",
+        "runner": "node",
+        "criteria": [
+          "VOTIC-ASK-001-A8"
         ]
       }
     ],

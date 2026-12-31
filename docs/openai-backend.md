@@ -30,7 +30,7 @@ Responses Write is needed for text/image calls. The initial model is `gpt-6-luna
 - Catch Me Up already passes progress-bounded excerpts to Ask Votic. It now labels those calls `catch-me-up` for accounting.
 - Check My Understanding builds questions and self-check feedback locally. It does not make paid model calls.
 - Smart Cleanup is local PDF/Word/webpage cleanup, with webpage SSRF protections. It does not make paid model calls.
-- AI document review (`/api/review`) and camera OCR (`/api/scan`) share the new accounting gateway. Local review fallback remains available.
+- AI document review (`/api/review`) and camera OCR (`/api/scan`) share the new accounting gateway. Local review fallback remains available. The app sends `X-Votic-Request-Id` with a photo or document. The same reference with the same bytes is a retry: it costs credits and Free scan pages once, like a repeated `requestId` on `/api/help`. Older apps send none and are charged per result.
 - UI, Firebase sign-in, onboarding, RevenueCat paywall and device speech remain in their existing flows. Allowances are backend configuration; they are not inferred from unverified mobile paywall state or RevenueCat entitlement claims.
 
 ## Limits and ledger
@@ -65,9 +65,9 @@ PDF extraction checks each page for scanned content: a page with nearly no selec
 
 ## Private AI answer reports
 
-Ask Votic answers, Catch Me Up and conversation summaries have an in-app **Report** action. Users select a reason and explicitly consent to send up to 8,000 characters of the selected answer. Reports include the verified account identifier; no question, conversation history or document attachment is sent. An answer can itself quote document content. `POST /api/report-answer` requires sign-in, validates an exact schema, and is rate limited independently of paid AI. Reporting does not require Premium and does not call an AI provider.
+Ask Votic answers, Catch Me Up and conversation summaries have an in-app **Report** action. A flag at the end of each answer opens a short sheet with an optional note and one switch, "This answer could be unsafe". The sheet says what is shared above its Send button, and sending is the consent, so there is no separate checkbox. Up to 8,000 characters of the selected answer are sent. Reports include the verified account identifier; no question, conversation history or document attachment is sent. An answer can itself quote document content. `POST /api/report-answer` requires sign-in, validates an exact schema, and is rate limited independently of paid AI. Reporting does not require Premium and does not call an AI provider.
 
-Reports from current apps go to the private feedback dashboard (`/admin/feedback`) as "AI content report" items. Unsafe and offensive ones lead the list until they are resolved. Review them there and mark each one Resolved. The dashboard also turns AI off and on.
+Reports from current apps go to the private feedback dashboard (`/admin/feedback`) as "AI content report" items. Unsafe and offensive ones lead the list until they are resolved. The switch files a report as "Unsafe advice" (`harmful`), and without it as "Something else" (`other`); older apps also send `offensive` and `inaccurate`. Review them there and mark each one Resolved. The dashboard also turns AI off and on.
 
 Reports from older apps, which send no request reference, stay in the `ai_reports` table and are reviewed with the commands below. `security/ops-check.js` counts both kinds: it alerts at 100 open reports, when one has been open more than seven days, and when storage is 80% full. Both kinds are deleted after 30 days, reviewed or not.
 

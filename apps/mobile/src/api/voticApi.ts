@@ -1,3 +1,4 @@
+import { RetryableError } from "./retryableError";
 import { AI_CONTENT_PATHS, AI_CONSENT_VERSION, require_ai_consent } from "./aiConsent";
 import { allowance_notifier } from "../subscription/allowanceNotice";
 import { AI_USAGE_PATHS, AiUsage, notify_ai_usage_changed, parse_ai_usage } from "../subscription/aiUsage";
@@ -81,7 +82,7 @@ async function api_fetch(
     if (response.status === 403 && result.code === "ACCOUNT_DELETED") notify_deletion();
     if (!response.ok) notify_allowance(result);
     if (AI_USAGE_PATHS.includes(path)) notify_ai_usage_changed();
-    return { ok: response.ok, result };
+    return { ok: response.ok, status: response.status, result };
   };
   try {
     return await Promise.race([request(), timeout, cancellation]);
@@ -89,13 +90,13 @@ async function api_fetch(
     if (signal?.aborted) throw Object.assign(new Error("Voice input canceled."), { name: "AbortError" });
     if (error instanceof Error && error.message === signInMessage) throw error;
     if (error instanceof Error && error.name === "AbortError")
-      throw new Error("Votic took too long to respond. Check your connection and try again.");
+      throw new RetryableError("Votic took too long to respond. Check your connection and try again.");
     // Test builds say which address failed and why, so a setup problem takes one look to find.
     const detail =
       __DEV__ && process.env.NODE_ENV !== "test"
         ? ` (${url}: ${error instanceof Error ? error.message : String(error)})`
         : "";
-    throw new Error(`Votic could not connect. Check your connection and try again.${detail}`);
+    throw new RetryableError(`Votic could not connect. Check your connection and try again.${detail}`);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);
@@ -103,6 +104,24 @@ async function api_fetch(
 }
 function server_error(result: Record<string, unknown>, fallback: string) {
   return typeof result.error === "string" && result.error.trim() ? result.error : fallback;
+}
+/**
+ * A refused request. A fault on the server (any 5xx) can pass, and so does an earlier try that is still being
+ * finished, so the same request can be sent again.
+ */
+function service_error(response: { status: number; result: Record<string, unknown> }, fallback: string) {
+  const message = server_error(response.result, fallback);
+  return response.status >= 500 || response.result.code === "AI_REQUEST_PENDING"
+    ? new RetryableError(message)
+    : new Error(message);
+}
+/** `reference` names one file. Sending it again with the file keeps a result that got lost from being charged twice. */
+function upload_headers(name: string, reference?: string) {
+  return {
+    "Content-Type": "application/octet-stream",
+    "X-Votic-Filename": encodeURIComponent(name),
+    ...(reference ? { "X-Votic-Request-Id": reference } : {}),
+  };
 }
 
 export async function account_deletion_request(phase: "prepare" | "complete", token?: string) {
@@ -162,19 +181,20 @@ export async function extract_document(
   bytes: ArrayBuffer,
   signal?: AbortSignal,
   on_picture_pages?: (pages: number) => void,
+  reference?: string,
 ) {
   const response = await api_fetch(
     "/api/extract",
     {
       method: "POST",
-      headers: { "Content-Type": "application/octet-stream", "X-Votic-Filename": encodeURIComponent(name) },
+      headers: upload_headers(name, reference),
       body: bytes,
     },
     45_000,
     signal,
   );
   const result = response.result;
-  if (!response.ok) throw new Error(server_error(result, "Votic could not read this document."));
+  if (!response.ok) throw service_error(response, "Votic could not read this document.");
   if (typeof result.text !== "string" || !result.text.trim())
     throw new Error("This document does not contain readable text.");
   const pages = result.picturePages;
@@ -225,12 +245,17 @@ export async function send_client_diagnostic(count: number) {
   if (!response.ok || response.result.received !== true) throw new Error("Diagnostics could not be sent.");
 }
 
-export async function scan_document_image(name: string, bytes: ArrayBuffer, signal?: AbortSignal) {
+export async function scan_document_image(
+  name: string,
+  bytes: ArrayBuffer,
+  signal?: AbortSignal,
+  reference?: string,
+) {
   const response = await api_fetch(
     "/api/scan",
     {
       method: "POST",
-      headers: { "Content-Type": "application/octet-stream", "X-Votic-Filename": encodeURIComponent(name) },
+      headers: upload_headers(name, reference),
       body: bytes,
     },
     45_000,
@@ -238,7 +263,7 @@ export async function scan_document_image(name: string, bytes: ArrayBuffer, sign
   );
   const result = response.result;
   if (!response.ok)
-    throw Object.assign(new Error(server_error(result, "Votic could not read this scanned page.")), {
+    throw Object.assign(service_error(response, "Votic could not read this scanned page."), {
       code: typeof result.code === "string" ? result.code : undefined,
     });
   if (typeof result.text !== "string" || !result.text.trim())
@@ -253,6 +278,8 @@ export type VoticAnswer = {
   sectionTitle: string | null;
   /** The sentence the answer rests on, copied from the document and checked by the server; null when there isn't one. */
   quote?: string | null;
+  /** The AI service failed, so the same question may be answered on another try. A limit notice never sets this. */
+  retryable?: boolean;
 };
 export async function ask_votic(
   question: string,
@@ -270,7 +297,7 @@ export async function ask_votic(
     body,
   });
   const result = response.result;
-  if (!response.ok) throw new Error(server_error(result, "Votic could not answer right now."));
+  if (!response.ok) throw service_error(response, "Votic could not answer right now.");
   if (typeof result.answer !== "string" || !result.answer.trim())
     throw new Error("Votic returned an empty answer.");
   return {
@@ -279,6 +306,7 @@ export async function ask_votic(
     sectionIndex: Number.isInteger(result.sectionIndex) ? (result.sectionIndex as number) : null,
     sectionTitle: typeof result.sectionTitle === "string" ? result.sectionTitle : null,
     quote: typeof result.quote === "string" && result.quote.trim() ? result.quote.trim().slice(0, 300) : null,
+    ...(result.retryable === true ? { retryable: true } : {}),
   };
 }
 

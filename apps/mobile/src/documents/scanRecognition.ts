@@ -42,7 +42,7 @@ export async function recognize_scan_pages(
         const bytes = await photo_bytes(page.uri);
         if (bytes.byteLength > 12_000_000) throw new Error("This photo is too large. Retake this page.");
         if (!job.current()) return null;
-        text = (await scan_document_image(`scan-page-${index + 1}.jpg`, bytes, job.signal)).trim();
+        text = (await scan_document_image(`scan-page-${index + 1}.jpg`, bytes, job.signal, page.id)).trim();
         if (!text) throw new Error("No readable text was found. Retake or remove this page.");
         cache.set(page.id, text);
       }

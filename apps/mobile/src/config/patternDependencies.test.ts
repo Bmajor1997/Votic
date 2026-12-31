@@ -11,7 +11,7 @@ const modern = require("minimatch-modern");
 
 describe("patched pattern dependencies", () => {
   it("keeps legacy callable matching, defaults and classes backed by patched upstream code", () => {
-    expect(require("minimatch-modern/package.json").version).toBe("11.0.12");
+    expect(require("minimatch-modern/package.json").version).toBe("11.0.25");
     expect(legacy("src/example.ts", "src/**/*.ts")).toBe(true);
     expect(legacy("src/example.js", "src/**/*.ts")).toBe(false);
     expect(legacy(".env", "*")).toBe(false);
@@ -53,7 +53,7 @@ describe("patched pattern dependencies", () => {
       const oldGlob = jestRequire("glob");
       const newGlob = require("glob");
       expect(jestRequire.resolve("glob")).toBe(require.resolve("glob"));
-      expect(require("glob-modern/package.json").version).toBe("14.0.9");
+      expect(require("glob-modern/package.json").version).toBe("15.0.5");
 
       const options = { cwd: folder, nodir: true };
       expect(oldGlob.sync("src/*.ts", options).map((path: string) => path.replaceAll("\\", "/"))).toEqual([

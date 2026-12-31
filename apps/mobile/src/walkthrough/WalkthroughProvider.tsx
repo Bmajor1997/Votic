@@ -47,6 +47,8 @@ type WalkthroughContextValue = {
   /** Screens call this when a highlighted control is used for real. */
   pressed: (target: TargetId) => void;
   is_done: (id: FlowId) => boolean;
+  /** Remembers a tip that a screen shows by itself, without the overlay. */
+  complete: (id: FlowId) => void;
   /** Replay: forgets one section, or every walkthrough and tip. */
   reset: (id: SectionId | "all") => void;
   register_target: (id: TargetId, measure: Measure | null) => void;
@@ -250,6 +252,7 @@ export function WalkthroughProvider({
     },
     [set_active, set_state],
   );
+  const complete = useCallback((id: FlowId) => record(id, "completed"), [record]);
   const scroller = useRef<Scroller | null>(null);
   const register_scroller = useCallback((scroll: Scroller | null) => {
     scroller.current = scroll;
@@ -280,6 +283,7 @@ export function WalkthroughProvider({
       pressed,
       is_done: (id) => Boolean(state.flows[id]),
       reset,
+      complete,
       register_target: register_target,
       register_scroller: register_scroller,
       scroll_by: scroll_by,
@@ -297,6 +301,7 @@ export function WalkthroughProvider({
       dismiss,
       pressed,
       reset,
+      complete,
       register_target,
       register_scroller,
       scroll_by,
@@ -327,23 +332,23 @@ export function useWalkthroughTarget(id: TargetId) {
   );
 }
 
-/** Lets an answer's source chip finish fading in before the first-answer tip points at it. */
+/** Lets an answer's source chip finish fading in before the first-answer note explains it. */
 export const ANSWER_TIP_DELAY_MS = 500;
 
 /**
- * For the newest answer's source chip, which appears once the answer has finished writing. The first time
- * one appears, it explains the chip and the answer's buttons.
+ * For the newest answer's source chip, which appears once the answer has finished writing. The first time one
+ * appears, the second value turns true and a note under the answer explains the chip and the answer's buttons.
  */
 export function useAnswerSourceTip() {
-  const { request } = useWalkthrough();
-  const target = useWalkthroughTarget("reader.answerSource");
-  return useCallback(
-    (node: unknown) => {
-      target(node);
-      if (node) setTimeout(() => request("reader.answer"), ANSWER_TIP_DELAY_MS);
-    },
-    [target, request],
-  );
+  const { hydrated, state, active, complete } = useWalkthrough();
+  const [ready, setReady] = useState(false);
+  const attach = useCallback((node: unknown) => {
+    if (node) setTimeout(() => setReady(true), ANSWER_TIP_DELAY_MS);
+  }, []);
+  // "I'll explore on my own" turns automatic coaching off, and only one thing explains itself at a time.
+  const wanted = !state.flows["reader.answer"] && state.flows.intro?.status !== "skipped";
+  const show = ready && hydrated && !active && wanted;
+  return [attach, show, () => complete("reader.answer")] as const;
 }
 
 /** Waits for layout and screen transitions to settle before pointing at anything. */

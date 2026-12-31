@@ -105,12 +105,10 @@ export default function Documents() {
   const { collections, loaded, open_document, add_collection } = library;
   // Quick Notes lives in Notes; it isn't a document to read.
   const documents = useMemo(() => readable_documents(library.documents), [library.documents]);
-  const { importing, processingName, failure, dismiss_failure, importDocument } = useDocumentImport(
-    uploadRef,
-    {
+  const { importing, processingName, failure, dismiss_failure, retry_import, importDocument } =
+    useDocumentImport(uploadRef, {
       inlineErrors: true,
-    },
-  );
+    });
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<DocumentTypeFilter>("all");
   const [collection, setCollection] = useState("all");
@@ -337,6 +335,16 @@ export default function Documents() {
             </Text>
             <Text style={[s.statusCopy, { color: theme.text }]}>{failure.message}</Text>
             <View style={s.statusActions}>
+              {failure.can_retry ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Sends the same file again"
+                  onPress={() => void retry_import()}
+                  style={[s.retry, { backgroundColor: theme.accent }]}
+                >
+                  <Text style={[s.textButtonLabel, { color: theme.onAccent }]}>Try again</Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Choose another file"
@@ -1017,6 +1025,12 @@ const s = StyleSheet.create({
   statusCopy: { fontSize: 14, lineHeight: 20, marginTop: 2 },
   statusActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   textButton: { minHeight: controlSizes.minimumTouch, justifyContent: "center" },
+  retry: {
+    minHeight: controlSizes.minimumTouch,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    justifyContent: "center",
+  },
   textButtonLabel: { fontSize: 15, fontWeight: "800" },
   loading: { paddingVertical: spacing.xxl, alignItems: "center" },
   summaryRow: {

@@ -428,6 +428,7 @@ export function create_votic_handler(options = {}) {
     try {
       const body = await read_body(request, config.max_document_bytes, Math.min(config.body_timeout_ms, remaining()));
       if (!body.length) throw new HttpError(400, "The uploaded document is empty.");
+      const retry_key = upload_retry_key(request, "pdf-ocr", body);
       if (!valid_signature(name, body)) throw new HttpError(415, "The document contents do not match its filename.");
       let result, picture_pages = 0;
       const on_pictures_skipped = (pages) => { picture_pages = pages; };
@@ -445,7 +446,7 @@ export function create_votic_handler(options = {}) {
         const limit = take_ai_call(ai_client);
         if (limit) throw new HttpError(limit === AI_LIMIT_MESSAGE ? 503 : 429, limit);
         // Text that came back empty is not a result, so it is not charged.
-        try { result = await with_credits(plan, "pdf-ocr", credit_cost("pdf-ocr", body.length), async (fetch_impl) => (await extract_scanned_pdf_text(body, { env, fetch_impl, timeout_ms: remaining(), signal })) || no_text(422, "No readable text was found in this scanned PDF.")); }
+        try { result = await with_credits(plan, "pdf-ocr", credit_cost("pdf-ocr", body.length), async (fetch_impl) => (await extract_scanned_pdf_text(body, { env, fetch_impl, timeout_ms: remaining(), signal })) || no_text(422, "No readable text was found in this scanned PDF."), retry_key); }
         catch (ocr_error) {
           if (ocr_error instanceof HttpError || ocr_error.status === 429) throw ocr_error;
           // The transcription reached its length limit; part of a document is not offered as the whole of it.
@@ -476,6 +477,8 @@ export function create_votic_handler(options = {}) {
       let body = await read_body(request, Math.min(config.max_document_bytes, 12_000_000), Math.min(config.body_timeout_ms, remaining()));
       if (!body.length) throw new HttpError(400, "The scanned page is empty.");
       scan_mime_type(name, body);
+      // From the photo as it was sent: a converted one need not have the same bytes each time.
+      const retry_key = upload_retry_key(request, "scan-ocr", body);
       if (/\.hei[cf]$/i.test(name)) {
         try { body = await (options.convertHeif || convert_heif_isolated)(body, { signal, timeoutMs: Math.min(10_000, remaining()) }); }
         catch (error) {
@@ -489,7 +492,7 @@ export function create_votic_handler(options = {}) {
       const limit_message = take_ai_call(ai_client);
       if (limit_message) throw new HttpError(limit_message === AI_LIMIT_MESSAGE ? 503 : 429, limit_message);
       try {
-        const text = await with_credits(plan, "scan-ocr", credit_cost("scan-ocr"), async (fetch_impl) => (await extract_scan_text(name, body, { env, fetch_impl, timeout_ms: Math.min(30_000, remaining()), signal })) || no_text(400, "Votic could not find readable text in this scanned page. Try again with better lighting and keep the page flat."));
+        const text = await with_credits(plan, "scan-ocr", credit_cost("scan-ocr"), async (fetch_impl) => (await extract_scan_text(name, body, { env, fetch_impl, timeout_ms: Math.min(30_000, remaining()), signal })) || no_text(400, "Votic could not find readable text in this scanned page. Try again with better lighting and keep the page flat."), retry_key);
         send_json(response, 200, { text });
       } catch (error) {
         if (error instanceof HttpError || error.status === 429) throw error;
@@ -535,19 +538,20 @@ export function create_votic_handler(options = {}) {
       if (typeof question !== "string" || !question.trim() || question.length > 1000) throw new HttpError(400, "Type a shorter question about using Votic.");
       const safe_history = validate_help_history(history);
       const style = validate_explanation_style(explanationStyle);
-      if (requestId !== undefined && (typeof requestId !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)))
+      if (requestId !== undefined && (typeof requestId !== "string" || !REQUEST_ID.test(requestId)))
         throw new HttpError(400, "Invalid question reference.");
       const safe_document = document ? validate_review_document(document, { too_long_message: HELP_DOCUMENT_TOO_LONG, preserve_section_indexes: true }) : null;
       // Bind a retry to the exact input. The durable credit ledger never stores the question or answer.
       const retry_key = requestId && createHash("sha256")
         .update(JSON.stringify([requestId, feature_name, help_client, question, safe_document, safe_history, style])).digest("hex");
+      let retryable = false;
       let answer = local_help_answer(question, help_client), mode = "built-in", sectionIndex = null, sectionTitle = null, quote = null;
       if (safe_document) {
         const limit_message = env.OPENAI_API_KEY ? take_ai_call(ai_client) : null;
         if (!env.OPENAI_API_KEY) answer = "Answers about this document are temporarily unavailable. I can still help you use Votic without sending the document.";
         else if (limit_message) answer = `${limit_message} Your document remains open, and I can still help with Votic’s controls.`;
         else try { ({ answer, sectionIndex, sectionTitle, quote } = await with_credits(plan, feature_name, credit_cost(feature_name, Buffer.byteLength(JSON.stringify({ question, document: safe_document, history: safe_history }), "utf8")), (fetch_impl) => answer_document_question(question, safe_document, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style }), retry_key)); mode = "document-ai"; }
-        catch (error) { if (error.status === 429) throw error; logger.warn?.("Votic document help unavailable; using built-in guidance", ai_failure_reason(error)); answer = "I could not answer from this document right now. Your document remains open, and I can still help with Votic’s controls."; }
+        catch (error) { if (error.status === 429) throw error; logger.warn?.("Votic document help unavailable; using built-in guidance", ai_failure_reason(error)); retryable = true; answer = "I could not answer from this document right now. Your document remains open, and I can still help with Votic’s controls."; }
       } else if (env.OPENAI_API_KEY && !take_ai_call(ai_client)) {
         try { answer = await with_credits(plan, feature_name, credit_cost("help"), (fetch_impl) => answer_with_ai(question, safe_history, { env, fetch_impl, timeout_ms: config.ai_timeout_ms, style, client: help_client }), retry_key); mode = "ai"; }
         catch (error) {
@@ -556,7 +560,7 @@ export function create_votic_handler(options = {}) {
           if (error.status !== 429) logger.warn?.("Votic AI help unavailable; using built-in guidance", ai_failure_reason(error));
         }
       }
-      send_json(response, 200, { answer, mode, sectionIndex, sectionTitle, quote });
+      send_json(response, 200, { answer, mode, sectionIndex, sectionTitle, quote, ...(retryable ? { retryable } : {}) });
     return;
   }
    if (request.method === "POST" && path === "/api/review") {
@@ -600,6 +604,15 @@ function auth_error(request) {
     : new HttpError(401, "Sign in to continue.");
   error.code = presented ? "AUTH_EXPIRED" : "AUTH_REQUIRED";
   return error;
+}
+const REQUEST_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** What a retry of the same paid upload shares with the first try: its reference and its exact bytes. Older apps send none. */
+function upload_retry_key(request, feature, body) {
+  const reference = request.headers["x-votic-request-id"];
+  if (reference === undefined) return null;
+  if (typeof reference !== "string" || !/^[\w.-]{16,80}$/.test(reference)) throw new HttpError(400, "Invalid document reference.");
+  const file = createHash("sha256").update(body).digest("hex");
+  return createHash("sha256").update(JSON.stringify([reference, feature, file])).digest("hex");
 }
 const ANSWER_REPORT_REASONS = { harmful: "Unsafe advice", offensive: "Offensive or harmful", inaccurate: "Wrong or misleading", other: "Something else" };
 const ANSWER_REPORT_FIELDS = ["reason", "answer", "consent", "note", "appVersion", "requestId"];
@@ -762,7 +775,7 @@ function set_security_headers(response, extra = {}) { for (const [key, value] of
 function send_json(response, status, body, headers = {}) { if (response.destroyed || response.writableEnded) return; set_security_headers(response, { "Content-Type": "application/json; charset=utf-8", ...headers }); response.writeHead(status).end(JSON.stringify(body)); }
 /** A refusal that already explains itself, such as an AI limit, so it must not be reported as a damaged file. */
 const has_own_message = (error) => error instanceof HttpError || error instanceof AiLimitError;
-function send_error(response, error, logger) { const known = error instanceof HttpError || error instanceof AiLimitError || error instanceof PremiumVerificationError || error instanceof AccountDeletionError || error instanceof FeedbackError; if (!known) logger.error?.("Unexpected Votic request failure", { name: error?.name }); send_json(response, known ? error.status : 500, { error: known ? error.message : "Votic could not complete that request.", ...(error instanceof AiLimitError && ["AI_MONTHLY_ALLOWANCE", "AI_CREDITS_EXHAUSTED", "FREE_SUMMARIES_EXHAUSTED", "FREE_SCANS_EXHAUSTED"].includes(error.code) ? { code: error.code, resetsAt: error.resetsAt } : {}), ...(["ACCOUNT_DELETED", "REAUTH_REQUIRED", "AUTH_REQUIRED", "AUTH_EXPIRED", "AUTH_UNAVAILABLE", "FREE_PDF_PLUS_REQUIRED"].includes(error.code) ? { code: error.code } : {}) }, known ? error.headers : {}); }
+function send_error(response, error, logger) { const known = error instanceof HttpError || error instanceof AiLimitError || error instanceof PremiumVerificationError || error instanceof AccountDeletionError || error instanceof FeedbackError; if (!known) logger.error?.("Unexpected Votic request failure", { name: error?.name }); send_json(response, known ? error.status : 500, { error: known ? error.message : "Votic could not complete that request.", ...(error instanceof AiLimitError && ["AI_MONTHLY_ALLOWANCE", "AI_CREDITS_EXHAUSTED", "FREE_SUMMARIES_EXHAUSTED", "FREE_SCANS_EXHAUSTED"].includes(error.code) ? { code: error.code, resetsAt: error.resetsAt } : {}), ...(["ACCOUNT_DELETED", "REAUTH_REQUIRED", "AUTH_REQUIRED", "AUTH_EXPIRED", "AUTH_UNAVAILABLE", "FREE_PDF_PLUS_REQUIRED", "AI_REQUEST_PENDING"].includes(error.code) ? { code: error.code } : {}) }, known ? error.headers : {}); }
 function require_content_type(request, expected) { const actual = String(request.headers["content-type"] || "").split(";", 1)[0].trim().toLowerCase(); if (actual !== expected) throw new HttpError(415, `Content-Type must be ${expected}.`); }
 function safe_filename(request) { const encoded = request.headers["x-votic-filename"]; if (typeof encoded !== "string" || encoded.length > 1000) throw new HttpError(400, "A document filename is required."); let name; try { name = decodeURIComponent(encoded); } catch { throw new HttpError(400, "The document filename is malformed."); } name = name.split(/[\\/]/).at(-1); if (!name || !/\.(pdf|docx|pptx|ppt|epub|rtf|odt|html|htm)$/i.test(name)) throw new HttpError(415, "Choose a PDF, DOCX, PPTX, PPT, EPUB, RTF, ODT, or HTML document."); return name; }
 function safe_scan_filename(request) {
@@ -788,7 +801,8 @@ function rethrow_parser_failure(error, signal, name, logger) {
   if (error.code === "PARSER_TIMEOUT") throw new HttpError(504, error.message);
   if (error.code === "PARSER_STOPPED") {
     logger.warn?.("Votic document parser stopped unexpectedly", { type: name.split(".").at(-1)?.toLowerCase() });
-    throw new HttpError(422, error.message);
+    // 503, not 4xx: the reader failed, which says nothing about the document, so the app offers to try again.
+    throw new HttpError(503, error.message);
   }
 }
 function extraction_error_message(error) {
