@@ -181,10 +181,24 @@ def launch():
     shell(f"am start -W -n {PACKAGE}/.MainActivity", timeout=90)
 
 
+def open_tab(tab, sign, seconds=60):
+    """Opens a tab, known by a control only it has. The bar shows before a starting app takes taps, so one can be lost."""
+    end = time.monotonic() + seconds
+    while True:
+        root = screen()
+        if find(root, sign) is not None:
+            return
+        node = find(root, tab)
+        if node is not None:
+            tap_node(node)
+        assert time.monotonic() < end, f"The {tab} tab did not open: {shown(root)}"
+        time.sleep(1)
+
+
 def restart():
-    """Ends the app's process, then opens it again."""
+    """Ends the app's process, then opens it again on the Documents tab."""
     launch()
-    tap("Documents", 60)
+    open_tab("Documents", "Add document")
 
 
 def begin():

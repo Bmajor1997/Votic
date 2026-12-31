@@ -17,7 +17,7 @@ import tempfile
 import time
 
 import android_journeys as phone
-from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, page_with,
+from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, open_tab, page_with,
                               restart, scroll_tap, screen, shell, shown, tap, tap_node, text_of, wait_for, wait_player)
 
 PASSWORD = "Journey-password-1"
@@ -356,7 +356,7 @@ def notes():
     # Changes are saved within two seconds of being made.
     time.sleep(2)
     launch()
-    tap("Notes", 60)
+    open_tab("Notes", "Quick Note")
     scroll_tap(notebook)
     scroll_tap(note)
     wait_for(edited)
