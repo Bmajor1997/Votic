@@ -53,7 +53,7 @@ describe("patched pattern dependencies", () => {
       const oldGlob = jestRequire("glob");
       const newGlob = require("glob");
       expect(jestRequire.resolve("glob")).toBe(require.resolve("glob"));
-      expect(require("glob-modern/package.json").version).toBe("15.0.5");
+      expect(require("glob-modern/package.json").version).toBe("15.0.14");
 
       const options = { cwd: folder, nodir: true };
       expect(oldGlob.sync("src/*.ts", options).map((path: string) => path.replaceAll("\\", "/"))).toEqual([
