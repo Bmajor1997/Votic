@@ -900,6 +900,15 @@
           "screen"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A22",
+        "text": "With Sentence flow off, a change in the Listen page's size does not pull the page to the voice",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -1094,6 +1103,14 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-AUDIO-001-A21"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "leaves the page alone when it changes size with Sentence flow off and the voice has moved on",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A22"
         ]
       }
     ],

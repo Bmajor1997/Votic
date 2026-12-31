@@ -211,6 +211,25 @@ it("keeps the Find result in view when the keyboard closes, and returns to the s
   expect(scrolled_to(scroll)).toBe(0);
 });
 
+it("leaves the page alone when it changes size with Sentence flow off and the voice has moved on", async () => {
+  await open("listen", {}, { sentenceFlow: false });
+  await lay_out();
+  const page = screen.getByTestId("reader-scroll");
+  const scroll = jest.spyOn(ScrollView.prototype, "scrollTo");
+  await press("Play");
+  await waitFor(() => expect(speak).toHaveBeenCalled());
+  // The spoken sentence is still on the page, so it stays in view as the controls open.
+  scroll.mockClear();
+  await fireEvent(page, "layout", layout(0, 250));
+  expect(scrolled_to(scroll)).toBe(0);
+  for (let spoken = 0; spoken < 3; spoken += 1)
+    await act(async () => (speak.mock.calls.at(-1)?.[1] as Speech.SpeechOptions).onDone?.());
+  scroll.mockClear();
+  await fireEvent(page, "layout", layout(0, 200));
+  await fireEvent(screen.getByTestId("reader-document").children[3] as never, "layout", layout(600, 210));
+  expect(scroll).not.toHaveBeenCalled();
+});
+
 it("shows the sentence an answer came from, also after scrolling away from it", async () => {
   jest.mocked(ask_votic).mockResolvedValueOnce({
     answer: "It says so.",

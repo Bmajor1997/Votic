@@ -61,6 +61,7 @@ export function useListenScroll({
   }
   function scroll_to_offset(y: number, animated: boolean) {
     followed.current = y;
+    offset.current = y;
     moved.current = false;
     scrollRef.current?.scrollTo({ y, animated });
   }
@@ -72,7 +73,7 @@ export function useListenScroll({
     } else if (listening && sentenceFlow) {
       settling.current = "flow";
       follow();
-    }
+    } else settling.current = null;
   });
   useEffect(() => {
     on_position_change();
@@ -91,15 +92,23 @@ export function useListenScroll({
     follow(true, false);
     requestAnimationFrame(on_ready);
   }
+  function spoken_out_of_sight() {
+    const sentence = sentences.current[index];
+    if (!sentence || !viewport.current) return false;
+    const above = sentence.y + sentence.height <= offset.current;
+    return above || sentence.y >= offset.current + viewport.current;
+  }
   function measure_page(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
+    // With Sentence flow off, narration can leave the page without the person scrolling. They move the page themselves.
+    const left_behind = !sentenceFlow && readerPrepared.current && spoken_out_of_sight();
     viewport.current = height;
     prepare();
     if (Math.round(width) === Math.round(page.width) && Math.round(height) === Math.round(page.height))
       return;
     setPage({ width, height });
     if (shown.current !== null) return show_sentence(shown.current);
-    if (away) return;
+    if (away || left_behind) return;
     // The page turned, or its controls opened or closed: the sentence stays in the middle of what is left.
     settling.current = "jump";
     follow(true, false);
@@ -121,10 +130,7 @@ export function useListenScroll({
   }
   /** Notices when the person scrolled the spoken sentence out of sight, or back into it. */
   function check_away() {
-    const sentence = sentences.current[index];
-    if (!moved.current || !sentence) return;
-    const above = sentence.y + sentence.height <= offset.current;
-    setAway(above || sentence.y >= offset.current + viewport.current);
+    if (moved.current && sentences.current[index]) setAway(spoken_out_of_sight());
   }
   function begin_drag() {
     moving.current = true;
