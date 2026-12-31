@@ -20,6 +20,8 @@ DOCUMENT = "Votic-journey"
 RESULTS = Path("device-results.json")
 DUMP = "/sdcard/votic-journey.xml"
 JOURNEYS = []
+# The messages about Android's own apps that were closed. One can take a tap that was meant for Votic.
+ANSWERED = []
 
 
 def journey(name):
@@ -61,6 +63,7 @@ def answer_android(root):
     for node in root.iter("node"):
         if node.get("resource-id") == "android:id/aerr_wait" and bounds(node):
             tap_node(node)
+            ANSWERED.append(title)
             return True
     return False
 
@@ -184,7 +187,13 @@ def launch():
 def restart():
     """Ends the app's process, then opens it again."""
     launch()
-    tap("Documents", 60)
+    documents = wait_for("Documents", 60)
+    answered = len(ANSWERED)
+    tap_node(documents)
+    screen()
+    # Android's home screen can stop responding as Votic opens, and its message then takes this tap.
+    if len(ANSWERED) > answered:
+        tap("Documents")
 
 
 def begin():
