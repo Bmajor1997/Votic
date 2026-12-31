@@ -249,6 +249,18 @@ def progress():
     return int(text_of(READ).split("%")[0])
 
 
+def page_with(*expected, seconds=30):
+    """The words on the screen once every expected one is there. A document's header appears before its pages do."""
+    end = time.monotonic() + seconds
+    while True:
+        page = "\n".join(shown(screen()))
+        missing = [text for text in expected if text not in page]
+        if not missing:
+            return page
+        assert time.monotonic() < end, f"Expected {missing} on the page:\n{page}"
+        time.sleep(0.3)
+
+
 def passages_on_page():
     """The numbered passages on the page in front. One that began on the page before still counts."""
     page = next(text for text in shown(screen())[::-1] if re.search(r"Passage \d+ describes", text))
@@ -286,15 +298,13 @@ def wait_player(states, seconds=30):
 def import_and_reopen():
     begin()
     add_document()
-    page = "\n".join(shown(screen()))
-    for words_expected in ("Η γρήγορη αλεπού διαβάζει ένα βιβλίο", "静かな朝に本を読みます", "القراءة نافذة على العالم",
-                           "L’été, Zoé dévora un gâteau exquis"):
-        assert words_expected in page, page
+    page_with("Η γρήγορη αλεπού διαβάζει ένα βιβλίο", "静かな朝に本を読みます", "القراءة نافذة على العالم",
+              "L’été, Zoé dévora un gâteau exquis")
     tap("Close reader")
     wait_for("Add document")
     restart()
     open_document("Read")
-    assert "静かな朝に本を読みます" in "\n".join(shown(screen()))
+    page_with("静かな朝に本を読みます")
 
 
 @journey("large text, high contrast and the reading position are kept after a restart")

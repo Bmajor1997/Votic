@@ -30,7 +30,6 @@ export function Screen({
   hideTitle = false,
   titleAction,
   brand,
-  floatingAction,
   on_back,
   backLabel,
   backHint,
@@ -45,7 +44,6 @@ export function Screen({
   titleAction?: ReactNode;
   /** Home's logo. */
   brand?: ReactNode;
-  floatingAction?: ReactNode;
   on_back?: () => void;
   backLabel?: string;
   backHint?: string;
@@ -97,7 +95,7 @@ export function Screen({
           on_offset={(y) => {
             offset.current = y;
           }}
-          contentContainerStyle={[s.content, floatingAction ? s.contentWithFloatingAction : null]}
+          contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -127,7 +125,6 @@ export function Screen({
           {children}
           <UsageLimitNotice />
         </FadingScrollView>
-        {floatingAction}
       </Animated.View>
       <MotionFeedbackNotice />
     </SafeAreaView>
@@ -135,8 +132,6 @@ export function Screen({
 }
 const s = StyleSheet.create({
   safe: { flex: 1 },
-  // Room for the last row to scroll fully clear of a floating button (56 tall, 20 from the bottom).
-  contentWithFloatingAction: { paddingBottom: 120 },
   content: {
     paddingHorizontal: spacing.screen,
     paddingTop: spacing.sm,

@@ -146,13 +146,23 @@ export function sort_documents(documents: VoticDocument[], sort: Sort) {
   return sorted.sort((a, b) => (b.lastOpenedAt || b.updatedAt) - (a.lastOpenedAt || a.updatedAt));
 }
 
-/** The label and active-filter count shared by the library heading and its filter controls. */
-export function collection_summary(collection: string, sort: Sort, finishedOnly: boolean) {
+/** Which documents the library shows. How they are sorted hides nothing, so it is not a filter. */
+export type LibraryFilters = { typeFilter: DocumentTypeFilter; finishedOnly: boolean; collection: string };
+export const NO_FILTERS: LibraryFilters = { typeFilter: "all", finishedOnly: false, collection: "all" };
+
+/** How many filters are on, and what the chosen collection is called. */
+export function filter_summary({ typeFilter, finishedOnly, collection }: LibraryFilters) {
   return {
-    filterCount: (collection !== "all" ? 1 : 0) + (sort !== "type" ? 1 : 0) + (finishedOnly ? 1 : 0),
+    filterCount: (typeFilter !== "all" ? 1 : 0) + (finishedOnly ? 1 : 0) + (collection !== "all" ? 1 : 0),
     collectionLabel:
       collection === "all" ? "All documents" : collection === "unfiled" ? "Unfiled" : collection,
   };
+}
+
+/** What the filters are showing, in words: "Showing 2 finished PDFs in Work". */
+export function filter_line(count: number, filters: LibraryFilters) {
+  const place = filters.collection !== "all" ? ` in ${filter_summary(filters).collectionLabel}` : "";
+  return `Showing ${count} ${filters.finishedOnly ? "finished " : ""}${type_filter_noun(filters.typeFilter, count)}${place}`;
 }
 
 /** The short type shown in a card's metadata line: "PDF", "TXT", "DOCX", or "Webpage" and "Scan". */

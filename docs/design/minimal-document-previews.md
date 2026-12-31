@@ -12,8 +12,9 @@ Why: many libraries hold mostly one file type, so coloring by type made every ca
 someone with low vision find a document at a glance, and the type is still there in words. Color is never the only sign.
 
 Home uses these colors, for the document to continue and for the covers on the shelf. A cover shows the title and the time
-left, not a page of small text; screen readers also hear the file type. The other screens move one at a time. Until a
-screen has moved, its cards keep the format colors below.
+left, not a page of small text; screen readers also hear the file type. Documents uses them too, for wide cards with the
+title, what is left in words, the file type and a play button, or for a grid of covers. The other screens move one at a
+time. Until a screen has moved, its cards keep the format colors below.
 
 ## Format colors
 
@@ -39,8 +40,6 @@ Small file-type icons, such as those in the import list, keep a color for each s
 | HEIC | #B88355 | #744924 |
 | HEIF | #AF6B9E | #753C67 |
 
-White document paper and dark body text stay the same in both app themes. At small list sizes the extension remains visible without miniature body text. Color is an additional cue, not a substitute for the label.
+At small list sizes the extension remains visible without miniature body text. Color is an additional cue, not a substitute for the label.
 
-This change implements the minimal frame around the existing retained content, explicitly labeled “Text excerpt · reflowed”. It removes decorative folds/spines and uses an honest empty-preview fallback. Local first-page and image-thumbnail generation and account-scoped caching remain separate implementation work described in the earlier design review. No new file retention, preview uploads, services or billing are introduced.
-
-Validation: TypeScript, changed-file ESLint, 68 file-identity tests and targeted component suites. Reference swatches are generated from the implementation palette, not emulator screenshots.
+Pages of small text no longer stand in for a document anywhere in the app. Reference swatches are generated from the implementation palette, not emulator screenshots.

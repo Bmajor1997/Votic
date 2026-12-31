@@ -35,7 +35,6 @@ export type TargetId =
   | "documents.upload"
   | "documents.document"
   | "documents.search"
-  | "documents.newCollection"
   | "documents.documentOptions"
   | "documents.filters"
   | "documents.select"
@@ -200,7 +199,7 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
         when: (c) => Boolean(c.hasDocuments),
         title: "Your library",
         message:
-          "Each document shows how far you've read. Tap one to pick up where you left off, or ••• to rename, move, or delete it.",
+          "Each document shows how far you've read. Tap play to listen from where you left off, the card to choose Read or Listen, or ••• to rename, move, or delete it.",
       },
       {
         target: "documents.upload",
@@ -213,17 +212,17 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
             : "Tap Add to choose a file, paste a web link, or scan a printed page with your camera. Votic opens it in the Reader.",
       },
       {
-        target: "documents.newCollection",
+        target: "documents.filters",
         when: (c) => Boolean(c.hasDocuments),
         title: "Organize with collections",
-        message: "The folder button makes a collection, like a folder for related reading.",
+        message: "The button beside search makes a collection, like a folder for related reading.",
       },
       {
         target: "documents.search",
         when: (c) => Boolean(c.hasDocuments),
         title: "Find and filter",
         message:
-          "Search finds any document by its title. The filter button sorts your library or shows one collection.",
+          "Search finds any document by its title. The button beside it sorts your library, shows one file type, or selects documents.",
       },
     ],
   },

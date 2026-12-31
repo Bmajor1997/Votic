@@ -17,8 +17,8 @@ import tempfile
 import time
 
 import android_journeys as phone
-from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, restart, scroll_tap,
-                              screen, shell, shown, tap, tap_node, text_of, wait_for)
+from android_journeys import (absent, add_document, agree_to_ai, choose_file, fill, find, journey, launch, open_document, page_with,
+                              restart, scroll_tap, screen, shell, shown, tap, tap_node, text_of, wait_for)
 
 PASSWORD = "Journey-password-1"
 STATE = Path("device-state.json")
@@ -158,13 +158,24 @@ def server_pdf():
     sign_in("ada", PASSWORD)
     finish_setup()
     add_document(REPORT)
-    page = "\n".join(shown(screen()))
-    places = [page.index(words) for words in ("Section 1.", "Paragraph 1", "Short end 1.", "Section 2.")]
+    in_order = ("Section 1.", "Paragraph 1", "Short end 1.", "Section 2.")
+    page = page_with("Page 1 of", "Section 1.")
+    turned = 0
+    while in_order[-1] not in page and turned < 3:
+        turned += 1
+        tap("Next page")
+        page += page_with(f"Page {turned + 1} of")
+    missing = [words for words in in_order if words not in page]
+    assert not missing, f"Expected {missing} in the first pages:\n{page}"
+    places = [page.index(words) for words in in_order]
     assert places == sorted(places), page
+    for number in range(turned, 0, -1):
+        tap("Previous page")
+        page_with(f"Page {number} of")
     tap("Close reader")
     restart()
     open_document("Read", "two.column.mixed.fonts")
-    assert "Section 1." in "\n".join(shown(screen()))
+    page_with("Section 1.")
 
 
 @journey("a question that failed stays on the screen, is answered when asked again and costs credits once")
