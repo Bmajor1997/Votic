@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { add_interval, empty_log } from "../activity/activityModel";
 import { VoticDocument } from "../documents/types";
-import {
-  change_label,
-  home_insight,
-  home_notes,
-  last_session,
-  relative_day,
-  resume_mode_for,
-  week_activity,
-} from "./homeModel";
+import { home_notes, last_session, relative_day, resume_mode_for, this_week } from "./homeModel";
 
 const MIN = 60_000;
 // Thursday, October 1, 2026, at noon local time.
@@ -48,42 +40,11 @@ describe("resuming a document", () => {
 });
 
 describe("this week", () => {
-  it("totals reading and listening by day, Monday to Sunday", () => {
+  it("adds up reading and listening from Monday, and nothing from last week", () => {
     let log = add_interval(empty_log(0), "a", "reading", at(28, 9), at(28, 9) + 20 * MIN);
     log = add_interval(log, "a", "listening", at(1, 9), at(1, 9) + 10 * MIN);
-    const week = week_activity(log, now);
-    expect(week.total).toBe(30 * MIN);
-    expect(week.reading).toBe(20 * MIN);
-    expect(week.days.map((day) => day.label)).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
-    expect(week.days.map((day) => day.total / MIN)).toEqual([20, 0, 0, 10, 0, 0, 0]);
-    expect(week.days.findIndex((day) => day.isToday)).toBe(3);
-    // No activity last week, so no percentage.
-    expect(week.change).toBeNull();
-  });
-
-  it("compares with last week only when both weeks have real activity", () => {
-    let log = add_interval(empty_log(0), "a", "reading", at(22, 9), at(22, 9) + 20 * MIN);
-    log = add_interval(log, "a", "reading", at(29, 9), at(29, 9) + 30 * MIN);
-    expect(week_activity(log, now).change).toBeCloseTo(0.5);
-    expect(change_label(0.5)).toBe("Up 50% from last week");
-    expect(change_label(-0.054)).toBe("Down 5% from last week");
-    expect(change_label(0.001)).toBe("Same as last week");
-  });
-});
-
-describe("personal insight", () => {
-  it("stays quiet without enough activity", () => {
-    const light = add_interval(empty_log(0), "a", "listening", at(1, 9), at(1, 9) + 40 * MIN);
-    expect(home_insight(light, [], now)).toBeNull();
-  });
-
-  it("states facts from measured time and finished documents", () => {
-    let log = empty_log(0);
-    for (const day of [28, 29, 30])
-      log = add_interval(log, "a", "listening", at(day, 19), at(day, 19) + 20 * MIN);
-    expect(home_insight(log, [], now)).toBe("Most of your time with Votic this week was listening.");
-    const finished = [doc("x", { completedAt: at(1, 8) }), doc("y", { completedAt: at(1, 9) })];
-    expect(home_insight(log, finished, now)).toBe("You've finished 2 documents this month.");
+    log = add_interval(log, "a", "reading", at(22, 9), at(22, 9) + 40 * MIN);
+    expect(this_week(log, now)).toMatchObject({ total: 30 * MIN, reading: 20 * MIN, listening: 10 * MIN });
   });
 });
 
@@ -121,7 +82,7 @@ describe("week boundaries", () => {
     const log = add_interval(empty_log(0), "a", "reading", monday - 5 * MIN, monday + 5 * MIN);
     const week = period_for("week", 0, now);
     expect(week.start.getTime()).toBe(monday);
-    expect(week_activity(log, now).total).toBe(summarize(log, week.start, week.end).total);
-    expect(week_activity(log, now).total).toBe(5 * MIN);
+    expect(this_week(log, now).total).toBe(summarize(log, week.start, week.end).total);
+    expect(this_week(log, now).total).toBe(5 * MIN);
   });
 });

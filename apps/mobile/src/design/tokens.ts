@@ -39,7 +39,7 @@ export const type = {
   pageTitle: { ...editorial, fontSize: 38, lineHeight: 46 },
   /** A pushed screen's title, a little smaller because it shares its row with the back arrow. */
   pushedTitle: { ...editorial, fontSize: 34, lineHeight: 41 },
-  /** A section heading inside a page ("Recent files", "Highlight while listening"). */
+  /** A section heading inside a page ("Your shelf", "Highlight while listening"). */
   sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: "700" as const, letterSpacing: -0.1 },
   /** A document's or notebook's title on a card or row. */
   cardTitle: { ...editorial, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },

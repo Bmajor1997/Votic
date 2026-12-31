@@ -164,8 +164,9 @@ describe("card metadata line", () => {
   });
 
   it("gives the Continue card a short progress line", () => {
-    expect(continue_progress_label(make({}))).toBe("Not started");
+    expect(continue_progress_label(make({}))).toBe("Not started, 1 min");
+    expect(continue_progress_label(make({ plainText: "" }))).toBe("Not started");
     expect(continue_progress_label(make({ progress: 1 }))).toBe("Finished");
-    expect(continue_progress_label(make({ progress: 0.12 }))).toMatch(/^12% · \d+ min left$/);
+    expect(continue_progress_label(make({ progress: 0.12 }))).toMatch(/^12% heard, \d+ min left$/);
   });
 });

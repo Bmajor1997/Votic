@@ -142,7 +142,7 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
         when: (c) => Boolean(c.hasContinue),
         title: "Welcome to Home",
         message:
-          "Pick up where you left off. Continue Listening plays from your spot, and Continue Reading opens it to read on your own.",
+          "Pick up where you left off. Listen plays from your spot, and Read opens it to read on your own.",
       },
       {
         target: "home.start",
@@ -153,18 +153,19 @@ export const FLOWS: Record<FlowId, WalkthroughFlow> = {
       },
       {
         target: "home.week",
-        // The weekly summary follows the Continue or Browse documents card.
+        // This line is at the top, but the card below it is what Home is for, so the card is explained first.
         title: (c) => (c.hasContinue || c.hasStart ? "Your week" : "Welcome to Home"),
         message: (c) =>
           c.hasDocuments
-            ? "Your reading and listening time this week. Tap Statistics for the full picture."
+            ? "Your reading and listening time this week. Tap it to open Statistics for the full picture."
             : "Your reading and listening time will show here once you start. Statistics has the full picture.",
       },
       {
         target: "home.recent",
         when: (c) => Boolean(c.hasRecent),
-        title: "Recent documents",
-        message: "Documents you've opened recently are here. Swipe to see more, and tap one to jump back in.",
+        title: "Your shelf",
+        message:
+          "Documents you've opened recently are here, each in its own color. Swipe to see more, and tap one to jump back in.",
       },
       {
         target: "home.notes",

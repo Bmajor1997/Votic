@@ -79,10 +79,9 @@ describe("Home", () => {
     };
     await render_with_providers(<Home />, { documents: [withNote, guide] });
     expect(screen.queryByRole("button", { name: "Add document" })).toBeNull();
-    expect(screen.getByText("Statistics")).toBeTruthy();
-    expect(screen.getByText(/Reading 5 min/, { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByText(/Listening 0 min/, { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByRole("header", { name: "Recent files" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "This week: 5 minutes. Open Statistics." })).toBeTruthy();
+    expect(screen.getByTestId("home-week-total").props.children).toBe("5 min");
+    expect(screen.getByRole("header", { name: "Your shelf" })).toBeTruthy();
     expect(screen.getByRole("header", { name: "Recent notes" })).toBeTruthy();
     // Recent notes are snippet cards: the note itself, then where it came from.
     expect(screen.getByText("Review this before the meeting.")).toBeTruthy();
@@ -97,7 +96,7 @@ describe("Home", () => {
     await render_with_providers(<Home />, { documents: [report, guide] });
     expect(screen.getByText("q3 board report FINAL")).toBeTruthy();
     expect(screen.queryByText("Passage 2 of 4")).toBeNull();
-    expect(screen.getByText(/^(\d+% · .+ left|Not started)$/)).toBeTruthy();
+    expect(screen.getByText(/^(\d+% heard, .+ left|Not started, .+ min)$/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Listen: q3 board report FINAL" }));
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/reader",

@@ -11,8 +11,9 @@ navy in dark mode.
 Why: many libraries hold mostly one file type, so coloring by type made every card look alike. A color of its own lets
 someone with low vision find a document at a glance, and the type is still there in words. Color is never the only sign.
 
-The screens move to these colors one at a time, starting with Home. Until a screen has moved, its cards keep the format
-colors below.
+Home uses these colors, for the document to continue and for the covers on the shelf. A cover shows the title and the time
+left, not a page of small text; screen readers also hear the file type. The other screens move one at a time. Until a
+screen has moved, its cards keep the format colors below.
 
 ## Format colors
 
@@ -40,6 +41,6 @@ Small file-type icons, such as those in the import list, keep a color for each s
 
 White document paper and dark body text stay the same in both app themes. At small list sizes the extension remains visible without miniature body text. Color is an additional cue, not a substitute for the label.
 
-This change implements the minimal frame around the existing retained content, explicitly labeled “Text excerpt · reflowed”. It removes decorative folds/spines and uses an honest empty-preview fallback. Saved-position previews are unchanged. Local first-page and image-thumbnail generation and account-scoped caching remain separate implementation work described in the earlier design review. No new file retention, preview uploads, services or billing are introduced.
+This change implements the minimal frame around the existing retained content, explicitly labeled “Text excerpt · reflowed”. It removes decorative folds/spines and uses an honest empty-preview fallback. Local first-page and image-thumbnail generation and account-scoped caching remain separate implementation work described in the earlier design review. No new file retention, preview uploads, services or billing are introduced.
 
 Validation: TypeScript, changed-file ESLint, 68 file-identity tests and targeted component suites. Reference swatches are generated from the implementation palette, not emulator screenshots.

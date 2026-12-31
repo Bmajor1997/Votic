@@ -9,7 +9,7 @@ import { FILE_FORMAT_PALETTE, file_type_palette, resolve_file_type } from "../..
 import { home_notes } from "../../src/home/homeModel";
 import { document_widget_tone, widget_palette, WidgetTone } from "../../src/home/widgetDesign";
 import { router } from "../mocks/expoRouter";
-import { make_theme } from "../../src/theme/ThemeProvider";
+import { document_color, DOCUMENT_INK } from "../../src/design/documentColors";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
 const featured = test_document("featured", "The next chapter", {
@@ -34,7 +34,7 @@ const recent = test_document("recent", "Field Guide", {
   lastOpenedAt: 1,
 });
 
-describe("Colorful Home cards", () => {
+describe("Home cards in document colors", () => {
   it.each([320, 375, 390])(
     "keeps the Listen and Read labels in order at a %s-point phone width",
     async (width) => {
@@ -61,7 +61,7 @@ describe("Colorful Home cards", () => {
         // The old filler lines are gone; progress is one short line.
         expect(screen.queryByText("At your saved position")).toBeNull();
         expect(screen.queryByText("Your story continues here.")).toBeNull();
-        expect(screen.getByText(/^45% · /)).toBeTruthy();
+        expect(screen.getByText(/^45% heard, \d+ min left$/)).toBeTruthy();
       } finally {
         await act(async () => Dimensions.set({ window: originalWindow, screen: originalScreen }));
       }
@@ -97,39 +97,32 @@ describe("Colorful Home cards", () => {
     it(`keeps accessible actions and decorative artwork separate in ${mode} mode`, async () => {
       await AsyncStorage.setItem("votic.mobile.theme.v1", JSON.stringify({ appearanceMode: mode }));
       await render_with_providers(<Home />, { documents: [featured, recent], reduceMotion: true });
-      const theme = make_theme("blue", mode);
-      // One navy featured card; everything else is a neutral card, with no green or colored surfaces.
-      const [continueCard] = screen.getByTestId("home-continue-card").children;
-      expect(typeof continueCard).not.toBe("string");
-      if (typeof continueCard !== "string")
-        expect(StyleSheet.flatten(continueCard.props.style).backgroundColor).toBe(theme.featured);
-      const week = StyleSheet.flatten(screen.getByTestId("home-week-card").props.style);
-      expect(week.backgroundColor).not.toBe(widget_palette(mode === "dark", "activity").surface);
-      expect(
-        StyleSheet.flatten(screen.getByTestId("home-recent-card").props.style).backgroundColor,
-      ).toBeFalsy();
-      expect(StyleSheet.flatten(screen.getByTestId("home-preview-paper").props.style).backgroundColor).toBe(
-        "#FFFFFF",
-      );
+      // Each document's card has that document's own color, the same in light and dark.
+      const color_of = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).backgroundColor;
+      expect(color_of("home-continue-card")).toBe(document_color("featured").main);
+      expect(color_of("home-recent-card")).toBe(document_color("recent").main);
       const listen = screen.getByRole("button", { name: "Listen: The next chapter" });
-      expect(StyleSheet.flatten(listen.props.style).backgroundColor).toBe(theme.accent);
+      expect(StyleSheet.flatten(listen.props.style).backgroundColor).toBe(DOCUMENT_INK);
       const read = screen.getByRole("button", { name: "Read: The next chapter" });
       expect(read.props.accessibilityHint).toContain("without audio controls");
       expect(StyleSheet.flatten(read.props.style).minHeight).toBeGreaterThanOrEqual(48);
-      expect(
-        screen.getByRole("progressbar", { name: "The next chapter progress" }).props.accessibilityValue.now,
-      ).toBe(45);
-      // One meta line on each recent file.
+      // The time left first, then the type and when it was opened, which the cover itself no longer shows.
       expect(screen.getByRole("button", { name: "Open Field Guide" }).props.accessibilityHint).toMatch(
-        /^EPUB · 30% · Opened /,
+        /^1 min left\. EPUB · 30% · Opened /,
       );
+      expect(screen.getByText("1 min left")).toBeTruthy();
       expect(
         screen.getByRole("button", { name: /Pinned note. A useful thought/ }).props.accessibilityHint,
       ).toBe("Opens the document at this passage");
-      for (const artwork of screen.getAllByTestId("home-document-artwork", { includeHiddenElements: true })) {
-        expect(artwork.props.importantForAccessibility).toBe("no-hide-descendants");
-        expect(artwork.props.accessible).toBe(false);
+      const wings = screen.getAllByTestId("document-wings", { includeHiddenElements: true });
+      expect(wings).toHaveLength(2);
+      for (const wing of wings) {
+        expect(wing.props.importantForAccessibility).toBe("no-hide-descendants");
+        expect(wing.props.accessible).toBe(false);
+        expect(wing.props.pointerEvents).toBe("none");
       }
+      // No page of tiny text, on the card or on a cover.
+      expect(screen.queryByTestId("home-document-artwork", { includeHiddenElements: true })).toBeNull();
       await fireEvent.press(screen.getByRole("button", { name: /This week: no reading or listening yet/ }));
       expect(router.push).toHaveBeenCalledWith("/statistics");
       await fireEvent.press(screen.getByRole("button", { name: "See all documents" }));
@@ -250,7 +243,7 @@ describe("Home with an empty library", () => {
     // One compact row, with no motto and no empty dots.
     expect(screen.getByRole("button", { name: /^This week: no reading or listening yet/ })).toBeTruthy();
     expect(screen.getByText("Start listening to build your week")).toBeTruthy();
-    expect(screen.getByRole("header", { name: "Recent files" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Your shelf" })).toBeTruthy();
     expect(screen.getByText("Your shelf starts here")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Recent notes" })).toBeTruthy();
     expect(screen.getByText("No notes yet")).toBeTruthy();
@@ -291,67 +284,81 @@ describe("Quick Notes on Home", () => {
   });
 });
 
-it("previews the saved reading and speech passage without a file icon in Continue", async () => {
-  await render_with_providers(<Home />, {
-    documents: [
-      {
-        ...featured,
-        plainText: "First passage. Saved passage here. Following passage.",
-        sentenceIndex: 1,
-        wordIndex: 1,
-      },
-    ],
-    reduceMotion: true,
-  });
-  expect(screen.queryByText("AT YOUR SAVED POSITION")).toBeNull();
-  expect(screen.getByText("Saved passage here. Following passage.")).toBeTruthy();
-  expect(screen.queryByTestId("home-document-artwork", { includeHiddenElements: true })).toBeNull();
-});
-it("shows an honest fallback when the saved location is unavailable", async () => {
+it("still offers a document whose saved place is past its end", async () => {
   await render_with_providers(<Home />, {
     documents: [{ ...featured, sentenceIndex: 999 }],
     reduceMotion: true,
   });
-  expect(screen.queryByText("AT YOUR SAVED POSITION")).toBeNull();
   expect(screen.getByRole("button", { name: "Listen: The next chapter" })).toBeTruthy();
 });
 
-it("shows retained content as decorative recent-file pages, with the format in the meta line only", async () => {
-  const documents = [
-    { ...recent, id: "html", sourceName: "Field Guide.html", plainText: "A real webpage excerpt." },
-    { ...recent, id: "pdf", sourceName: "Field Guide.pdf", plainText: "A real PDF excerpt." },
-    { ...recent, id: "book", sourceName: "Field Guide.epub", plainText: "A real book excerpt." },
-  ];
-  await render_with_providers(<RecentShelf documents={documents} on_open={() => {}} on_more={() => {}} />);
-  expect(screen.getAllByTestId("home-page-preview", { includeHiddenElements: true })).toHaveLength(3);
-  for (const kind of ["browser", "pdf", "book"])
-    expect(screen.getByTestId(`home-preview-${kind}`, { includeHiddenElements: true })).toBeTruthy();
-  for (const document of documents)
-    expect(screen.getByText(document.plainText, { includeHiddenElements: true })).toBeTruthy();
-  for (const format of ["HTML", "PDF", "EPUB"])
-    expect(screen.getByText(new RegExp(`^${format} · `))).toBeTruthy();
-});
-it("keeps recent files usable when retained preview text is empty", async () => {
-  await render_with_providers(
-    <RecentShelf documents={[{ ...recent, plainText: "" }]} on_open={() => {}} on_more={() => {}} />,
-  );
-  expect(screen.getByText("Preview unavailable", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Open Field Guide" })).toBeTruthy();
+it("keeps a cover usable when its document has no title and no text", async () => {
+  const blank = { ...recent, title: "", plainText: "", progress: 0 };
+  const open = jest.fn(),
+    more = jest.fn();
+  await render_with_providers(<RecentShelf documents={[blank]} on_open={open} on_more={more} />);
+  expect(screen.getByText("Untitled document")).toBeTruthy();
+  expect(screen.getByText("Not started")).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Open Untitled document" }));
+  expect(open).toHaveBeenCalledWith(blank, expect.anything(), expect.anything());
+  await fireEvent.press(screen.getByRole("button", { name: "More options for Untitled document" }));
+  expect(more).toHaveBeenCalledWith(blank);
 });
 
-it.each(["light", "dark"])(
-  "keeps minimal preview paper white and labels real excerpts in %s mode",
-  async (appearanceMode) => {
-    await AsyncStorage.setItem("votic.mobile.theme.v1", JSON.stringify({ appearanceMode }));
-    const doc = { ...recent, sourceName: "sample.pdf", plainText: "Actual retained document content." };
-    await render_with_providers(<RecentShelf documents={[doc]} on_open={() => {}} on_more={() => {}} />);
-    const frame = screen.getByTestId("home-preview-pdf", { includeHiddenElements: true });
-    expect(StyleSheet.flatten(frame.props.style).backgroundColor).toBe("#FFFFFF");
-    expect(
-      StyleSheet.flatten(screen.getByText(doc.plainText, { includeHiddenElements: true }).props.style).color,
-    ).toBe("#202124");
-  },
-);
+it("draws the card and the cover in their document's own color and says the time left", async () => {
+  await render_with_providers(<Home />, { documents: [featured, { ...recent, id: "guide" }] });
+  const color_of = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).backgroundColor;
+  expect(color_of("home-continue-card")).toBe(document_color("featured").main);
+  expect(color_of("home-recent-card")).toBe(document_color("guide").main);
+  expect(color_of("home-continue-card")).not.toBe(color_of("home-recent-card"));
+  expect(screen.getByText("45% heard, 1 min left")).toBeTruthy();
+  expect(screen.getByText("1 min left")).toBeTruthy();
+});
+
+it("starts with one line about the week that opens Statistics", async () => {
+  await render_with_providers(<Home />, { documents: [featured, recent] });
+  const buttons = screen.getAllByRole("button").map((button) => button.props.accessibilityLabel);
+  expect(buttons[0]).toMatch(/^This week: .*Open Statistics\.$/);
+  expect(buttons[1]).toBe("Listen: The next chapter");
+  const week = StyleSheet.flatten(screen.getByTestId("home-week-line").props.style);
+  expect(week.minHeight).toBeGreaterThanOrEqual(48);
+});
+
+it("never cuts a long title on the card or on a cover, at the largest text size", async () => {
+  const originalWindow = Dimensions.get("window");
+  const originalScreen = Dimensions.get("screen");
+  const long = "Proceedings of the Interdepartmental Conference on Harbor Management, Volume Two, Revised";
+  try {
+    await act(async () =>
+      Dimensions.set({ window: { ...originalWindow, width: 320, fontScale: 3 }, screen: originalScreen }),
+    );
+    await render_with_providers(<Home />, {
+      documents: [
+        { ...featured, title: long },
+        { ...recent, title: long },
+      ],
+    });
+    const titles = screen.getAllByText(long);
+    expect(titles).toHaveLength(2);
+    for (const title of titles) {
+      expect(title.props.numberOfLines).toBeUndefined();
+      const { fontSize } = StyleSheet.flatten(title.props.style);
+      // The longest word, "Interdepartmental", still fits on one line of a 320-point phone.
+      const drawn = fontSize * Math.min(3, title.props.maxFontSizeMultiplier);
+      expect(drawn).toBeGreaterThanOrEqual(fontSize);
+      expect(drawn * 0.6 * "Interdepartmental".length).toBeLessThanOrEqual(
+        Math.max(300, fontSize * 0.6 * 17),
+      );
+    }
+    for (const id of ["home-continue-card", "home-recent-card"]) {
+      const card = StyleSheet.flatten(screen.getByTestId(id).props.style);
+      expect(card.height).toBeUndefined();
+      expect(card.maxHeight).toBeUndefined();
+    }
+  } finally {
+    await act(async () => Dimensions.set({ window: originalWindow, screen: originalScreen }));
+  }
+});
 
 it("keeps source-note ink consistent with every file format, including image scans", () => {
   for (const extension of Object.keys(FILE_FORMAT_PALETTE)) {
