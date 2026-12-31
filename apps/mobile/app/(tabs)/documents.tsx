@@ -7,11 +7,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text, TextInput, TextNode } from "../../src/design/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { StyleProp, ViewStyle } from "react-native";
 import { FileTypeIcon } from "../../src/components/FileTypeIcon";
@@ -98,7 +97,7 @@ export default function Documents() {
   const { reduceMotion } = useAccessibilityPreferences();
   const transition = useDocumentTransition();
   const cardRefs = useRef<Record<string, View | null>>({});
-  const titleRefs = useRef<Record<string, Text | null>>({});
+  const titleRefs = useRef<Record<string, TextNode | null>>({});
   const uploadRef = useRef<View>(null);
   const typeFiltersRef = useRef<ScrollView>(null);
   const library = useDocumentLibrary();
@@ -200,7 +199,7 @@ export default function Documents() {
       onPress={() => setCreateOpen(true)}
       style={({ pressed }) => [
         s.headerAction,
-        { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+        { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
       ]}
     >
       <Ionicons name="folder-outline" size={19} color={theme.text} accessible={false} />
@@ -249,7 +248,7 @@ export default function Documents() {
   }
   function document_card_style(): StyleProp<ViewStyle> {
     return listView
-      ? [s.listRow, { borderColor: theme.border, backgroundColor: theme.surface }]
+      ? [s.listRow, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]
       : [s.row, { width: width < 360 || fontScale > 1.3 ? "100%" : "47.5%" }];
   }
   return (
@@ -258,7 +257,7 @@ export default function Documents() {
         <View
           ref={searchTarget}
           collapsable={false}
-          style={[s.search, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[s.search, { backgroundColor: theme.surface, borderColor: theme.controlBorder }]}
         >
           <Ionicons name="search" size={19} color={theme.mutedText} />
           <TextInput
@@ -287,7 +286,7 @@ export default function Documents() {
             style={[
               s.filterButton,
               {
-                borderColor: filterCount ? theme.accent : theme.border,
+                borderColor: filterCount ? theme.accent : theme.controlBorder,
                 backgroundColor: filterCount ? theme.sentenceHighlight : theme.surface,
               },
             ]}
@@ -309,7 +308,7 @@ export default function Documents() {
           accessible
           accessibilityLiveRegion="polite"
           accessibilityLabel={`Processing ${processingName}`}
-          style={[s.status, { borderColor: theme.border, backgroundColor: theme.surface }]}
+          style={[s.status, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
         >
           <FileTypeIcon filename={processingName} status="processing" decorative />
           <ActivityIndicator color={theme.accentText} />
@@ -404,7 +403,7 @@ export default function Documents() {
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel="Layout"
-              style={[s.viewToggle, { borderColor: theme.border }]}
+              style={[s.viewToggle, { borderColor: theme.controlBorder }]}
             >
               {(["grid", "list"] as const).map((option) => (
                 <Pressable
@@ -610,7 +609,7 @@ export default function Documents() {
                 style={({ pressed }) => [
                   s.importChoice,
                   {
-                    borderColor: theme.border,
+                    borderColor: theme.controlBorder,
                     backgroundColor: theme.surface,
                     opacity: pressed ? 0.7 : 1,
                   },
@@ -639,7 +638,7 @@ export default function Documents() {
                 style={({ pressed }) => [
                   s.importChoice,
                   {
-                    borderColor: theme.border,
+                    borderColor: theme.controlBorder,
                     backgroundColor: theme.surface,
                     opacity: pressed ? 0.7 : 1,
                   },
@@ -668,7 +667,11 @@ export default function Documents() {
                 }}
                 style={({ pressed }) => [
                   s.importChoice,
-                  { borderColor: theme.border, backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 },
+                  {
+                    borderColor: theme.controlBorder,
+                    backgroundColor: theme.surface,
+                    opacity: pressed ? 0.7 : 1,
+                  },
                 ]}
               >
                 <View style={[s.importChoiceIcon, { backgroundColor: theme.surfaceMuted }]}>
@@ -764,7 +767,7 @@ export default function Documents() {
                   setFiltersOpen(false);
                   setCreateOpen(true);
                 }}
-                style={[s.newCollection, { borderColor: theme.border }]}
+                style={[s.newCollection, { borderColor: theme.controlBorder }]}
               >
                 <Ionicons name="add" size={20} color={theme.accentText} />
                 <Text style={[s.textButtonLabel, { color: theme.accentText }]}>New collection</Text>
@@ -825,7 +828,7 @@ export default function Documents() {
               onSubmitEditing={create_collection}
               style={[
                 s.collectionInput,
-                { borderColor: theme.border, color: theme.text, backgroundColor: theme.background },
+                { borderColor: theme.controlBorder, color: theme.text, backgroundColor: theme.background },
               ]}
             />
             <Pressable

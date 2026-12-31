@@ -12,7 +12,8 @@ import { VOTIC_GUIDE_SOURCE_NAME, VOTIC_GUIDE_TEXT } from "../onboarding/voticGu
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { PropsWithChildren, useState, useRef } from "react";
-import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import {
   useAccessibilityPreferences,
   ReadingSpacing,
@@ -63,7 +64,7 @@ function Choices<T extends string>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={title}
-      style={[s.choices, { borderColor: theme.border }]}
+      style={[s.choices, { borderColor: theme.cardBorder }]}
     >
       {options.map((item, index) => (
         <Pressable
@@ -119,7 +120,7 @@ function Toggle({
 }) {
   const { theme } = useVoticTheme();
   return (
-    <View style={[s.toggle, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.toggle, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       <View style={s.copy}>
         <Text style={[s.controlLabel, { color: theme.text }]}>{label}</Text>
         <Text style={[s.optionDetail, { color: theme.mutedText }]}>{detail}</Text>
@@ -178,7 +179,7 @@ function AppearanceSettings() {
                 s.swatchTouch,
                 {
                   backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
-                  borderColor: accentName === color ? theme.accentText : theme.border,
+                  borderColor: accentName === color ? theme.accentText : theme.controlBorder,
                 },
               ]}
             >
@@ -215,10 +216,10 @@ function ReadingPreview() {
       accessible
       accessibilityLabel={`Preview: ${TEXT_SIZE_LABELS[a.textSize]} text, ${SPACING_LABELS[a.readingSpacing]} spacing`}
       accessibilityLiveRegion="polite"
-      style={[s.preview, { borderColor: theme.border, backgroundColor: theme.surface }]}
+      style={[s.preview, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
     >
       <Text style={[s.previewLabel, { color: theme.mutedText }]}>PREVIEW</Text>
-      <Text style={[style, { color: theme.text }]}>
+      <Text phoneFont style={[style, { color: theme.text }]}>
         The library was quiet that morning. She opened the old notebook and began to read, one careful line at
         a time.
       </Text>

@@ -32,11 +32,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
+import { AnimatedText, Text, TextInput, TextInputNode } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../src/accessibility/AccessibilityProvider";
 import { useActivity } from "../src/activity/ActivityProvider";
@@ -130,7 +129,6 @@ import {
   useWalkthroughTrigger,
   useAnswerSourceTip,
 } from "../src/walkthrough/WalkthroughProvider";
-import { ACCESSIBLE_FONT_BOLD } from "../src/reader/readerFontNames";
 
 /** Read: the document without audio controls. Listen: the document with narration controls. */
 type ReaderMode = "read" | "listen";
@@ -283,7 +281,7 @@ function ReaderContent() {
   const showAskRecording = askVoiceBusy && askVoicePhase !== "reviewing";
   const [askMessages, setAskMessages] = useState<ReaderAskMessage[]>([]);
   const [askSending, setAskSending] = useState(false);
-  const askInputRef = useRef<TextInput>(null);
+  const askInputRef = useRef<TextInputNode>(null);
   useWebAutoGrow(askInputRef, askQuestion, ASK_INPUT_MIN_HEIGHT, ASK_INPUT_MAX_HEIGHT);
   const [askError, setAskError] = useState("");
   const { unanswered, setUnanswered, summaryFailed, setSummaryFailed, ask_once } = useAskOnce();
@@ -672,7 +670,7 @@ function ReaderContent() {
             accessibilityLabel="Where you left off"
             style={s.summaryTitleRow}
           >
-            <Ionicons accessible={false} name="bookmark" size={17} color={theme.accent} />
+            <Ionicons accessible={false} name="bookmark" size={17} color={theme.accentText} />
             <Text style={[s.summaryTitle, { color: theme.text }]}>Where you left off</Text>
           </View>
           <Text style={[s.askAnswerSource, { color: theme.mutedText }]}>
@@ -1465,7 +1463,7 @@ function ReaderContent() {
                 >
                   <View style={s.documentIdentity}>
                     {activeDocument ? <DocumentCover document={activeDocument} size="sm" /> : null}
-                    <Animated.Text
+                    <AnimatedText
                       ref={titleNode}
                       numberOfLines={1}
                       maxFontSizeMultiplier={1.2}
@@ -1479,7 +1477,7 @@ function ReaderContent() {
                       ]}
                     >
                       {document_heading(activeDocument, "Document reader")}
-                    </Animated.Text>
+                    </AnimatedText>
                   </View>
                   <View style={s.progressCopy}>
                     <Text maxFontSizeMultiplier={1.2} style={[s.progressText, { color: theme.mutedText }]}>
@@ -1559,6 +1557,7 @@ function ReaderContent() {
                         const tokens = current && listening ? passage_tokens(passage) : [];
                         return (
                           <Text
+                            phoneFont
                             key={passageIndex}
                             onLayout={(event) => measure_sentence(passageIndex, event)}
                             {...(current &&
@@ -1603,9 +1602,6 @@ function ReaderContent() {
                                             ...(accessibility.wordEmphasis && {
                                               fontWeight: "900",
                                               fontSize: spoken_word_size(readingType.fontSize as number),
-                                              ...(accessibility.readerFont === "accessible" && {
-                                                fontFamily: ACCESSIBLE_FONT_BOLD,
-                                              }),
                                             }),
                                           }
                                         : undefined
@@ -2100,7 +2096,7 @@ function ConversationSummaryCard({
       style={[s.summaryCard, { borderColor: theme.border, backgroundColor: theme.surface }]}
     >
       <View style={s.summaryTitleRow}>
-        <Ionicons accessible={false} name="sparkles" size={17} color={theme.accent} />
+        <Ionicons accessible={false} name="sparkles" size={17} color={theme.accentText} />
         <Text style={[s.summaryTitle, { color: theme.text }]}>Conversation summary</Text>
       </View>
       <AIResponse key={summary.text} text={summary.text} style={[text.words, { color: theme.text }]} />

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { FileTypeIcon } from "../components/FileTypeIcon";
 import { mix, useVoticTheme } from "../theme/ThemeProvider";
 

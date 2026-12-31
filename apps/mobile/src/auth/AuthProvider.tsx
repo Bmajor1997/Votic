@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import { AppState, Pressable, Text, View } from "react-native";
+import { AppState, Pressable, View } from "react-native";
+import { Text } from "../design/Text";
 import { flush_diagnostics, set_diagnostic_owner } from "../storage/diagnostics";
 import * as Speech from "expo-speech";
 import { notification_player } from "../playback/notificationPlayback";

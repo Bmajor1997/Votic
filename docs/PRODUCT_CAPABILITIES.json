@@ -372,11 +372,57 @@
           "storage"
         ],
         "method": "journey"
+      },
+      {
+        "id": "VOTIC-READ-001-A3",
+        "text": "Every screen uses Votic's easier-to-read font, in its bold file where text is bold, while document text keeps the font the person chose",
+        "covers": [
+          "accessibility",
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-READ-001-A4",
+        "text": "The first screen waits for the font, and the app still opens in the phone's font when it can't be loaded",
+        "covers": [
+          "accessibility",
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-READ-001-A5",
+        "text": "Text and control edges stay readable in every accent color and appearance, dark pages are navy, and High contrast stays black",
+        "covers": [
+          "accessibility",
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-READ-001-A6",
+        "text": "The launch screen has the colors of the app's own light and dark pages",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-READ-001-A7",
+        "text": "A page title grows with the phone's text size without its longest word being cut",
+        "covers": [
+          "accessibility",
+          "screen"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/app/reader.tsx",
-      "apps/mobile/src/reader/readerText.ts"
+      "apps/mobile/src/reader/readerText.ts",
+      "apps/mobile/src/design/Text.tsx",
+      "apps/mobile/src/theme/ThemeProvider.tsx"
     ],
     "verification": [
       {
@@ -402,6 +448,86 @@
         "criteria": [
           "VOTIC-READ-001-A1",
           "VOTIC-READ-001-A2"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "draws text and typed text with the regular file and bold text with the bold file",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "keeps the phone's or the serif font for document text when that was chosen",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "is used by every screen, so none can forget the bold file",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A3"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/rootLayout.test.tsx",
+        "case": "waits for the font before the first screen, and opens without it when it can't be loaded",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/integration/rootLayout.test.tsx",
+        "case": "opens after a few seconds when the font never answers",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "uses the phone's font, still bold where it matters, when the files did not load",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A4"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "keep text and control edges readable in every accent color and appearance",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "uses navy instead of black, except for the Reader's High contrast page",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "opens the app on the same colors as its first page",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A6"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/newLook.component.test.tsx",
+        "case": "stop growing when their longest word fills the row, so nothing is cut",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-READ-001-A7"
         ]
       }
     ],

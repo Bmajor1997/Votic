@@ -1,7 +1,8 @@
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { radii, spacing } from "../../design/tokens";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import { DateFilter, NotesFilter } from "../notesList";
@@ -143,7 +144,7 @@ export function NotesFilterSheet({
             <Pressable
               accessibilityRole="button"
               onPress={on_reset}
-              style={[s.reset, { borderColor: theme.border }]}
+              style={[s.reset, { borderColor: theme.controlBorder }]}
             >
               <Text style={[s.resetText, { color: theme.text }]}>Reset</Text>
             </Pressable>
@@ -192,7 +193,7 @@ function Chip({
       style={[
         s.chip,
         {
-          borderColor: selected ? theme.accent : theme.border,
+          borderColor: selected ? theme.accent : theme.controlBorder,
           backgroundColor: selected ? theme.sentenceHighlight : theme.surface,
         },
       ]}

@@ -15,9 +15,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text, TextNode } from "../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -66,11 +66,11 @@ export function AccountSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
-  const heading = useRef<Text>(null);
+  const heading = useRef<TextNode>(null);
   const signOutRow = useRef<View>(null);
   const deleteRow = useRef<View>(null);
   const destructive = theme.isDark ? "#FFB4B4" : "#B91C1C";
-  function focus(target: Text | View | null) {
+  function focus(target: TextNode | View | null) {
     // findNodeHandle isn't supported on web, where the browser keeps focus on its own.
     try {
       const handle = target && Platform.OS !== "web" ? findNodeHandle(target) : null;
@@ -366,7 +366,7 @@ export function AccountSettings() {
               accessibilityState={{ disabled: busy }}
               disabled={busy}
               onPress={close}
-              style={[s.button, { borderColor: theme.border, backgroundColor: theme.surface }]}
+              style={[s.button, { borderColor: theme.controlBorder, backgroundColor: theme.surface }]}
             >
               <Text style={[s.title, { color: theme.text }]}>{final ? "Keep account" : "Cancel"}</Text>
             </Pressable>
@@ -653,7 +653,7 @@ function AccountRow({
       onPress={on_press}
       style={({ pressed }) => [
         s.row,
-        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
+        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.cardBorder },
       ]}
     >
       <Ionicons name={icon} size={24} color={danger ? destructive : theme.accentText} accessible={false} />

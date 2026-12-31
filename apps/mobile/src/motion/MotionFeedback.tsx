@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { AccessibilityInfo, Animated, AppState, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, AppState, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useAccountData } from "../storage/AccountDataProvider";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

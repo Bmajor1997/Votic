@@ -5,12 +5,12 @@ import {
   Easing,
   Platform,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { mix, useVoticTheme } from "../theme/ThemeProvider";
 

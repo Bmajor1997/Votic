@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { controlSizes, radii, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
@@ -34,7 +35,7 @@ export function EmptyState({
     return (
       <View
         testID={testID}
-        style={[s.compact, { borderColor: theme.border, backgroundColor: theme.surface }]}
+        style={[s.compact, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
       >
         {icon ? <Ionicons name={icon} size={22} color={theme.mutedText} accessible={false} /> : null}
         <View accessible style={s.grow}>

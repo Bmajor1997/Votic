@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen } from "@testing-library/react-native";
+import { useFonts } from "expo-font";
 import RootLayout from "../../app/_layout";
 import { ONBOARDING_KEY } from "../../src/onboarding/OnboardingProvider";
 import { load_account_preferences } from "../../src/onboarding/accountPreferences";
@@ -67,6 +68,23 @@ describe("root navigation", () => {
       presentation: "transparentModal",
       contentStyle: { backgroundColor: "transparent" },
     });
+    expect(current_screens()).toEqual(APP);
+  });
+
+  it("waits for the font before the first screen, and opens without it when it can't be loaded", async () => {
+    await seed_storage({});
+    const fonts = jest.mocked(useFonts).mockReturnValue([false, null]);
+    expect(await render_layout()).toEqual([]);
+    fonts.mockReturnValue([false, new Error("no font")]);
+    await screen.rerender(<RootLayout />);
+    expect(current_screens()).toEqual(APP);
+  });
+
+  it("opens after a few seconds when the font never answers", async () => {
+    await seed_storage({});
+    jest.mocked(useFonts).mockReturnValue([false, null]);
+    expect(await render_layout()).toEqual([]);
+    await act(async () => jest.advanceTimersByTime(3000));
     expect(current_screens()).toEqual(APP);
   });
 

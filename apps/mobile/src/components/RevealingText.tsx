@@ -1,4 +1,5 @@
-import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
+import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { mix, useVoticTheme } from "../theme/ThemeProvider";
 import { ai_shimmer_colors } from "./aiShimmerColors";

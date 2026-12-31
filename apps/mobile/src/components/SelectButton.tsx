@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { Text } from "../design/Text";
 import { controlSizes, radii, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
@@ -22,7 +23,7 @@ export function SelectButton({
       onPress={on_press}
       style={({ pressed }) => [
         s.button,
-        { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+        { borderColor: theme.controlBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
       ]}
     >
       <Ionicons name="checkmark-circle-outline" size={18} color={theme.accentText} accessible={false} />

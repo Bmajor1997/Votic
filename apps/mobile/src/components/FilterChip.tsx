@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { Text } from "../design/Text";
 import { controlSizes, radii, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
@@ -28,7 +29,10 @@ export function FilterChip({
         s.chip,
         selected
           ? { backgroundColor: theme.accent, borderColor: theme.accent }
-          : { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
+          : {
+              backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+              borderColor: theme.controlBorder,
+            },
       ]}
     >
       <Text style={[s.text, { color: selected ? theme.onAccent : theme.text }]}>{label}</Text>

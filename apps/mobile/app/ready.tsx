@@ -1,6 +1,7 @@
 import { editorial } from "../src/design/editorial";
 import { useEffect } from "react";
-import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { VoticLogo } from "../src/components/VoticLogo";
 import { spacing } from "../src/design/tokens";

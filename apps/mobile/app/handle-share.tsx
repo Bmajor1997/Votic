@@ -3,7 +3,8 @@ import { FileTypeIcon } from "../src/components/FileTypeIcon";
 import { router } from "expo-router";
 import { clearSharedPayloads, useIncomingShare } from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { spacing, radii } from "../src/design/tokens";
 import {

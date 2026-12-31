@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useRef, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../design/Text";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
 export type AskConversationAction = {

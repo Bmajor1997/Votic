@@ -1,12 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Speech from "expo-speech";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../design/Text";
 import { HighlightMode, useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { radii, spacing } from "../design/tokens";
 import { useVoticPurpose } from "../personalization/PurposeProvider";
 import { format_playback_rate } from "../playback/rates";
-import { ACCESSIBLE_FONT_BOLD } from "../reader/readerFontNames";
 import { reader_type } from "../reader/readerText";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { useDeviceVoices } from "../voices/useDeviceVoices";
@@ -164,7 +164,7 @@ export function ListeningStep({
                     s.voice,
                     roomy && s.half,
                     {
-                      borderColor: selected ? theme.accent : theme.border,
+                      borderColor: selected ? theme.accent : theme.controlBorder,
                       backgroundColor: selected
                         ? theme.sentenceHighlight
                         : pressed
@@ -249,7 +249,7 @@ export function ListeningStep({
                 s.follow,
                 roomy && s.third,
                 {
-                  borderColor: selected ? theme.accent : theme.border,
+                  borderColor: selected ? theme.accent : theme.controlBorder,
                   backgroundColor: selected
                     ? theme.sentenceHighlight
                     : pressed
@@ -332,6 +332,7 @@ export function ListeningPlayer({
       </View>
       <View style={[s.paper, { backgroundColor: theme.surface }]}>
         <Text
+          phoneFont
           style={[
             type,
             s.paperText,
@@ -351,7 +352,6 @@ export function ListeningPlayer({
                       ...(a.wordEmphasis && {
                         fontWeight: "900",
                         fontSize: (type.fontSize as number) + 2,
-                        ...(a.readerFont === "accessible" && { fontFamily: ACCESSIBLE_FONT_BOLD }),
                       }),
                     }
                   : undefined

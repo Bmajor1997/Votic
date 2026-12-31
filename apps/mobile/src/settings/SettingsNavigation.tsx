@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ComponentProps, PropsWithChildren } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { Screen } from "../components/Screen";
 import { card, radii, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
@@ -79,7 +80,9 @@ export function SettingsGroup({ children, title }: PropsWithChildren<{ title?: s
           {title}
         </Text>
       ) : null}
-      <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>{children}</View>
+      <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+        {children}
+      </View>
     </View>
   );
 }

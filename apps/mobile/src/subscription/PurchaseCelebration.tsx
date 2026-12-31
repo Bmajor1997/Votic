@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { BrandMark, useMarkFlight } from "../onboarding/WelcomeMotion";
 import { useVoticTheme } from "../theme/ThemeProvider";

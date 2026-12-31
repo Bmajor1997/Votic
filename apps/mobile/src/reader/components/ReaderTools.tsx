@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMotionValue } from "../../motion/useMotionValue";
 import { MOTION } from "../../motion/motionSpec";
 import { router } from "expo-router";
-import { Animated, Pressable, Text, TextInput, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
+import { Text, TextInput } from "../../design/Text";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import type { useReaderFind } from "../useReaderFind";
 import { useWalkthroughTarget } from "../../walkthrough/WalkthroughProvider";
@@ -117,7 +118,7 @@ export function ReaderTools({
             style={{
               minHeight: 48,
               color: theme.text,
-              borderColor: theme.border,
+              borderColor: theme.controlBorder,
               borderWidth: 1,
               padding: 8,
               borderRadius: 8,

@@ -1,7 +1,8 @@
 import { DocumentCover } from "../components/DocumentCover";
 import { editorial } from "../design/editorial";
 import { Ionicons } from "@expo/vector-icons";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { radii, spacing } from "../design/tokens";
@@ -75,7 +76,7 @@ export function DocumentOpenSheet({
                   style={({ pressed }) => [
                     s.choice,
                     {
-                      borderColor: theme.border,
+                      borderColor: theme.controlBorder,
                       backgroundColor: pressed ? theme.brandTint : theme.surface,
                       opacity: pressed ? 0.7 : 1,
                     },

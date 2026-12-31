@@ -1,7 +1,8 @@
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { radii, spacing, typography } from "../../design/tokens";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import { NoteItem } from "../notesList";
@@ -67,7 +68,7 @@ export function NoteOptionsMenu({
           <Pressable
             accessibilityRole="button"
             onPress={on_close}
-            style={[s.cancel, { borderColor: theme.border }]}
+            style={[s.cancel, { borderColor: theme.controlBorder }]}
           >
             <Text style={[s.cancelText, { color: theme.text }]}>Cancel</Text>
           </Pressable>

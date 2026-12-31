@@ -4,12 +4,12 @@ import {
   Easing,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { ShimmerStatusLabel } from "./ShimmerStatusLabel";
 import { RevealingText } from "./RevealingText";

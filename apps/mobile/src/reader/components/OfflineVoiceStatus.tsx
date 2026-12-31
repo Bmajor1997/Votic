@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AppState, Pressable, Text, View } from "react-native";
+import { AppState, Pressable, View } from "react-native";
+import { Text } from "../../design/Text";
 import { notification_player } from "../../playback/notificationPlayback";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 
@@ -38,7 +39,7 @@ export function OfflineVoiceStatus({ voice }: { voice?: string | null }) {
     };
   }, [voice]);
   return (
-    <View style={{ gap: 8, padding: 16, borderColor: theme.border, borderWidth: 1, borderRadius: 12 }}>
+    <View style={{ gap: 8, padding: 16, borderColor: theme.cardBorder, borderWidth: 1, borderRadius: 12 }}>
       <Text style={{ color: theme.text, fontWeight: "700" }}>Document saved on this device</Text>
       <Text accessibilityLiveRegion="polite" style={{ color: theme.mutedText }}>
         {messages[status]}

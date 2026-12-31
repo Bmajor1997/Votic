@@ -28,7 +28,7 @@ import { SubscriptionProvider, useSubscription } from "../src/subscription/Subsc
 import { WalkthroughProvider } from "../src/walkthrough/WalkthroughProvider";
 import { NotificationPlaybackSync } from "../src/playback/NotificationPlaybackSync";
 import { WidgetSync } from "../src/widgets/WidgetSync";
-import { useReaderFonts } from "../src/reader/readerFonts";
+import { AppFontsProvider, useAppFonts } from "../src/design/Text";
 import { AppErrorScreen } from "../src/components/AppErrorScreen";
 
 export function ErrorBoundary({ retry, error }: { error: Error; retry: () => Promise<void> }) {
@@ -60,16 +60,19 @@ function app_stage(
   return { signedIn, personalized, subscribed, waiting };
 }
 
-function ThemedStack() {
-  const { theme } = useVoticTheme();
+function ThemedStack({ fontsReady }: { fontsReady: boolean }) {
+  const { theme, hydrated: themeHydrated } = useVoticTheme();
   const { user, hydrated } = useAuth();
   const setup = useAccountSetup();
   const tour = useIntro();
   const subscription = useSubscription();
   const { reduceMotion } = useAccessibilityPreferences();
+  // The font and the saved colors are part of the first screen, so it doesn't open in one look and jump to another.
+  const lookReady = fontsReady && themeHydrated;
+  const ready = hydrated && tour.hydrated && lookReady;
   useEffect(() => {
-    if (hydrated && tour.hydrated) Promise.resolve(SplashScreen.hideAsync?.()).catch(() => {});
-  }, [hydrated, tour.hydrated]);
+    if (ready) Promise.resolve(SplashScreen.hideAsync?.()).catch(() => {});
+  }, [ready]);
   useEffect(() => {
     if (!user || !hydrated || setup.loading || subscription.checking) return;
     const frame = requestAnimationFrame(() => {
@@ -78,7 +81,7 @@ function ThemedStack() {
     });
     return () => cancelAnimationFrame(frame);
   }, [user, hydrated, setup.loading, subscription.checking]);
-  if (!hydrated || !tour.hydrated) return null;
+  if (!ready) return null;
   const { signedIn, personalized, subscribed, waiting } = app_stage(Boolean(user), setup, subscription);
   if (waiting)
     return (
@@ -192,32 +195,34 @@ function ThemedStack() {
 }
 
 export default function RootLayout() {
-  useReaderFonts();
+  const fonts = useAppFonts();
   return (
-    <OnboardingProvider>
-      <ThemeProvider>
-        <AccessibilityProvider>
-          <PurposeProvider>
-            <AuthProvider>
-              <SubscriptionProvider>
-                <IntroProvider>
-                  <AccountSetupProvider>
-                    <AiConsentProvider>
-                      <AccountDataProvider>
-                        <ActivityProvider>
-                          <ThemedStack />
-                          <UpdateNotice />
-                        </ActivityProvider>
-                      </AccountDataProvider>
-                    </AiConsentProvider>
-                  </AccountSetupProvider>
-                </IntroProvider>
-              </SubscriptionProvider>
-            </AuthProvider>
-          </PurposeProvider>
-        </AccessibilityProvider>
-      </ThemeProvider>
-    </OnboardingProvider>
+    <AppFontsProvider loaded={fonts.loaded}>
+      <OnboardingProvider>
+        <ThemeProvider>
+          <AccessibilityProvider>
+            <PurposeProvider>
+              <AuthProvider>
+                <SubscriptionProvider>
+                  <IntroProvider>
+                    <AccountSetupProvider>
+                      <AiConsentProvider>
+                        <AccountDataProvider>
+                          <ActivityProvider>
+                            <ThemedStack fontsReady={fonts.ready} />
+                            <UpdateNotice />
+                          </ActivityProvider>
+                        </AccountDataProvider>
+                      </AiConsentProvider>
+                    </AccountSetupProvider>
+                  </IntroProvider>
+                </SubscriptionProvider>
+              </AuthProvider>
+            </PurposeProvider>
+          </AccessibilityProvider>
+        </ThemeProvider>
+      </OnboardingProvider>
+    </AppFontsProvider>
   );
 }
 

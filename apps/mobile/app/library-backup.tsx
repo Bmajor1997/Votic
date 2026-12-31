@@ -1,7 +1,8 @@
 import { AppSwitch } from "../src/components/AppSwitch";
 import { decode_document_bytes } from "../src/documents/textEncoding";
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/design/Text";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";

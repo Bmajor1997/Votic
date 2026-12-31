@@ -1,7 +1,8 @@
 import { editorial } from "../design/editorial";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../design/Text";
 import { VoticLogo } from "../components/VoticLogo";
 import { BrandMark } from "../onboarding/WelcomeMotion";
 import { useVoticTheme } from "../theme/ThemeProvider";
@@ -50,7 +51,7 @@ export function PaywallBenefits() {
   return (
     <View
       accessibilityLabel="Compare Votic Free and Votic Plus"
-      style={[s.card, { borderColor: theme.border, backgroundColor: theme.surface }]}
+      style={[s.card, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
     >
       <Text accessibilityRole="header" style={[p.sectionTitle, s.cardTitle, { color: theme.text }]}>
         Compare Free and Plus
@@ -93,7 +94,7 @@ export function PaywallQuestions({ store }: { store: "App Store" | "Google Play"
   const { theme } = useVoticTheme();
   const [expanded, setExpanded] = useState(false);
   return (
-    <View style={[s.helpCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.helpCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Questions about plans"

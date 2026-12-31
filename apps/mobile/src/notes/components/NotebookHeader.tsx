@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { DocumentTypeIcon } from "../../components/DocumentTypeIcon";
 import { radii, spacing } from "../../design/tokens";
 import { readable_title } from "../../documents/documentDisplay";
@@ -34,7 +35,7 @@ export function NotebookHeader({
         <Ionicons name="chevron-back" size={20} color={theme.accentText} />
         <Text style={[s.backText, { color: theme.accentText }]}>All notebooks</Text>
       </Pressable>
-      <View style={[s.hero, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+      <View style={[s.hero, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}>
         <View style={s.heading}>
           <DocumentTypeIcon sourceName={notebook.sourceName} size={44} />
           <View style={s.copy}>
@@ -52,7 +53,10 @@ export function NotebookHeader({
             onPress={() => setToolsOpen((open) => !open)}
             style={[
               s.tools,
-              { borderColor: theme.border, backgroundColor: toolsOpen ? theme.brandTint : theme.surface },
+              {
+                borderColor: theme.controlBorder,
+                backgroundColor: toolsOpen ? theme.brandTint : theme.surface,
+              },
             ]}
           >
             <Text style={[s.actionText, { color: theme.text }]}>Notebook tools</Text>
@@ -85,9 +89,9 @@ function NotebookAction({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={on_press}
-      style={[s.action, { borderColor: theme.border }]}
+      style={[s.action, { borderColor: theme.controlBorder }]}
     >
-      <Ionicons name={icon} size={17} color={theme.accent} />
+      <Ionicons name={icon} size={17} color={theme.accentText} />
       <Text style={[s.actionText, { color: theme.text }]}>{label}</Text>
     </Pressable>
   );

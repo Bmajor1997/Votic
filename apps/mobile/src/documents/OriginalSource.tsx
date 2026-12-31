@@ -1,4 +1,5 @@
-import { Alert, Linking, Pressable, Text } from "react-native";
+import { Alert, Linking, Pressable } from "react-native";
+import { Text } from "../design/Text";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { safe_source_url } from "./sourceInformation";
 

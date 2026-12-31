@@ -1,6 +1,7 @@
 import { AppSwitch } from "../components/AppSwitch";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../design/Text";
 import { spacing } from "../design/tokens";
 import { useAuth } from "../auth/AuthProvider";
 import { diagnostic_consent, set_diagnostic_consent } from "../storage/diagnostics";

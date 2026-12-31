@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { spacing, typography } from "../../design/tokens";
 import { VoticDocument } from "../../documents/types";
 import { SecondaryButton } from "../../onboarding/components";

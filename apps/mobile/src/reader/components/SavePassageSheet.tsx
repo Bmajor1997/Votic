@@ -1,15 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../design/Text";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { radii, spacing, typography } from "../../design/tokens";
 import { NoteType, SavedPassage } from "../../documents/types";
@@ -75,7 +67,11 @@ function SavePassageForm({
   const [title, setTitle] = useState(savedPassage?.title || "");
   const [noteType, setNoteType] = useState<NoteType>(savedPassage?.noteType || "note");
   const [tags, setTags] = useState((savedPassage?.tags || []).join(", "));
-  const fieldColors = { color: theme.text, borderColor: theme.border, backgroundColor: theme.background };
+  const fieldColors = {
+    color: theme.text,
+    borderColor: theme.controlBorder,
+    backgroundColor: theme.background,
+  };
   return (
     <KeyboardAvoidingView
       style={sheetStyles.modalBackdrop}
@@ -135,7 +131,7 @@ function SavePassageForm({
                 style={[
                   s.type,
                   {
-                    borderColor: selected ? theme.accent : theme.border,
+                    borderColor: selected ? theme.accent : theme.controlBorder,
                     backgroundColor: selected ? theme.sentenceHighlight : theme.surface,
                   },
                 ]}
@@ -174,7 +170,7 @@ function SavePassageForm({
               onPress={on_remove}
               style={({ pressed }) => [
                 s.removeButton,
-                { borderColor: theme.border, opacity: pressed ? 0.65 : 1 },
+                { borderColor: theme.controlBorder, opacity: pressed ? 0.65 : 1 },
               ]}
             >
               <Text style={[s.removeText, { color: theme.text }]}>Remove</Text>

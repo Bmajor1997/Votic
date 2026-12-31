@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../../design/Text";
 import { card, spacing, type } from "../../design/tokens";
-import { editorial } from "../../design/editorial";
 import { readable_title } from "../../documents/documentDisplay";
 import { SavedPassage, VoticDocument } from "../../documents/types";
 import { useVoticTheme } from "../../theme/ThemeProvider";
@@ -40,7 +40,7 @@ export function NoteSnippetCard({
   const { fontScale } = useWindowDimensions();
   const snippet = note_snippet(passage);
   const source = note_source(document);
-  // The person's own note reads as interface text; a saved passage is the document's text, so it's serif.
+  // A saved passage without a note of its own is the document's text.
   const quoted = !passage.note?.trim();
   return (
     <Pressable
@@ -52,7 +52,7 @@ export function NoteSnippetCard({
       style={({ pressed }) => [
         s.card,
         width ? { width } : s.full,
-        { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+        { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
       ]}
     >
       <Text
@@ -76,7 +76,7 @@ const s = StyleSheet.create({
   card: { ...card, padding: spacing.md + 2, gap: spacing.sm, minHeight: 112 },
   full: { alignSelf: "stretch" },
   note: { ...type.body, fontSize: 15, lineHeight: 21 },
-  quote: { ...editorial, fontSize: 15, lineHeight: 21, letterSpacing: 0 },
+  quote: { fontSize: 15, lineHeight: 21, letterSpacing: 0 },
   footer: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: "auto" },
   source: { ...type.meta, flexShrink: 1 },
 });

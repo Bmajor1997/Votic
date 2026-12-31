@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ComponentProps, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useDocumentLibrary } from "../documents/DocumentLibraryProvider";
 import { useOnboarding } from "../onboarding/OnboardingProvider";
 import { spacing, typography } from "../design/tokens";
@@ -54,10 +55,10 @@ export function LearnVoticSettings() {
           onPress={() => replay(section)}
           style={({ pressed }) => [
             s.row,
-            { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+            { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
           ]}
         >
-          <Ionicons name={ICONS[section]} size={21} color={theme.accent} />
+          <Ionicons name={ICONS[section]} size={21} color={theme.accentText} />
           <Text style={[s.rowText, { color: theme.text }]}>{SECTION_LABELS[section]}</Text>
           <Ionicons name="play-circle-outline" size={20} color={theme.mutedText} />
         </Pressable>
@@ -72,7 +73,7 @@ export function LearnVoticSettings() {
         }}
         style={s.resetAll}
       >
-        <Text style={[s.resetText, { color: theme.accent }]}>Show all walkthroughs and tips again</Text>
+        <Text style={[s.resetText, { color: theme.accentText }]}>Show all walkthroughs and tips again</Text>
       </Pressable>
       {message ? (
         <Text accessibilityLiveRegion="polite" style={[s.message, { color: theme.mutedText }]}>

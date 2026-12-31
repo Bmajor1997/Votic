@@ -9,10 +9,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../design/Text";
 import { DocumentCover } from "../components/DocumentCover";
 import { controlSizes, radii, spacing } from "../design/tokens";
 import { sheetStyles } from "../reader/components/sheetStyles";
@@ -173,7 +172,11 @@ export function DocumentActionsSheet({
                       }}
                       style={[
                         s.input,
-                        { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
+                        {
+                          color: theme.text,
+                          borderColor: theme.controlBorder,
+                          backgroundColor: theme.background,
+                        },
                       ]}
                     />
                     <Text style={[s.hint, { color: theme.mutedText }]}>
@@ -234,7 +237,11 @@ export function DocumentActionsSheet({
                         style={[
                           s.input,
                           s.newInput,
-                          { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
+                          {
+                            color: theme.text,
+                            borderColor: theme.controlBorder,
+                            backgroundColor: theme.background,
+                          },
                         ]}
                       />
                       <Pressable
@@ -245,10 +252,10 @@ export function DocumentActionsSheet({
                         onPress={create_and_move}
                         style={[
                           s.addButton,
-                          { borderColor: theme.border, opacity: newCollection.trim() ? 1 : 0.5 },
+                          { borderColor: theme.controlBorder, opacity: newCollection.trim() ? 1 : 0.5 },
                         ]}
                       >
-                        <Ionicons name="add" size={22} color={theme.accent} />
+                        <Ionicons name="add" size={22} color={theme.accentText} />
                       </Pressable>
                     </View>
                   </View>

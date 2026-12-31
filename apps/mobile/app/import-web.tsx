@@ -2,7 +2,8 @@ import { useMotionFeedback } from "../src/motion/MotionFeedback";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { import_web_page } from "../src/api/voticApi";
 import { FreeDocumentLimitError, useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
@@ -51,14 +52,14 @@ export default function ImportWebScreen() {
       <BackHeader title="Import webpage" />
       <View style={s.content}>
         <View style={[s.hero, { backgroundColor: theme.surfaceMuted }]}>
-          <Ionicons name="link-outline" size={30} color={theme.accent} />
+          <Ionicons name="link-outline" size={30} color={theme.accentText} />
           <Text style={[s.heroTitle, { color: theme.text }]}>Turn a webpage into a clean Votic document</Text>
           <Text style={[s.copy, { color: theme.mutedText }]}>
             Paste a public article or webpage link. Votic removes navigation, scripts, repeated clutter, and
             common page chrome before saving the readable text.
           </Text>
         </View>
-        <View style={[s.field, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <View style={[s.field, { borderColor: theme.controlBorder, backgroundColor: theme.surface }]}>
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}

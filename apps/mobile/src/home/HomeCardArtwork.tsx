@@ -1,10 +1,10 @@
 import { memo, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { VoticDocument } from "../documents/types";
 import { split_passages } from "../documents/passages";
 import { resolve_file_type } from "../documents/fileTypes";
 import { document_type_label } from "../documents/documentDisplay";
-import { editorial } from "../design/editorial";
 
 /** Which kind of sheet the preview is (for tests and future styling); the type itself is named in the card's text. */
 function preview_identity(document: VoticDocument) {
@@ -65,5 +65,5 @@ const s = StyleSheet.create({
     overflow: "hidden",
   },
   page: { flex: 1, paddingHorizontal: 14, paddingVertical: 14, overflow: "hidden" },
-  content: { ...editorial, color: "#202124", fontSize: 12, lineHeight: 18, letterSpacing: 0 },
+  content: { color: "#202124", fontSize: 12, lineHeight: 18, letterSpacing: 0 },
 });

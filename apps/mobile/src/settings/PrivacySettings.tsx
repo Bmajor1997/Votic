@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
+import { Text } from "../design/Text";
 import { useAuth } from "../auth/AuthProvider";
 import { account_storage_key } from "../storage/accountStorage";
 import { write_account_data } from "../storage/accountDeletion";

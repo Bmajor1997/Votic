@@ -3,7 +3,8 @@ import { editorial } from "../src/design/editorial";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { ComponentProps, ReactNode, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ACTIVE_DAY_MS,
@@ -129,7 +130,10 @@ export default function Statistics() {
                   setKind(item.value);
                   setOffset(0);
                 }}
-                style={[s.segment, active && { backgroundColor: theme.surface, borderColor: theme.border }]}
+                style={[
+                  s.segment,
+                  active && { backgroundColor: theme.surface, borderColor: theme.controlBorder },
+                ]}
               >
                 <Text style={[s.segmentText, { color: active ? theme.text : theme.mutedText }]}>
                   {item.label}
@@ -190,7 +194,7 @@ export default function Statistics() {
           </>
         ) : null}
         {!section && __DEV__ ? (
-          <View style={[s.devRow, { borderColor: theme.border }]}>
+          <View style={[s.devRow, { borderColor: theme.cardBorder }]}>
             <Text style={[s.devText, { color: theme.mutedText }]}>Development: show sample data</Text>
             <AppSwitch
               accessibilityLabel="Show sample data (development only)"
@@ -280,7 +284,11 @@ function MetricTile({ label, value, icon }: { label: string; value: string; icon
       accessibilityLabel={`${label}, ${value}`}
       style={[
         s.metricTile,
-        { flexBasis: stacked ? "100%" : "45%", backgroundColor: theme.surface, borderColor: theme.border },
+        {
+          flexBasis: stacked ? "100%" : "45%",
+          backgroundColor: theme.surface,
+          borderColor: theme.cardBorder,
+        },
       ]}
     >
       <Ionicons accessible={false} name={icon} size={22} color={theme.accentText} />
@@ -428,7 +436,7 @@ function InsightsPreview({ period, on_open }: { period: Period; on_open: () => v
       onPress={on_open}
       style={({ pressed }) => [
         s.insightCard,
-        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
+        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.cardBorder },
       ]}
     >
       <View style={s.heroHeading}>
@@ -463,7 +471,7 @@ function ExploreRow({
       onPress={on_open}
       style={({ pressed }) => [
         s.exploreRow,
-        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
+        { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.cardBorder },
       ]}
     >
       <View style={[s.exploreIcon, { backgroundColor: theme.surfaceMuted }]}>
@@ -761,7 +769,7 @@ function InsightsDetail({ period }: { period: Period }) {
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   const { theme } = useVoticTheme();
   return (
-    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       {title ? (
         <Text accessibilityRole="header" style={[s.cardTitle, { color: theme.text }]}>
           {title}

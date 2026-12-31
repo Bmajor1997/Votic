@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../../design/Text";
 import { SavedPassage, VoticDocument } from "../../documents/types";
 import { note_palette } from "../notePalette";
 import { editorial } from "../../design/editorial";
@@ -115,7 +116,6 @@ const s = StyleSheet.create({
   copy: { padding: 14, gap: 8 },
   heading: { ...editorial, fontSize: 19, lineHeight: 25 },
   quote: {
-    ...editorial,
     fontSize: 14,
     lineHeight: 21,
     borderLeftWidth: 2,

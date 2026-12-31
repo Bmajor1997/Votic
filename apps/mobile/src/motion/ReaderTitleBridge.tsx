@@ -1,5 +1,6 @@
 import { RefObject, useEffect, useState } from "react";
-import { Animated, Text, View } from "react-native";
+import { Animated, View } from "react-native";
+import { Text, TextNode } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { DocumentSourceRect, useDocumentTransition } from "../navigation/DocumentTransitionProvider";
 import { useVoticTheme } from "../theme/ThemeProvider";
@@ -11,7 +12,7 @@ export function ReaderTitleBridge({
   title,
 }: {
   rootNode: RefObject<View | null>;
-  titleNode: RefObject<Text | null>;
+  titleNode: RefObject<TextNode | null>;
   title: string;
 }) {
   const { sourceRect, progress, transitioning } = useDocumentTransition();

@@ -1,12 +1,12 @@
 import { DEFAULT_ACCENT, make_theme } from "../theme/ThemeProvider";
 import { useCallback, useMemo, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../design/Text";
 import { useFocusEffect } from "expo-router";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { MOTION } from "../motion/motionSpec";
 import { split_passages } from "../documents/passages";
 import { VoticDocument } from "../documents/types";
-import { editorial } from "../design/editorial";
 import { saved_excerpt } from "./savedExcerpt";
 
 // Preview paper stays light independently of the surrounding app or reader appearance.
@@ -100,5 +100,5 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 9,
   },
-  excerpt: { ...editorial, fontSize: 9, lineHeight: 13, letterSpacing: 0 },
+  excerpt: { fontSize: 9, lineHeight: 13, letterSpacing: 0 },
 });

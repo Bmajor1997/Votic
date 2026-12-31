@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect } from "react";
-import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { VoticLogo } from "../components/VoticLogo";
 import { radii, spacing, typography } from "../design/tokens";
@@ -74,7 +75,7 @@ export function HomeScreenWidgetsIntro({
           </Text>
         </View>
         <WidgetPreview />
-        <View style={[s.steps, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <View style={[s.steps, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}>
           <Text accessibilityRole="header" style={[s.stepsTitle, { color: theme.text }]}>
             How to add one
           </Text>
@@ -123,7 +124,7 @@ function WidgetPreview() {
       accessible
       accessibilityRole="image"
       accessibilityLabel="Example widgets. Continue shows a document's progress with Listen and Read buttons. This Week shows reading and listening time for each day."
-      style={[s.preview, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}
+      style={[s.preview, { backgroundColor: theme.surfaceMuted, borderColor: theme.cardBorder }]}
     >
       <View style={[s.continueWidget, { backgroundColor: book.surface, borderColor: book.border }]}>
         <View

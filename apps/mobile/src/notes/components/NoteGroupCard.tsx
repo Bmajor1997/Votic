@@ -3,7 +3,8 @@ import { note_palette } from "../notePalette";
 import { FeedbackPop } from "../../motion/FeedbackPop";
 import { saved_motion_trigger, useMotionFeedback } from "../../motion/MotionFeedback";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { readable_title } from "../../documents/documentDisplay";
 import { controlSizes, radii, spacing } from "../../design/tokens";
 import { SavedPassage, VoticDocument } from "../../documents/types";
@@ -77,7 +78,7 @@ export function NoteGroupCard({
             </Text>
           </View>
           {inNotebook ? (
-            <Ionicons name="book-outline" size={20} color={theme.accent} />
+            <Ionicons name="book-outline" size={20} color={theme.accentText} />
           ) : (
             <Ionicons name="chevron-forward" size={20} color={colors.detail} />
           )}

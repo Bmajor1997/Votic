@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextNode } from "../../src/design/Text";
 import { ContinuePreview } from "../../src/home/ContinuePreview";
 import { EmptyContinueWidget, NotesShelf, RecentShelf, WeekWidget } from "../../src/home/HomeWidgets";
 import { home_notes } from "../../src/home/homeModel";
@@ -139,13 +140,13 @@ function ContinueCard({
   on_open: (
     source: React.RefObject<View | null>,
     listen: boolean,
-    heading: { text: string; node: Text | null },
+    heading: { text: string; node: TextNode | null },
   ) => void;
   target_ref?: (node: View | null) => void;
 }) {
   const { theme } = useVoticTheme();
   const cardRef = useRef<View>(null);
-  const titleRef = useRef<Text>(null);
+  const titleRef = useRef<TextNode>(null);
   const title = readable_title(document.title);
   const progress = continue_progress_label(document);
   return (

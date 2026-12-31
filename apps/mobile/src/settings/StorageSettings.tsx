@@ -1,6 +1,7 @@
 import { useFocusEffect, router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { Card } from "../components/Card";
 import { useDocumentLibrary } from "../documents/DocumentLibraryProvider";
 import { useAccountData } from "../storage/AccountDataProvider";
@@ -200,7 +201,7 @@ function StorageButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={on_press}
-      style={[s.button, { borderColor: theme.border, opacity: disabled ? 0.5 : 1 }]}
+      style={[s.button, { borderColor: theme.controlBorder, opacity: disabled ? 0.5 : 1 }]}
     >
       <Text style={{ color: theme.accentText, fontSize: 16, fontWeight: "700" }}>{label}</Text>
     </Pressable>

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "../design/Text";
 import { controlSizes, radii, spacing, typography } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import type { Turn } from "./conversationTurns";

@@ -5,15 +5,15 @@ import { useVoticTheme } from "../theme/ThemeProvider";
 
 type CardTone = "standard" | "featured";
 
-/** The card colors for a tone: neutral surface and border, or the navy featured card. */
+/** The card colors for a tone: the plain surface, or the navy featured card. */
 export function card_colors(theme: ReturnType<typeof useVoticTheme>["theme"], tone: CardTone = "standard") {
   return tone === "featured"
     ? { backgroundColor: theme.featured, borderColor: theme.featuredBorder }
-    : { backgroundColor: theme.surface, borderColor: theme.border };
+    : { backgroundColor: theme.surface, borderColor: theme.cardBorder };
 }
 
 /**
- * The one card style: a thin 1px neutral border, the shared corner radius and inner padding, no shadow.
+ * The one card style: the shared corner radius and inner padding, no shadow, and no outline outside the Reader.
  * `featured` is the single navy card a screen may have. With `on_press` the card is a button.
  */
 export function AppCard({

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../design/Text";
 import { editorial } from "../design/editorial";
 import { radii, spacing } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
@@ -76,7 +77,7 @@ function BillingOption({
         s.option,
         {
           backgroundColor: active ? theme.sentenceHighlight : theme.surface,
-          borderColor: active ? theme.accent : theme.border,
+          borderColor: active ? theme.accent : theme.controlBorder,
         },
       ]}
     >

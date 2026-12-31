@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { editorial } from "../design/editorial";
 import { BrandMark } from "../onboarding/WelcomeMotion";
@@ -79,7 +80,7 @@ export function FreeUpgradeSheet({ visible, reason, resetsAt, on_close }: Props)
                 accessibilityRole="button"
                 accessibilityLabel="Close upgrade offer"
                 onPress={on_close}
-                style={[s.close, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                style={[s.close, { borderColor: theme.controlBorder, backgroundColor: theme.surface }]}
               >
                 <Ionicons name="close" size={22} color={theme.text} />
               </Pressable>
@@ -115,7 +116,7 @@ export function FreeUpgradeSheet({ visible, reason, resetsAt, on_close }: Props)
             <Pressable
               accessibilityRole="button"
               onPress={on_close}
-              style={[s.button, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[s.button, { backgroundColor: theme.surface, borderColor: theme.controlBorder }]}
             >
               <Text style={[s.buttonText, { color: theme.text }]}>Continue with Votic Free</Text>
             </Pressable>

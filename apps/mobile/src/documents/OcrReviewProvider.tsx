@@ -18,10 +18,9 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useAccountData } from "../storage/AccountDataProvider";
@@ -287,7 +286,7 @@ export function OcrReviewProvider({ children }: PropsWithChildren) {
                   style={{
                     minHeight: 300,
                     color: theme.text,
-                    borderColor: theme.border,
+                    borderColor: theme.controlBorder,
                     borderWidth: 1,
                     padding: 12,
                     textAlignVertical: "top",

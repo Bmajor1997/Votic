@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { PropsWithChildren } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { radii, spacing } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
@@ -38,7 +39,7 @@ export function SelectionBar({
   const { theme } = useVoticTheme();
   const destructive = theme.isDark ? "#FFB4B4" : "#B91C1C";
   const allChosen = total > 0 && count >= total;
-  const pill = [s.pill, { borderColor: theme.border, backgroundColor: theme.surface }];
+  const pill = [s.pill, { borderColor: theme.controlBorder, backgroundColor: theme.surface }];
   return (
     <View style={[s.bar, { borderColor: theme.border, backgroundColor: theme.surface }]}>
       <Text accessibilityLiveRegion="polite" style={[s.count, { color: theme.text }]}>
@@ -74,7 +75,10 @@ export function SelectionBar({
           onPress={on_delete}
           style={({ pressed }) => [
             ...pill,
-            { borderColor: count ? destructive : theme.border, opacity: !count ? 0.45 : pressed ? 0.7 : 1 },
+            {
+              borderColor: count ? destructive : theme.controlBorder,
+              opacity: !count ? 0.45 : pressed ? 0.7 : 1,
+            },
           ]}
         >
           <Ionicons name="trash-outline" size={17} color={count ? destructive : theme.mutedText} />
