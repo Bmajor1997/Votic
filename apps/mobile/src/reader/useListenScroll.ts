@@ -44,6 +44,8 @@ export function useListenScroll({
   /** The position changed, so the sentence may still be laid out again: follow once more when it is. */
   const settling = useRef<"jump" | "flow" | null>(null);
   const jumped = useRef(false);
+  /** The sentence shown instead of the spoken one, such as a Find result; -1 once the person scrolls on from it. */
+  const shown = useRef<number | null>(null);
   const [away, setAway] = useState(false);
   const [page, setPage] = useState({ width: window.width - 32, height: window.height * 0.45 });
 
@@ -54,6 +56,7 @@ export function useListenScroll({
     const words = Math.max(1, word_matches(passages[index] || "").length);
     const target = listen_scroll_offset(sentence, viewport.current, Math.min(1, wordIndex / words));
     if (!force && !should_follow(followed.current, target, sentence, viewport.current)) return;
+    shown.current = null;
     scroll_to_offset(target, animated);
   }
   function scroll_to_offset(y: number, animated: boolean) {
@@ -95,6 +98,7 @@ export function useListenScroll({
     if (Math.round(width) === Math.round(page.width) && Math.round(height) === Math.round(page.height))
       return;
     setPage({ width, height });
+    if (shown.current !== null) return show_sentence(shown.current);
     if (away) return;
     // The page turned, or its controls opened or closed: the sentence stays in the middle of what is left.
     settling.current = "jump";
@@ -103,11 +107,17 @@ export function useListenScroll({
   function measure_sentence(at: number, event: LayoutChangeEvent) {
     const { y, height } = event.nativeEvent.layout;
     sentences.current[at] = { y, height };
+    if (at === shown.current) show_sentence(at);
     if (at !== index) return;
     prepare();
     const settle = settling.current;
     settling.current = null;
-    if (settle) follow(settle === "jump");
+    if (settle && shown.current === null) follow(settle === "jump");
+  }
+  function show_sentence(at: number) {
+    shown.current = at;
+    const sentence = sentences.current[at];
+    if (sentence) scroll_to_offset(sentence.y, false);
   }
   /** Notices when the person scrolled the spoken sentence out of sight, or back into it. */
   function check_away() {
@@ -119,6 +129,7 @@ export function useListenScroll({
   function begin_drag() {
     moving.current = true;
     moved.current = true;
+    if (shown.current !== null) shown.current = -1;
   }
   function end_drag() {
     moving.current = false;
@@ -133,17 +144,25 @@ export function useListenScroll({
     measure_page,
     measure_sentence,
     /** Call before moving the position yourself, so the page goes there even with Sentence flow off. */
-    expect_jump: () => {
-      jumped.current = true;
+    expect_jump: (at: number, word: number) => {
+      shown.current = null;
       setAway(false);
+      // Nothing changes when the position is already there, so the page moves now.
+      if (at === index && word === wordIndex) follow(true);
+      else jumped.current = true;
     },
     return_to_sentence: () => {
+      shown.current = null;
       setAway(false);
       follow(true);
     },
-    show_sentence: (at: number) => {
-      const sentence = sentences.current[at];
-      if (sentence) scroll_to_offset(sentence.y, false);
+    /** Shows a sentence without moving the spoken position. */
+    show_sentence,
+    /** Back to the spoken sentence when Find closes. */
+    stop_showing: () => {
+      shown.current = null;
+      setAway(false);
+      follow(true, false);
     },
     scroll_events: {
       onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {

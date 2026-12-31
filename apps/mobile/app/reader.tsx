@@ -313,7 +313,7 @@ function ReaderContent() {
   });
   // Reading counts only while someone is engaged with the page; listening counts while narration plays.
   const engaged = useReaderActivity(activeId, playing);
-  const find = useReaderFind(passages, stop, listenScroll.show_sentence, index);
+  const find = useReaderFind(passages, stop, listenScroll.show_sentence, listenScroll.stop_showing);
   const { record_ask } = useActivity();
   const hasAskConversation =
     askMessages.length > 0 || askSending || Boolean(askError) || Boolean(conversationSummary) || summarizing;
@@ -905,6 +905,7 @@ function ReaderContent() {
     open_document(link.documentId, link.sentenceIndex);
     // The Reader keeps its own position, so a link into the open document has to move it here too.
     if (link.documentId === activeId && passages[link.sentenceIndex] !== undefined) {
+      listenScroll.expect_jump(link.sentenceIndex, 0);
       setIndex(link.sentenceIndex);
       setWordIndex(0);
     }
@@ -1075,7 +1076,7 @@ function ReaderContent() {
     const resume = playing;
     const target = Math.max(0, Math.min(passages.length - 1, at));
     await stop();
-    listenScroll.expect_jump();
+    listenScroll.expect_jump(target, 0);
     setWordIndex(0);
     setIndex(target);
     if (resume && target !== index) speak(target, 0);
@@ -1096,7 +1097,7 @@ function ReaderContent() {
     speechSession.current += 1;
     await Speech.stop();
     await nativePlayer?.pause().catch(() => {});
-    listenScroll.expect_jump();
+    listenScroll.expect_jump(location.sentenceIndex, location.wordIndex);
     setIndex(location.sentenceIndex);
     setWordIndex(location.wordIndex);
     completedRef.current = false;

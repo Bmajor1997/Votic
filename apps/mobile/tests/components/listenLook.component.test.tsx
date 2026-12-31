@@ -3,12 +3,17 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Speech from "expo-speech";
 import { Animated, ScrollView, StyleSheet } from "react-native";
+import { ask_votic } from "../../src/api/voticApi";
 import Reader from "../../app/reader";
 import { document_color } from "../../src/design/documentColors";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
 import { searchParams } from "../mocks/expoRouter";
 import { render_with_providers, test_document } from "../renderWithProviders";
 
+jest.mock("../../src/api/voticApi", () => ({
+  ...jest.requireActual<typeof import("../../src/api/voticApi")>("../../src/api/voticApi"),
+  ask_votic: jest.fn(),
+}));
 jest.mock("expo-speech", () => ({
   speak: jest.fn(),
   stop: jest.fn(async () => {}),
@@ -170,6 +175,68 @@ it("measures sentences from the top of the scrolled page, and follows the word t
   await act(async () => options.onBoundary({ charIndex: "Sentence number ".length }));
   // Two thirds into the sentence is 636, which stands 120 below the top of the page. listenLook.test.ts has the end.
   expect(scroll.mock.calls.at(-1)?.[0]).toMatchObject({ y: 516 });
+});
+
+/** Scrolls the page as a finger would. 700 puts the first sentence out of sight. */
+async function scroll_away_to(y: number) {
+  const page = screen.getByTestId("reader-scroll");
+  const at = {
+    nativeEvent: { contentOffset: { x: 0, y }, layoutMeasurement: { width: 390, height: 300 } },
+  };
+  await fireEvent(page, "scrollBeginDrag", at);
+  await fireEvent.scroll(page, at);
+  await fireEvent(page, "scrollEndDrag", at);
+}
+const scroll_away = () => scroll_away_to(700);
+const scrolled_to = (scroll: { mock: { calls: unknown[][] } }) =>
+  (scroll.mock.calls.at(-1)?.[0] as { y: number } | undefined)?.y;
+
+it("keeps the Find result in view when the keyboard closes, and returns to the spoken sentence after Find", async () => {
+  await open("listen");
+  await lay_out();
+  const page = screen.getByTestId("reader-scroll");
+  const scroll = jest.spyOn(ScrollView.prototype, "scrollTo");
+  await press("Find within document");
+  await fireEvent.changeText(screen.getByLabelText("Search document text"), "number 5");
+  await waitFor(() => expect(scrolled_to(scroll)).toBe(800));
+  scroll.mockClear();
+  await fireEvent(page, "layout", layout(0, 500));
+  expect(scrolled_to(scroll)).toBe(800);
+  // Someone who scrolls on from the result is left where they are.
+  await scroll_away();
+  scroll.mockClear();
+  await fireEvent(page, "layout", layout(0, 300));
+  expect(scroll).not.toHaveBeenCalled();
+  await press("Close document search");
+  expect(scrolled_to(scroll)).toBe(0);
+});
+
+it("shows the sentence an answer came from, also after scrolling away from it", async () => {
+  jest.mocked(ask_votic).mockResolvedValueOnce({
+    answer: "It says so.",
+    mode: "document-ai",
+    sectionIndex: 0,
+    sectionTitle: null,
+    quote: "Sentence number 5.",
+  } as Awaited<ReturnType<typeof ask_votic>>);
+  await open("listen");
+  await lay_out();
+  await scroll_away();
+  const scroll = jest.spyOn(ScrollView.prototype, "scrollTo");
+  await press("Ask about this part");
+  await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Where?");
+  await press("Send question");
+  scroll.mockClear();
+  await fireEvent.press(await screen.findByRole("button", { name: /From passage 5/ }));
+  // The fifth sentence starts at 800 and is 200 tall, in the middle of a page of 300.
+  await waitFor(() => expect(scrolled_to(scroll)).toBe(750));
+  expect(screen.queryByRole("button", { name: "Back to the spoken sentence" })).toBeNull();
+  // The same link again: the position is already there, so only the page has to move.
+  await scroll_away_to(0);
+  scroll.mockClear();
+  await press("Ask about this part");
+  await fireEvent.press(screen.getByRole("button", { name: /From passage 5/ }));
+  await waitFor(() => expect(scrolled_to(scroll)).toBe(750));
 });
 
 describe("the wings behind Listen", () => {

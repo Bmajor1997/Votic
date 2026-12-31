@@ -884,6 +884,22 @@
           "accessibility"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A20",
+        "text": "A Find result stays in view when the Listen page changes size, and closing Find returns to the spoken sentence",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A21",
+        "text": "An answer's source link shows its sentence in Listen, also after scrolling away",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -1062,6 +1078,22 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-AUDIO-001-A19"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "keeps the Find result in view when the keyboard closes, and returns to the spoken sentence after Find",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A20"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "shows the sentence an answer came from, also after scrolling away from it",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A21"
         ]
       }
     ],
