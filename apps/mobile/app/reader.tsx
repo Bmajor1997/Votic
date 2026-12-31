@@ -299,8 +299,9 @@ function ReaderContent() {
   const pronunciations = pronunciationEditor.entries;
   const [previewVoiceIdentifier, setPreviewVoiceIdentifier] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  // Every summary made counts: a second one replaces the first, so whether one exists would not change.
   const [attachConversation, conversation] = useConversationScroll(
-    askMessages.filter((message) => message.role === "votic").length + (conversationSummary ? 1 : 0),
+    askMessages.filter((message) => message.role === "votic").length + summary_turn,
   );
   const askText = ask_text(accessibility.textSize);
   const speechSession = useRef(0);

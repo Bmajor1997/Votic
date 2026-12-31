@@ -743,6 +743,41 @@ describe("Reader", () => {
     expect(retried?.[5]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("offers a second conversation summary to someone who scrolled up while it was being written", async () => {
+    await render_with_providers(<OpenedReader />, { documents: [book], reduceMotion: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Ask Votic about this page" }));
+    const reply = { mode: "document-ai", sectionIndex: null, sectionTitle: null };
+    const ask = async (question: string, answer: string) => {
+      askVoticMock.mockResolvedValueOnce({ ...reply, answer });
+      await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), question);
+      await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+      await screen.findByText(answer);
+    };
+    const summarize = async () => {
+      await fireEvent.press(screen.getByRole("button", { name: "Conversation options" }));
+      await fireEvent.press(screen.getByRole("menuitem", { name: "Summarize" }));
+    };
+    await ask("Why focus?", "First answer.");
+    askVoticMock.mockResolvedValueOnce({ ...reply, answer: "The first summary." });
+    await summarize();
+    await screen.findByText("The first summary.");
+    await ask("Why rest?", "Second answer.");
+
+    let finish!: (value: Awaited<ReturnType<typeof ask_votic>>) => void;
+    askVoticMock.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await summarize();
+    await fireEvent(screen.getByTestId("latest-turn"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 1400, width: 360, height: 300 } },
+    });
+    const conversation = screen.getByTestId("ask-conversation");
+    const position = { contentOffset: { x: 0, y: 300 }, layoutMeasurement: { width: 360, height: 300 } };
+    await fireEvent(conversation, "scrollBeginDrag", { nativeEvent: position });
+    await fireEvent.scroll(conversation, { nativeEvent: position });
+    expect(screen.queryByRole("button", { name: "New answer" })).toBeNull();
+    await act(async () => finish({ ...reply, answer: "The second summary." }));
+    expect(screen.getByRole("button", { name: "New answer" })).toBeTruthy();
+  });
+
   it("closes Ask Votic at once with Reduce Motion and returns to the Reader where it was", async () => {
     askVoticMock.mockResolvedValue({
       answer: "Focus improves when distractions are reduced.",

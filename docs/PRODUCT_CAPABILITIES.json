@@ -830,6 +830,14 @@
       },
       {
         "path": "apps/mobile/tests/components/reader.component.test.tsx",
+        "case": "offers a second conversation summary to someone who scrolled up while it was being written",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-ASK-001-A5"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/reader.component.test.tsx",
         "case": "keeps a later answer as it was when the conversation is summarized a second time",
         "runner": "separate",
         "criteria": [
