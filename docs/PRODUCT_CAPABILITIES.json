@@ -875,6 +875,15 @@
           "accessibility"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-AUDIO-001-A19",
+        "text": "A spoken sentence taller than the page is followed word by word to its last line",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
@@ -1045,6 +1054,14 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-AUDIO-001-A18"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/listenLook.component.test.tsx",
+        "case": "measures sentences from the top of the scrolled page, and follows the word through a tall one",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-AUDIO-001-A19"
         ]
       }
     ],

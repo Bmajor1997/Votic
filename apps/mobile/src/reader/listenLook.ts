@@ -145,6 +145,23 @@ export function listen_scroll_offset(
   return Math.max(0, Math.round(within));
 }
 
+/**
+ * Whether the page should move from where it last followed to. In a sentence taller than the page it moves a few lines
+ * at a time instead of at every word, but always goes all the way to the sentence's last line.
+ */
+export function should_follow(
+  followed: number | null,
+  target: number,
+  sentence: { y: number; height: number },
+  viewport: number,
+) {
+  if (followed === null) return true;
+  const moved = Math.abs(target - followed);
+  const last = Math.max(0, Math.round(sentence.y + sentence.height - viewport));
+  const small = sentence.height > viewport && target !== last ? viewport * 0.25 : 2;
+  return moved >= small;
+}
+
 /** "3 min left", from the time still to listen. */
 export function time_left_label(seconds: number) {
   if (seconds <= 0) return "0 min left";

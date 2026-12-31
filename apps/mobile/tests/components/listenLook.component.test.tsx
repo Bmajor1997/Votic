@@ -155,6 +155,23 @@ describe("the spoken sentence", () => {
   });
 });
 
+it("measures sentences from the top of the scrolled page, and follows the word through a tall one", async () => {
+  await open("listen");
+  const page = screen.getByTestId("reader-scroll");
+  // A phone reports a sentence's place inside the box around the sentences. Room above that box would be missed.
+  expect(StyleSheet.flatten(page.props.contentContainerStyle).paddingTop).toBeUndefined();
+  expect(style(screen.getByTestId("reader-document")).paddingTop).toBeGreaterThan(0);
+  const scroll = jest.spyOn(ScrollView.prototype, "scrollTo");
+  await fireEvent(page, "layout", layout(0, 300));
+  await fireEvent(screen.getByTestId("reader-document").children[0] as never, "layout", layout(36, 900));
+  await press("Play");
+  await waitFor(() => expect(speak).toHaveBeenCalled());
+  const options = speak.mock.calls.at(-1)?.[1] as { onBoundary: (event: { charIndex: number }) => void };
+  await act(async () => options.onBoundary({ charIndex: "Sentence number ".length }));
+  // Two thirds into the sentence is 636, which stands 120 below the top of the page. listenLook.test.ts has the end.
+  expect(scroll.mock.calls.at(-1)?.[0]).toMatchObject({ y: 516 });
+});
+
 describe("the wings behind Listen", () => {
   /** How many of the wings' swings have been started. */
   function count_swings() {

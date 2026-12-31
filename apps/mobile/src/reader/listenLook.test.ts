@@ -6,6 +6,7 @@ import {
   has_colored_page,
   listen_scroll_offset,
   reader_panel_colors,
+  should_follow,
   spoken_sentence_type,
   spoken_word_block,
   time_left_label,
@@ -100,6 +101,21 @@ describe("where Listen scrolls to", () => {
     expect(listen_scroll_offset(tall, 400, 0.5)).toBe(1440);
     expect(listen_scroll_offset(tall, 400, 1)).toBe(1800);
   });
+});
+
+it("follows a sentence taller than the page a few lines at a time, and always to its last line", () => {
+  const tall = { y: 1000, height: 1200 };
+  const page = 400;
+  let at: number | null = null;
+  let moves = 0;
+  for (let word = 0; word < 100; word += 1) {
+    const target = listen_scroll_offset(tall, page, word / 100);
+    if (!should_follow(at, target, tall, page)) continue;
+    at = target;
+    moves += 1;
+  }
+  expect(at).toBe(tall.y + tall.height - page);
+  expect(moves).toBeLessThan(12);
 });
 
 it("says the time left in words", () => {

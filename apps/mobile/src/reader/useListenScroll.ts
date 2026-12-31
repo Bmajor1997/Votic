@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
-import { listen_scroll_offset } from "./listenLook";
+import { listen_scroll_offset, should_follow } from "./listenLook";
 import { word_matches } from "./readerText";
 import { useReaderPreparation } from "./useReaderPreparation";
 
@@ -53,9 +53,7 @@ export function useListenScroll({
     if (!sentence || !viewport.current) return;
     const words = Math.max(1, word_matches(passages[index] || "").length);
     const target = listen_scroll_offset(sentence, viewport.current, Math.min(1, wordIndex / words));
-    // Inside a sentence taller than the page, it moves a few lines at a time instead of at every word.
-    const step = sentence.height > viewport.current ? viewport.current * 0.25 : 2;
-    if (!force && followed.current !== null && Math.abs(followed.current - target) < step) return;
+    if (!force && !should_follow(followed.current, target, sentence, viewport.current)) return;
     scroll_to_offset(target, animated);
   }
   function scroll_to_offset(y: number, animated: boolean) {

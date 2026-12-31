@@ -111,13 +111,14 @@ export function ListenPage({
         testID="reader-scroll"
         style={s.page}
         // Room for the first and last sentences to stand in the middle too.
-        contentContainerStyle={{ paddingTop: height * 0.12, paddingBottom: height * 0.6 }}
+        contentContainerStyle={{ paddingBottom: height * 0.6 }}
         scrollEventThrottle={16}
         onLayout={scroll.measure_page}
         onTouchStart={on_touch}
         {...scroll.scroll_events}
       >
-        <View testID="reader-document">
+        {/* The room above is inside this box, so a sentence's place in it is also its place in the scrolled page. */}
+        <View testID="reader-document" style={{ paddingTop: height * 0.12 }}>
           {passages.map((passage, at) =>
             at === index && findQuery === null ? (
               spoken_sentence()
