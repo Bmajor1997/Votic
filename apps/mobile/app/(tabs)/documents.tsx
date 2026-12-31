@@ -19,6 +19,7 @@ import { Screen } from "../../src/components/Screen";
 import { EmptyState } from "../../src/components/EmptyState";
 import { DocumentSelectionBar } from "../../src/documents/DocumentSelectionControls";
 import { LibraryCard } from "../../src/documents/LibraryCard";
+import { library_card_width } from "../../src/documents/libraryLayout";
 import { LibraryOptions, LibraryOptionsSheet } from "../../src/documents/LibraryOptionsSheet";
 import { useLibraryView } from "../../src/documents/useLibraryView";
 import { useDocumentSelection } from "../../src/documents/useDocumentSelection";
@@ -49,9 +50,6 @@ import { useDocumentTransition } from "../../src/navigation/DocumentTransitionPr
 import { sheetStyles } from "../../src/reader/components/sheetStyles";
 import { is_finished } from "../../src/reader/finish";
 import { useVoticTheme } from "../../src/theme/ThemeProvider";
-
-/** The widest a page gets, on tablets. */
-const WIDEST = 760;
 
 export default function Documents() {
   const { theme } = useVoticTheme();
@@ -157,10 +155,7 @@ export default function Documents() {
     setFilters((current) => ({ ...current, ...change }));
   }
 
-  // Two covers side by side, or one where they would be too narrow for their words.
-  const pageWidth = Math.min(width, WIDEST) - 2 * spacing.screen;
-  const oneColumn = width < 360 || fontScale > 1.3;
-  const cardWidth = listView || oneColumn ? pageWidth : Math.floor((pageWidth - spacing.md) / 2);
+  const cardWidth = library_card_width({ width, insets, fontScale, wide: listView });
 
   const addButton = (
     <View ref={uploadRef} collapsable={false}>
