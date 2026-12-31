@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
+import { TextInputNode } from "../src/design/Text";
 import { useAuth } from "../src/auth/AuthProvider";
 import { auth_error_message, looks_like_email } from "../src/auth/authErrors";
 import { remembered_sign_in_email } from "../src/auth/rememberedEmail";
@@ -24,7 +25,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [triedSubmit, setTriedSubmit] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputNode>(null);
   const typed = useRef(false);
 
   // After a sign-out, fill in the email this device last signed in with, unless someone has started typing.

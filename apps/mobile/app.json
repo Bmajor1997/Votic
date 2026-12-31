@@ -10,7 +10,15 @@
     "plugins": [
       "expo-router",
       "@bacons/apple-targets",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F3F6FD",
+          "image": "./assets/votic-splash-light.png",
+          "imageWidth": 150,
+          "dark": { "backgroundColor": "#080E24", "image": "./assets/votic-splash-dark.png" }
+        }
+      ],
       "expo-apple-authentication",
       [
         "expo-audio",

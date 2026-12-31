@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { Text } from "../../design/Text";
 import { literal_matches } from "../documentFind";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 

@@ -8,10 +8,10 @@ import {
   Easing,
   Image,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { ai_usage } from "../api/voticApi";
 import { useAuth } from "../auth/AuthProvider";
@@ -89,7 +89,7 @@ function UsageBar({ percent }: { percent: number }) {
       accessibilityRole="progressbar"
       accessibilityLabel="Monthly AI allowance"
       accessibilityValue={{ min: 0, max: 100, now: percent, text: `${percent}% remaining` }}
-      style={[s.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}
+      style={[s.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.cardBorder }]}
     >
       <Animated.View
         style={[
@@ -108,7 +108,7 @@ function AllowanceCard({ monthly, plan }: { monthly: NonNullable<AiUsage["monthl
   const { theme } = useVoticTheme();
   const { fontScale, width } = useWindowDimensions();
   return (
-    <View style={[s.hero, { backgroundColor: theme.brandTint, borderColor: theme.border }]}>
+    <View style={[s.hero, { backgroundColor: theme.brandTint, borderColor: theme.cardBorder }]}>
       <Text
         style={[s.eyebrow, { color: theme.mutedText }]}
       >{`${plan.toUpperCase()} · MONTHLY AI ALLOWANCE`}</Text>
@@ -141,7 +141,7 @@ function CreditUses() {
     { icon: "mic-outline" as const, label: "Voice questions" },
   ];
   return (
-    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       <Text accessibilityRole="header" style={[s.sectionTitle, { color: theme.text }]}>
         What uses credits?
       </Text>
@@ -161,7 +161,7 @@ function CreditUses() {
 function PurchasedCard({ remaining }: { remaining: number }) {
   const { theme } = useVoticTheme();
   return (
-    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       <Text accessibilityRole="header" style={[s.sectionTitle, { color: theme.text }]}>
         Additional AI credits
       </Text>
@@ -240,7 +240,7 @@ function BuyMore({
   const unavailable = !productIds.length || !supported || products?.length === 0;
   if (unavailable && !exhausted) return null;
   return (
-    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       <Text accessibilityRole="header" style={[s.sectionTitle, { color: theme.text }]}>
         Need more credits?
       </Text>
@@ -303,7 +303,7 @@ function UsageState({ usage, refresh }: { usage: AiUsage; refresh: () => void })
         : "AI usage details aren't available from this Votic server.";
   return (
     <>
-      <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
         <Text style={[s.detail, { color: theme.text }]}>{message}</Text>
       </View>
       {usage.status === "not-subscribed" ? (

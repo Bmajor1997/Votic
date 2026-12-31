@@ -2,16 +2,8 @@ import { editorial } from "../src/design/editorial";
 import type { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/auth/AuthProvider";
 import { PaywallBenefits, PaywallIntro, PaywallQuestions } from "../src/subscription/PaywallContent";
@@ -447,7 +439,7 @@ function OfferCard({ plan, plans, now }: { plan: SubscriptionPlan; plans: Subscr
         ) : null}
       </View>
       {plan.trial ? (
-        <View style={[s.timeline, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[s.timeline, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
           <Text accessibilityRole="header" style={[p.sectionTitle, { color: theme.text }]}>
             {plans.length > 1 ? "Your trial" : offer_title(plan)}
           </Text>

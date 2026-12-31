@@ -31,7 +31,7 @@ describe("FileTypeIcon", () => {
     const tile = StyleSheet.flatten(screen.getByRole("image", { name: "PDF file" }).props.style);
     expect(tile).toMatchObject({ width: 44, height: 44, borderRadius: 11 });
     const dark = appearanceMode === "dark";
-    const surface = dark ? "#121212" : "#FFFFFF";
+    const surface = dark ? "#141C3D" : "#FFFFFF";
     expect(tile.backgroundColor).toBe(mix(surface, FILE_TYPE_PALETTE.pdf.accent, 0.1));
     expect(StyleSheet.flatten(screen.getByText("PDF").props.style).color).toBe(
       file_type_colors(resolve_file_type({ extension: "pdf" }), dark).foreground,
@@ -40,7 +40,7 @@ describe("FileTypeIcon", () => {
       const type = resolve_file_type({ extension });
       const palette = file_type_palette(type);
       // Check every actual format, including split image/slide/text identities.
-      for (const paper of dark ? [surface, "#000000"] : [surface, "#FBF5E6"]) {
+      for (const paper of dark ? [surface, "#080E24", "#000000"] : [surface, "#F3F6FD", "#FBF5E6"]) {
         const fg = luminance(file_type_colors(type, dark).foreground);
         const bg = luminance(mix(paper, palette.accent, 0.1));
         expect((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)).toBeGreaterThanOrEqual(4.5);

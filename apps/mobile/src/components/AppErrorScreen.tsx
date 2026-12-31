@@ -6,26 +6,21 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useColorScheme,
   View,
 } from "react-native";
+import { Text } from "../design/Text";
 import { radii, spacing, type, typography } from "../design/tokens";
 import { remember_feedback_form } from "../feedback/feedbackNavigation";
 import { record_screen_failure } from "../storage/diagnostics";
-import { accentColors } from "../theme/ThemeProvider";
-
-// The failure may be in a provider, so this screen uses none: it repeats the app's own colors and follows the phone.
-const LOOKS = {
-  light: { background: "#FFFFFF", text: "#17243D", muted: "#5D6574", border: "#E5E7EB" },
-  dark: { background: "#000000", text: "#F2F6FF", muted: "#B4C3DA", border: "#424242" },
-};
+import { accentColors, navigationPalettes } from "../theme/ThemeProvider";
 
 /** Generic copy intentionally avoids showing/logging error messages that may quote private content. */
 export function AppErrorScreen({ retry }: { retry: () => Promise<void> }) {
   const heading = useRef<React.ComponentRef<typeof Text>>(null);
   const dark = useColorScheme() === "dark";
-  const look = dark ? LOOKS.dark : LOOKS.light;
+  // The failure may be in a provider, so this screen uses none: it takes the app's colors and follows the phone.
+  const look = dark ? navigationPalettes.dark : navigationPalettes.light;
   useEffect(() => {
     const id = findNodeHandle(heading.current);
     if (id) AccessibilityInfo.setAccessibilityFocus(id);
@@ -53,7 +48,7 @@ export function AppErrorScreen({ retry }: { retry: () => Promise<void> }) {
         <Text ref={heading} accessibilityRole="header" style={[s.title, color]}>
           Votic could not open this screen
         </Text>
-        <Text style={[s.body, { color: look.muted }]}>
+        <Text style={[s.body, { color: look.mutedText }]}>
           Try opening it again. If it keeps happening, restart Votic or contact support.
         </Text>
       </View>
@@ -74,7 +69,7 @@ export function AppErrorScreen({ retry }: { retry: () => Promise<void> }) {
           remember_feedback_form("bug");
           void retry().catch(() => {});
         }}
-        style={({ pressed }) => [s.button, { borderColor: look.border }, pressed && s.pressed]}
+        style={({ pressed }) => [s.button, { borderColor: look.controlBorder }, pressed && s.pressed]}
       >
         <Text style={[s.buttonText, color]}>Reopen and report a bug</Text>
       </Pressable>

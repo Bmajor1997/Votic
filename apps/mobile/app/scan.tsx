@@ -10,9 +10,9 @@ import {
   Platform,
   Linking,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScanAction, ScanPageReview } from "../src/documents/ScanPageReview";
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../src/subscription/UsageLimitNotice";

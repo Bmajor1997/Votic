@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Platform, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { subscription_options, SubscriptionOptions } from "../api/voticApi";
 import { useAuth } from "../auth/AuthProvider";
 import { PrimaryButton, SecondaryButton } from "../onboarding/components";
@@ -137,7 +138,7 @@ function AccountUpgradeOptions() {
           {offers.map((offer) => (
             <View
               key={offer.plan.id}
-              style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
             >
               <Text style={[s.title, { color: theme.text }]}>{offer.name}</Text>
               <Text style={[s.detail, { color: theme.text }]}>{price_label(offer.plan)}</Text>

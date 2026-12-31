@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { spacing } from "../design/tokens";
 import { VoiceChoice } from "../reader/components/ReaderControls";
 import type { DeviceVoice } from "../reader/voices";

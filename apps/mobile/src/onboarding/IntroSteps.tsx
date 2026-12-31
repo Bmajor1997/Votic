@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { radii, spacing } from "../design/tokens";
@@ -64,7 +65,7 @@ export function IntroTryStep({
         on_stop={playback.stop}
         on_play={() => playback.play(defaultPlaybackRate, access.voiceIdentifier)}
       />
-      <View style={[s.ask, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[s.ask, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
         <Text style={[s.askLabel, { color: theme.mutedText }]}>ASK VOTIC ABOUT THIS PAGE</Text>
         <Pressable
           accessibilityRole="button"
@@ -140,7 +141,7 @@ export function IntroFreeStep({
             key={perk.title}
             accessible
             accessibilityLabel={`${perk.lead === "∞" ? "" : perk.lead + " "}${perk.title}. ${perk.detail}`}
-            style={[s.perk, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={[s.perk, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
           >
             <Text style={[s.perkLead, { color: theme.accentText }]}>{perk.lead}</Text>
             <View style={s.perkCopy}>

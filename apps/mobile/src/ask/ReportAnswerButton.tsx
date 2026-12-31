@@ -10,10 +10,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../design/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { report_ai_answer } from "../api/voticApi";
@@ -194,7 +193,7 @@ function ReportSheet({
             onChangeText={on_note}
             style={[
               s.note,
-              { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
+              { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background },
             ]}
           />
           <View style={s.unsafe}>

@@ -5,6 +5,7 @@ import { Animated, ColorValue, Easing, StyleSheet, View, useWindowDimensions } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../../src/accessibility/AccessibilityProvider";
 import { useWidgetsTip } from "../../src/onboarding/useWidgetsTip";
+import { useAppFontStyle } from "../../src/design/Text";
 import { useVoticTheme } from "../../src/theme/ThemeProvider";
 import { WalkthroughOverlay } from "../../src/walkthrough/WalkthroughOverlay";
 import { useWalkthrough } from "../../src/walkthrough/WalkthroughProvider";
@@ -65,6 +66,7 @@ export default function TabLayout() {
   const window = useWindowDimensions();
   const { register_target, pressed } = useWalkthrough();
   useWidgetsTip();
+  const tabLabel = useAppFontStyle(s.label);
   // Tab buttons are drawn by the navigator, so the walkthrough locates them from the bar's layout.
   useEffect(() => {
     const tab_rect = (index: number) => async () => ({
@@ -101,12 +103,12 @@ export default function TabLayout() {
             shadowRadius: 12,
             shadowOffset: { width: 0, height: -3 },
             borderTopColor: theme.border,
-            borderTopWidth: 1,
+            borderTopWidth: StyleSheet.hairlineWidth,
             height: TAB_BAR_HEIGHT + insets.bottom,
             paddingTop: 6,
             paddingBottom: Math.max(insets.bottom, 8),
           },
-          tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+          tabBarLabelStyle: tabLabel,
           tabBarItemStyle: { minHeight: 52 },
         }}
       >
@@ -184,6 +186,7 @@ export default function TabLayout() {
 
 const s = StyleSheet.create({
   navigator: { flex: 1 },
+  label: { fontSize: 11, fontWeight: "700" },
   iconWrap: { alignItems: "center", justifyContent: "center", minWidth: 34 },
   // Sits above the icon, so it never runs into the tab's name underneath.
   indicator: { position: "absolute", top: -6, width: 18, height: 2.5, borderRadius: 999 },

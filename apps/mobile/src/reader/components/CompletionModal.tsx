@@ -10,9 +10,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../../design/Text";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { ShimmerStatusLabel } from "../../components/ShimmerStatusLabel";
 import { controlSizes, radii, spacing, typography } from "../../design/tokens";
@@ -85,7 +85,7 @@ export function CompletionModal({
       <View style={s.backdrop}>
         <View
           accessibilityViewIsModal
-          style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
         >
           <Pressable
             accessibilityRole="button"
@@ -304,13 +304,13 @@ function SummarySection({
     );
   if (summary.status === "loading")
     return (
-      <View style={[s.summaryBox, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+      <View style={[s.summaryBox, { borderColor: theme.cardBorder, backgroundColor: theme.surfaceMuted }]}>
         <ShimmerStatusLabel label="Summarizing" />
       </View>
     );
   if (summary.status === "error")
     return (
-      <View style={[s.summaryBox, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+      <View style={[s.summaryBox, { borderColor: theme.cardBorder, backgroundColor: theme.surfaceMuted }]}>
         <Text accessibilityRole="alert" style={[s.summaryText, { color: theme.text }]}>
           {summary.message}
         </Text>
@@ -325,7 +325,7 @@ function SummarySection({
       </View>
     );
   return (
-    <View style={[s.summaryBox, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+    <View style={[s.summaryBox, { borderColor: theme.cardBorder, backgroundColor: theme.surfaceMuted }]}>
       <Text style={[s.summaryLabel, { color: theme.accentText }]}>SUMMARY</Text>
       <Text selectable accessibilityLiveRegion="polite" style={[s.summaryText, { color: theme.text }]}>
         {summary.text}
@@ -336,7 +336,7 @@ function SummarySection({
           accessibilityLabel={listen.playing ? "Stop reading summary" : "Read summary aloud"}
           accessibilityState={{ selected: listen.playing }}
           onPress={listen.on_press}
-          style={[s.summaryButton, { borderColor: theme.border }]}
+          style={[s.summaryButton, { borderColor: theme.controlBorder }]}
         >
           <Ionicons
             name={listen.playing ? "stop-circle-outline" : "volume-high-outline"}
@@ -353,7 +353,7 @@ function SummarySection({
           accessibilityState={{ disabled: summary.saved }}
           disabled={summary.saved}
           onPress={on_save}
-          style={[s.summaryButton, { borderColor: theme.border, opacity: summary.saved ? 0.7 : 1 }]}
+          style={[s.summaryButton, { borderColor: theme.controlBorder, opacity: summary.saved ? 0.7 : 1 }]}
         >
           <Ionicons
             name={summary.saved ? "bookmark" : "bookmark-outline"}
@@ -395,10 +395,10 @@ function CompletionAction({
       onPress={on_press}
       style={({ pressed }) => [
         s.action,
-        { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+        { borderColor: theme.controlBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
       ]}
     >
-      <Ionicons name={icon} size={22} color={theme.accent} />
+      <Ionicons name={icon} size={22} color={theme.accentText} />
       <Text style={[s.actionText, { color: theme.text }]}>{label}</Text>
       {detail ? (
         <Text numberOfLines={2} style={[s.actionDetail, { color: theme.mutedText }]}>

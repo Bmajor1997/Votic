@@ -28,7 +28,7 @@ import { SubscriptionProvider, useSubscription } from "../src/subscription/Subsc
 import { WalkthroughProvider } from "../src/walkthrough/WalkthroughProvider";
 import { NotificationPlaybackSync } from "../src/playback/NotificationPlaybackSync";
 import { WidgetSync } from "../src/widgets/WidgetSync";
-import { useReaderFonts } from "../src/reader/readerFonts";
+import { AppFontsProvider, useAppFonts } from "../src/design/Text";
 import { AppErrorScreen } from "../src/components/AppErrorScreen";
 
 export function ErrorBoundary({ retry, error }: { error: Error; retry: () => Promise<void> }) {
@@ -60,16 +60,27 @@ function app_stage(
   return { signedIn, personalized, subscribed, waiting };
 }
 
-function ThemedStack() {
+/** Whether the first screen can open. Until then the launch screen stays. */
+function useFirstScreenReady(fontsReady: boolean) {
+  const { hydrated: themeReady } = useVoticTheme();
+  const { hydrated: accountReady } = useAuth();
+  const { hydrated: tourReady } = useIntro();
+  // The font and the saved colors are part of the first screen, so it doesn't open in one look and jump to another.
+  const ready = [accountReady, tourReady, fontsReady, themeReady].every(Boolean);
+  useEffect(() => {
+    if (ready) Promise.resolve(SplashScreen.hideAsync?.()).catch(() => {});
+  }, [ready]);
+  return ready;
+}
+
+function ThemedStack({ fontsReady }: { fontsReady: boolean }) {
   const { theme } = useVoticTheme();
   const { user, hydrated } = useAuth();
   const setup = useAccountSetup();
   const tour = useIntro();
   const subscription = useSubscription();
   const { reduceMotion } = useAccessibilityPreferences();
-  useEffect(() => {
-    if (hydrated && tour.hydrated) Promise.resolve(SplashScreen.hideAsync?.()).catch(() => {});
-  }, [hydrated, tour.hydrated]);
+  const ready = useFirstScreenReady(fontsReady);
   useEffect(() => {
     if (!user || !hydrated || setup.loading || subscription.checking) return;
     const frame = requestAnimationFrame(() => {
@@ -78,7 +89,7 @@ function ThemedStack() {
     });
     return () => cancelAnimationFrame(frame);
   }, [user, hydrated, setup.loading, subscription.checking]);
-  if (!hydrated || !tour.hydrated) return null;
+  if (!ready) return null;
   const { signedIn, personalized, subscribed, waiting } = app_stage(Boolean(user), setup, subscription);
   if (waiting)
     return (
@@ -192,32 +203,34 @@ function ThemedStack() {
 }
 
 export default function RootLayout() {
-  useReaderFonts();
+  const fonts = useAppFonts();
   return (
-    <OnboardingProvider>
-      <ThemeProvider>
-        <AccessibilityProvider>
-          <PurposeProvider>
-            <AuthProvider>
-              <SubscriptionProvider>
-                <IntroProvider>
-                  <AccountSetupProvider>
-                    <AiConsentProvider>
-                      <AccountDataProvider>
-                        <ActivityProvider>
-                          <ThemedStack />
-                          <UpdateNotice />
-                        </ActivityProvider>
-                      </AccountDataProvider>
-                    </AiConsentProvider>
-                  </AccountSetupProvider>
-                </IntroProvider>
-              </SubscriptionProvider>
-            </AuthProvider>
-          </PurposeProvider>
-        </AccessibilityProvider>
-      </ThemeProvider>
-    </OnboardingProvider>
+    <AppFontsProvider loaded={fonts.loaded}>
+      <OnboardingProvider>
+        <ThemeProvider>
+          <AccessibilityProvider>
+            <PurposeProvider>
+              <AuthProvider>
+                <SubscriptionProvider>
+                  <IntroProvider>
+                    <AccountSetupProvider>
+                      <AiConsentProvider>
+                        <AccountDataProvider>
+                          <ActivityProvider>
+                            <ThemedStack fontsReady={fonts.ready} />
+                            <UpdateNotice />
+                          </ActivityProvider>
+                        </AccountDataProvider>
+                      </AiConsentProvider>
+                    </AccountSetupProvider>
+                  </IntroProvider>
+                </SubscriptionProvider>
+              </AuthProvider>
+            </PurposeProvider>
+          </AccessibilityProvider>
+        </ThemeProvider>
+      </OnboardingProvider>
+    </AppFontsProvider>
   );
 }
 

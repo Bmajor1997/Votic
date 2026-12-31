@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { editorial } from "../design/editorial";
 import { spacing } from "../design/tokens";
 import { PrimaryButton } from "../onboarding/components";

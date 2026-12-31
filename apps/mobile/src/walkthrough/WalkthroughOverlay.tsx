@@ -5,12 +5,12 @@ import {
   BackHandler,
   Pressable,
   StyleSheet,
-  Text,
   View,
   findNodeHandle,
   Platform,
   useWindowDimensions,
 } from "react-native";
+import { Text, TextNode } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { controlSizes, radii, spacing } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
@@ -49,7 +49,7 @@ export function WalkthroughOverlay({ host }: { host: WalkthroughHost }) {
   const { active, measure_target, measureNode, next, skip, scroll_by } = walkthrough;
   const window = useWindowDimensions();
   const rootRef = useRef<View>(null);
-  const titleRef = useRef<Text>(null);
+  const titleRef = useRef<TextNode>(null);
   const [rect, setRect] = useState<Rect | null>(null);
   const [screenReader, setScreenReader] = useState(false);
   const entrance = useState(() => new Animated.Value(1))[0];

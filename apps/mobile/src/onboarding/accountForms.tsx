@@ -12,11 +12,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TextInputProps,
   View,
 } from "react-native";
+import { Text, TextInput, TextInputNode } from "../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthProvider";
 import { SignInCancelled, auth_error_message } from "../auth/authErrors";
@@ -264,42 +263,41 @@ export function Field({
   );
 }
 
-export const EmailInput = forwardRef<TextInput, TextInputProps & { invalid?: boolean }>(function EmailInput(
-  { invalid, style, ...props },
-  ref,
-) {
-  const { theme } = useVoticTheme();
-  return (
-    <TextInput
-      ref={ref}
-      autoCapitalize="none"
-      autoCorrect={false}
-      // The email is the account name: these let Android's and iOS's password managers offer, fill and save
-      // the email and password together.
-      autoComplete="email"
-      textContentType="username"
-      importantForAutofill="yes"
-      keyboardType="email-address"
-      accessibilityLabel="Email"
-      placeholder="you@example.com"
-      placeholderTextColor={theme.mutedText}
-      style={[
-        s.input,
-        {
-          color: theme.text,
-          borderColor: invalid ? theme.accentText : theme.border,
-          backgroundColor: theme.surface,
-        },
-        style,
-      ]}
-      {...props}
-    />
-  );
-});
+export const EmailInput = forwardRef<TextInputNode, TextInputProps & { invalid?: boolean }>(
+  function EmailInput({ invalid, style, ...props }, ref) {
+    const { theme } = useVoticTheme();
+    return (
+      <TextInput
+        ref={ref}
+        autoCapitalize="none"
+        autoCorrect={false}
+        // The email is the account name: these let Android's and iOS's password managers offer, fill and save
+        // the email and password together.
+        autoComplete="email"
+        textContentType="username"
+        importantForAutofill="yes"
+        keyboardType="email-address"
+        accessibilityLabel="Email"
+        placeholder="you@example.com"
+        placeholderTextColor={theme.mutedText}
+        style={[
+          s.input,
+          {
+            color: theme.text,
+            borderColor: invalid ? theme.accentText : theme.controlBorder,
+            backgroundColor: theme.surface,
+          },
+          style,
+        ]}
+        {...props}
+      />
+    );
+  },
+);
 
 /** A password field with a show/hide button. `kind` decides which password the system offers to fill or save. */
 export const PasswordInput = forwardRef<
-  TextInput,
+  TextInputNode,
   TextInputProps & { invalid?: boolean; kind: "new" | "current" }
 >(function PasswordInput({ invalid, kind, ...props }, ref) {
   const { theme } = useVoticTheme();
@@ -308,7 +306,7 @@ export const PasswordInput = forwardRef<
     <View
       style={[
         s.passwordRow,
-        { borderColor: invalid ? theme.accentText : theme.border, backgroundColor: theme.surface },
+        { borderColor: invalid ? theme.accentText : theme.controlBorder, backgroundColor: theme.surface },
       ]}
     >
       <TextInput

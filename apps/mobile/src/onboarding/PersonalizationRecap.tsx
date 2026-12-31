@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { EXPLANATION_STYLES, PURPOSES, useVoticPurpose } from "../personalization/PurposeProvider";
 import { format_playback_rate } from "../playback/rates";
@@ -40,7 +41,7 @@ export function PersonalizationRecap() {
     },
   ];
   return (
-    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
       <Text style={[s.eyebrow, { color: theme.accentText }]}>SET UP AROUND YOU</Text>
       {purpose ? (
         <Text style={[s.purpose, { color: theme.text }]}>

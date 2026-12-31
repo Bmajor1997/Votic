@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { reset_account_deletion_state } from "../src/storage/accountDeletion";
 import { beforeEach, jest } from "@jest/globals";
+import { useFonts } from "expo-font";
 import { forget_status_word } from "../src/components/ShimmerStatusLabel";
 import { fakeAuth } from "./mocks/authBackend";
 import { reset_expo_router_mock } from "./mocks/expoRouter";
@@ -14,6 +15,10 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 jest.mock("../src/documents/scanDraftFiles", () => require("./mocks/scanDraftFiles"));
 jest.mock("expo-router", () => require("./mocks/expoRouter"));
+jest.mock("expo-font", () => {
+  const actual = jest.requireActual<typeof import("expo-font")>("expo-font");
+  return { ...actual, useFonts: jest.fn(actual.useFonts) };
+});
 jest.mock("expo-haptics", () => ({
   impactAsync: jest.fn(async () => {}),
   ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
@@ -40,7 +45,11 @@ jest.mock("../src/auth/authBackend", () => require("./mocks/authBackend"));
 jest.mock("../src/subscription/subscriptionService", () => require("./mocks/subscriptionService"));
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+const { useFonts: load_fonts } = jest.requireActual<typeof import("expo-font")>("expo-font");
+
 beforeEach(async () => {
+  // A test that holds the font back must not leave it held back for the next one.
+  jest.mocked(useFonts).mockReset().mockImplementation(load_fonts);
   forget_status_word();
   reset_account_deletion_state();
   fakeScanPhotos.clear();

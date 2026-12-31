@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode, useRef, useState } from "react";
-import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import { GestureResponderEvent, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { radii, spacing, typography } from "../../design/tokens";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 import { sheetStyles } from "./sheetStyles";
@@ -28,7 +29,7 @@ export function Choice<T extends string>({
       style={({ pressed }) => [
         s.choice,
         {
-          borderColor: selected ? theme.accent : theme.border,
+          borderColor: selected ? theme.accent : theme.controlBorder,
           backgroundColor: selected ? theme.sentenceHighlight : theme.surface,
           opacity: pressed ? 0.7 : 1,
         },
@@ -148,7 +149,7 @@ export function VoiceChoice({
       style={[
         s.voiceChoice,
         {
-          borderColor: selected ? theme.accent : theme.border,
+          borderColor: selected ? theme.accent : theme.controlBorder,
           backgroundColor: selected ? theme.sentenceHighlight : theme.surface,
         },
       ]}
@@ -179,7 +180,7 @@ export function VoiceChoice({
           <Text style={[s.voiceName, { color: selected ? theme.accentText : theme.text }]}>{name}</Text>
           {detail ? <Text style={[s.voiceDetail, { color: theme.mutedText }]}>{detail}</Text> : null}
         </View>
-        {selected ? <Ionicons name="checkmark-circle" size={19} color={theme.accent} /> : null}
+        {selected ? <Ionicons name="checkmark-circle" size={19} color={theme.accentText} /> : null}
       </Pressable>
     </View>
   );

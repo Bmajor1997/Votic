@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ReactNode, forwardRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text, TextNode } from "../design/Text";
+import { title_growth } from "../design/titleGrowth";
 import { controlSizes, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
@@ -10,11 +12,11 @@ export type ScreenHeaderVariant = "home" | "tab" | "pushed";
 /**
  * The one header pattern used across Votic.
  * - `home`: the small Votic logo (passed as `brand`) at the top left, the only branding on the main screens.
- * - `tab`: Documents, Notes, Settings: a large serif title, with that page's actions on the same row.
+ * - `tab`: Documents, Notes, Settings: a large bold title, with that page's actions on the same row.
  * - `pushed`: Statistics, settings pages and other pushed screens: a plain back arrow, then the title.
  */
 export const ScreenHeader = forwardRef<
-  Text,
+  TextNode,
   {
     variant: ScreenHeaderVariant;
     title: string;
@@ -26,6 +28,8 @@ export const ScreenHeader = forwardRef<
   }
 >(function ScreenHeader({ variant, title, brand, actions, on_back, backLabel = "Back", backHint }, titleRef) {
   const { theme } = useVoticTheme();
+  const { width } = useWindowDimensions();
+  const room = width - 2 * spacing.screen;
   if (variant === "home")
     return (
       <View testID="screen-header-home" style={s.homeRow}>
@@ -49,7 +53,12 @@ export const ScreenHeader = forwardRef<
         >
           <Ionicons name="arrow-back" size={24} color={theme.text} accessible={false} />
         </Pressable>
-        <Text ref={titleRef} accessibilityRole="header" style={[s.pushedTitle, { color: theme.text }]}>
+        <Text
+          ref={titleRef}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={title_growth(title, type.pushedTitle.fontSize, room - BACK_ROOM)}
+          style={[s.pushedTitle, { color: theme.text }]}
+        >
           {title}
         </Text>
         {actions ? <View style={s.actions}>{actions}</View> : null}
@@ -57,13 +66,21 @@ export const ScreenHeader = forwardRef<
     );
   return (
     <View testID="screen-header-tab" style={s.tabRow}>
-      <Text ref={titleRef} accessibilityRole="header" style={[s.tabTitle, { color: theme.text }]}>
+      <Text
+        ref={titleRef}
+        accessibilityRole="header"
+        maxFontSizeMultiplier={title_growth(title, type.pageTitle.fontSize, room)}
+        style={[s.tabTitle, { color: theme.text }]}
+      >
         {title}
       </Text>
       {actions ? <View style={s.actions}>{actions}</View> : null}
     </View>
   );
 });
+
+/** What the back arrow takes from a pushed title's row; part of it sits in the screen margin. */
+const BACK_ROOM = controlSizes.minimumTouch + spacing.xs - spacing.md;
 
 const s = StyleSheet.create({
   homeRow: {

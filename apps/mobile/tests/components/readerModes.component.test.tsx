@@ -389,7 +389,7 @@ describe("Appearance", () => {
       await render_with_providers(<ThemeScopes />);
       expect(JSON.parse(screen.getByTestId("reader-theme").props.children)).toMatchObject({
         mode: appearanceMode,
-        background: appearanceMode === "dark" ? "#000000" : "#FFFFFF",
+        background: appearanceMode === "dark" ? "#080E24" : "#FFFFFF",
       });
       await act(async () => {});
       expect(JSON.parse((await AsyncStorage.getItem("votic.mobile.theme.v1"))!)).toMatchObject({
@@ -412,7 +412,7 @@ describe("Appearance", () => {
 
   it.each([
     ["light", "#FFFFFF", "#26344B"],
-    ["dark", "#000000", "#FAFAF9"],
+    ["dark", "#080E24", "#F4F7FF"],
     ["sepia", "#F4ECD8", "#5B4636"],
   ])("renders the %s Reader palette independently of the app", async (mode, background, text) => {
     await AsyncStorage.setItem(
@@ -425,7 +425,7 @@ describe("Appearance", () => {
     expect(theme.accent.toUpperCase()).toBe(mode === "sepia" ? "#2157CF" : "#2563EB");
     expect(JSON.parse(screen.getByTestId("app-theme").props.children)).toMatchObject({
       mode: "light",
-      background: "#FFFFFF",
+      background: "#F3F6FD",
     });
   });
 
@@ -448,7 +448,7 @@ describe("Appearance", () => {
       }),
     );
     expect(JSON.parse(screen.getByTestId("app-theme").props.children)).toMatchObject({
-      background: "#FFFFFF",
+      background: "#F3F6FD",
       highContrast: false,
     });
   });
@@ -459,8 +459,8 @@ describe("Appearance", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Sepia reader-theme" }));
     expect(JSON.parse(screen.getByTestId("app-theme").props.children)).toMatchObject({
       mode: "dark",
-      background: "#000000",
-      surface: "#121212",
+      background: "#080E24",
+      surface: "#141C3D",
     });
     expect(JSON.parse(screen.getByTestId("reader-theme").props.children)).toMatchObject({ mode: "sepia" });
     await waitFor(async () =>

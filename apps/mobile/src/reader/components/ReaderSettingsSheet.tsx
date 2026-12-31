@@ -1,7 +1,8 @@
 import { AppSwitch } from "../../components/AppSwitch";
 import { OfflineVoiceStatus } from "./OfflineVoiceStatus";
 import { Ionicons } from "@expo/vector-icons";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { PlaybackSpeedControl } from "../../components/PlaybackSpeedControl";
 import { radii, spacing, typography } from "../../design/tokens";

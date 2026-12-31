@@ -1,5 +1,6 @@
 import { UsageLimitNoticeCard, useUsageLimitNotice } from "../subscription/UsageLimitNotice";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../design/Text";
 import { ScanDraft } from "./scanDraftModel";
 
 type Props = {

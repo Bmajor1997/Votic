@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { VoticLogo } from "../src/components/VoticLogo";
 import { controlSizes, radii, spacing, typography } from "../src/design/tokens";
@@ -58,7 +59,7 @@ export default function Recap() {
       </View>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View>
-          <Text style={[s.eyebrow, { color: theme.accent }]}>YOUR WEEK WITH VOTIC</Text>
+          <Text style={[s.eyebrow, { color: theme.accentText }]}>YOUR WEEK WITH VOTIC</Text>
           <Text accessibilityRole="header" style={[s.title, { color: theme.text }]}>
             Weekly recap
           </Text>
@@ -80,7 +81,7 @@ export default function Recap() {
           />
         </View>
 
-        <View style={[s.card, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <View style={[s.card, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}>
           <Text style={[s.cardTitle, { color: theme.text }]}>Four-week view</Text>
           <Text style={[s.cardCopy, { color: theme.mutedText }]}>
             Focused reading time—not a target you have to beat.
@@ -111,7 +112,7 @@ export default function Recap() {
           <View style={s.sectionHeading}>
             <Text style={[s.cardTitle, { color: theme.text }]}>Ideas you saved</Text>
             <View style={[s.count, { backgroundColor: theme.sentenceHighlight }]}>
-              <Text style={[s.countText, { color: theme.accent }]}>{current.saved}</Text>
+              <Text style={[s.countText, { color: theme.accentText }]}>{current.saved}</Text>
             </View>
           </View>
           {current.savedPassages.length ? (
@@ -124,12 +125,12 @@ export default function Recap() {
                 style={({ pressed }) => [
                   s.row,
                   {
-                    borderColor: theme.border,
+                    borderColor: theme.cardBorder,
                     backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
                   },
                 ]}
               >
-                <Ionicons name="bookmark" size={19} color={theme.accent} />
+                <Ionicons name="bookmark" size={19} color={theme.accentText} />
                 <View style={s.rowCopy}>
                   <Text numberOfLines={1} style={[s.rowTitle, { color: theme.text }]}>
                     {readable_title(document.title)}
@@ -154,9 +155,9 @@ export default function Recap() {
             {current.completedDocuments.map((document) => (
               <View
                 key={document.id}
-                style={[s.row, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                style={[s.row, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
               >
-                <Ionicons name="checkmark-circle" size={21} color={theme.accent} />
+                <Ionicons name="checkmark-circle" size={21} color={theme.accentText} />
                 <Text style={[s.rowTitle, { color: theme.text, flex: 1 }]}>
                   {readable_title(document.title)}
                 </Text>
@@ -168,7 +169,7 @@ export default function Recap() {
         {recent ? (
           <View style={[s.continueCard, { backgroundColor: theme.surfaceMuted }]}>
             <View style={s.continueCopy}>
-              <Text style={[s.eyebrow, { color: theme.accent }]}>KEEP GOING</Text>
+              <Text style={[s.eyebrow, { color: theme.accentText }]}>KEEP GOING</Text>
               <Text numberOfLines={2} style={[s.continueTitle, { color: theme.text }]}>
                 {readable_title(recent.title)}
               </Text>
@@ -188,8 +189,8 @@ export default function Recap() {
         ) : null}
 
         {!current.readingMinutes && !current.saved && !current.completed ? (
-          <View style={[s.gentleNote, { borderColor: theme.border }]}>
-            <Ionicons name="leaf-outline" size={22} color={theme.accent} />
+          <View style={[s.gentleNote, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}>
+            <Ionicons name="leaf-outline" size={22} color={theme.accentText} />
             <Text style={[s.gentleText, { color: theme.mutedText }]}>
               There is nothing to catch up on. Your recap is here to reflect your reading, not pressure you.
             </Text>
@@ -212,7 +213,7 @@ function Metric({
   const { theme } = useVoticTheme();
   return (
     <View style={[s.metric, { backgroundColor: theme.surfaceMuted }]}>
-      <Ionicons name={icon} size={20} color={theme.accent} />
+      <Ionicons name={icon} size={20} color={theme.accentText} />
       <Text style={[s.metricValue, { color: theme.text }]}>{value}</Text>
       <Text style={[s.metricLabel, { color: theme.mutedText }]}>{label}</Text>
     </View>

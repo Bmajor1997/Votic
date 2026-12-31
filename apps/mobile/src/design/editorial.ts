@@ -1,8 +1,2 @@
-import { Platform } from "react-native";
-
-/** Display headings only. Reader content and controls keep the person's chosen, accessible fonts. */
-export const editorial = {
-  fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
-  fontWeight: "400" as const,
-  letterSpacing: -0.6,
-};
+/** Display headings: bold, with slightly tight letters. The font itself comes from design/Text. */
+export const editorial = { fontWeight: "700" as const, letterSpacing: -0.6 };

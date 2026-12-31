@@ -112,16 +112,16 @@ describe("Neutral app appearance", () => {
       </ThemeProvider>,
     );
     await act(async () => {});
-    expect(screen.getByTestId("background")).toHaveTextContent("#FFFFFF");
+    expect(screen.getByTestId("background")).toHaveTextContent("#F3F6FD");
     scheme.mockReturnValue("dark");
     await view.rerender(
       <ThemeProvider>
         <AppearanceProbe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId("background")).toHaveTextContent("#000000");
+    expect(screen.getByTestId("background")).toHaveTextContent("#080E24");
     await fireEvent.press(screen.getByRole("button", { name: "Use Light" }));
-    expect(screen.getByTestId("background")).toHaveTextContent("#FFFFFF");
+    expect(screen.getByTestId("background")).toHaveTextContent("#F3F6FD");
     await fireEvent.press(screen.getByRole("button", { name: "Use Dark" }));
     scheme.mockReturnValue("light");
     await view.rerender(
@@ -129,6 +129,6 @@ describe("Neutral app appearance", () => {
         <AppearanceProbe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId("background")).toHaveTextContent("#000000");
+    expect(screen.getByTestId("background")).toHaveTextContent("#080E24");
   });
 });

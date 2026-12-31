@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   load_pronunciations,
@@ -62,7 +63,10 @@ export default function PronunciationDictionaryScreen() {
           onChangeText={setTerm}
           placeholder="Word or phrase"
           placeholderTextColor={theme.mutedText}
-          style={[s.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+          style={[
+            s.input,
+            { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.surface },
+          ]}
         />
         <TextInput
           accessibilityLabel="How Votic should say it"
@@ -70,7 +74,10 @@ export default function PronunciationDictionaryScreen() {
           onChangeText={setPronunciation}
           placeholder="How Votic should say it"
           placeholderTextColor={theme.mutedText}
-          style={[s.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+          style={[
+            s.input,
+            { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.surface },
+          ]}
         />
         <Pressable
           accessibilityRole="button"
@@ -83,7 +90,7 @@ export default function PronunciationDictionaryScreen() {
           {entries.map((entry) => (
             <View
               key={entry.id}
-              style={[s.row, { borderColor: theme.border, backgroundColor: theme.surface }]}
+              style={[s.row, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
             >
               <View style={{ flex: 1 }}>
                 <Text style={[s.term, { color: theme.text }]}>{entry.term}</Text>

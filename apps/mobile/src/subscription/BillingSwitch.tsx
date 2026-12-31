@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { SecondaryButton } from "../onboarding/components";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { has_access } from "./entitlement";

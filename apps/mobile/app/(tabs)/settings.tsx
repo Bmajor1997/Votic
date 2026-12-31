@@ -2,7 +2,8 @@ import { FeedbackRow } from "../../src/feedback/FeedbackRow";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ComponentProps } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../../src/design/Text";
 import { useAccessibilityPreferences } from "../../src/accessibility/AccessibilityProvider";
 import { useAuth } from "../../src/auth/AuthProvider";
 import { Screen } from "../../src/components/Screen";
@@ -113,7 +114,10 @@ export default function Settings() {
             onPress={confirm_sign_out}
             style={({ pressed }) => [
               s.signOut,
-              { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+              {
+                borderColor: theme.cardBorder,
+                backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+              },
             ]}
           >
             <Ionicons name="log-out-outline" size={20} color={theme.text} accessible={false} />

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Linking, Text } from "react-native";
+import { Linking } from "react-native";
+import { Text } from "../design/Text";
 import { SettingsGroup, SettingsRow } from "./SettingsNavigation";
 import { useVoticTheme } from "../theme/ThemeProvider";
 

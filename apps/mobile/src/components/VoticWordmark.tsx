@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
+import { AnimatedText } from "../design/Text";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { HOME_ROBOT_TIMELINE } from "../motion/homeLogoTimeline";
 import { ROBOT_BEATS } from "../motion/robotCarrier";
@@ -183,7 +184,8 @@ export function VoticWordmark({
         const range = timeline.letters[index];
         const spacing = index === 0 ? Math.round(fontSize * 0.04) : -fontSize * 0.035;
         const glyph = (
-          <Animated.Text
+          <AnimatedText
+            phoneFont
             key={letter}
             testID={`votic-wordmark-letter-${letter}`}
             maxFontSizeMultiplier={1}
@@ -202,7 +204,7 @@ export function VoticWordmark({
             ]}
           >
             {letter}
-          </Animated.Text>
+          </AnimatedText>
         );
         if (!robotEntrance) return glyph;
         // Not yet arrived (invisible) or already placed: the same letter in the same place, without a robot.

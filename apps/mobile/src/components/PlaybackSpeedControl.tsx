@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import {
   format_playback_rate,
   MAX_PLAYBACK_RATE,
@@ -73,7 +74,7 @@ export function PlaybackSpeedControl({
             style={({ pressed }) => [
               s.preset,
               {
-                borderColor: rate === value ? theme.accent : theme.border,
+                borderColor: rate === value ? theme.accent : theme.controlBorder,
                 backgroundColor: rate === value ? theme.sentenceHighlight : theme.surface,
                 opacity: pressed ? 0.7 : 1,
               },

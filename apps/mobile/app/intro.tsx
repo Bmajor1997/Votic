@@ -1,6 +1,7 @@
 import { editorial } from "../src/design/editorial";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AccountHighlightPreferences,

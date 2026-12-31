@@ -1,17 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Speech from "expo-speech";
 import { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../design/Text";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { radii, spacing, typography } from "../../design/tokens";
 import { normalize_playback_rate } from "../../playback/rates";
@@ -116,7 +107,11 @@ function PronunciationForm({
   const [pronunciation, setPronunciation] = useState(existing?.pronunciation ?? "");
   const [saving, setSaving] = useState(false);
   const saved = find_pronunciation(entries, term);
-  const fieldColors = { color: theme.text, borderColor: theme.border, backgroundColor: theme.background };
+  const fieldColors = {
+    color: theme.text,
+    borderColor: theme.controlBorder,
+    backgroundColor: theme.background,
+  };
 
   useEffect(() => () => void Speech.stop(), []);
 
@@ -216,7 +211,10 @@ function PronunciationForm({
             accessibilityRole="button"
             accessibilityLabel="Preview pronunciation"
             onPress={preview}
-            style={({ pressed }) => [s.secondary, { borderColor: theme.border, opacity: pressed ? 0.65 : 1 }]}
+            style={({ pressed }) => [
+              s.secondary,
+              { borderColor: theme.controlBorder, opacity: pressed ? 0.65 : 1 },
+            ]}
           >
             <Ionicons name="volume-high-outline" size={20} color={theme.text} />
             <Text style={[s.secondaryText, { color: theme.text }]}>Preview</Text>
@@ -229,7 +227,7 @@ function PronunciationForm({
               onPress={remove}
               style={({ pressed }) => [
                 s.secondary,
-                { borderColor: theme.border, opacity: pressed ? 0.65 : 1 },
+                { borderColor: theme.controlBorder, opacity: pressed ? 0.65 : 1 },
               ]}
             >
               <Text style={[s.secondaryText, { color: theme.text }]}>Remove</Text>

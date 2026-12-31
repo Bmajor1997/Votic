@@ -1,6 +1,7 @@
 import * as Speech from "expo-speech";
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, StyleSheet, Text, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { HighlightMode, useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { radii, spacing } from "../design/tokens";
 import { useAccountSetup } from "./AccountSetupProvider";
@@ -205,10 +206,11 @@ export function ComfortStep({ step, on_back, on_next, access: a, personalization
       <View
         accessible
         accessibilityLabel="Reading preview"
-        style={[s.preview, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        style={[s.preview, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
       >
         <SampleDocumentHeading title={PREVIEW_SAMPLES[personalization.purpose ?? "default"].title} />
         <Text
+          phoneFont
           style={[
             reader_type(a.textSize, a.readingSpacing, a.readerFont, a.textSpacing),
             { color: theme.text },
@@ -267,7 +269,7 @@ function ExplanationStep({ step, on_back, on_next, answers, set_answers, persona
         accessible
         accessibilityLabel={`Example. Question: ${sample.question} Answer: ${answer}`}
         accessibilityLiveRegion="polite"
-        style={[s.preview, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        style={[s.preview, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
       >
         <SampleDocumentHeading title={sample.title} />
         <Text style={[s.previewLabel, { color: theme.mutedText }]}>PREPARED EXAMPLE</Text>

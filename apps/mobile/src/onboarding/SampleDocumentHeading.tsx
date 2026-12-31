@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useVoticTheme } from "../theme/ThemeProvider";
 
 /** A consistent document identity across the reading, explanation and listening demonstrations. */

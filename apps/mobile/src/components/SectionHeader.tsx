@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { controlSizes, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 

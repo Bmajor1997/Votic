@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
+import { Text } from "../design/Text";
 import { useSubscription } from "../subscription/SubscriptionProvider";
 import { useVoticTheme } from "../theme/ThemeProvider";
 

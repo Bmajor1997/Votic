@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { Text } from "../../design/Text";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 
 /** Shown when a link asked for a note that has since been deleted, instead of opening something else. */

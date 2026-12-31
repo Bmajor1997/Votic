@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
-import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
+import { Text } from "../design/Text";
 import { controlSizes, radii, spacing, type } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { ReportAnswerButton } from "./ReportAnswerButton";
@@ -83,7 +84,7 @@ function AnswerButton({
       style={({ pressed }) => [
         s.button,
         {
-          borderColor: theme.border,
+          borderColor: theme.controlBorder,
           backgroundColor: selected ? theme.sentenceHighlight : theme.surface,
           opacity: disabled && !selected ? 0.4 : pressed ? 0.6 : 1,
         },

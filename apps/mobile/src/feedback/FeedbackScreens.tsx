@@ -2,7 +2,8 @@ import { remember_feedback_form, take_feedback_draft } from "./feedbackNavigatio
 import { router } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../design/Text";
 import { useAuth } from "../auth/AuthProvider";
 import { FeedbackSubmitError, submit_feedback } from "../api/voticApi";
 import { radii, spacing, typography } from "../design/tokens";
@@ -187,7 +188,7 @@ function OwnedFeedbackForm({ category }: { category: "feature" | "bug" }) {
                   style={[
                     s.input,
                     field.key !== "title" && s.multiline,
-                    { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface },
+                    { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.surface },
                   ]}
                 />
               </View>

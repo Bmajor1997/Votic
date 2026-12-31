@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
+import { TextInputNode } from "../src/design/Text";
 import { useAuth } from "../src/auth/AuthProvider";
 import {
   auth_error_message,
@@ -30,7 +31,7 @@ export default function CreateAccount() {
   const [error, setError] = useState("");
   const [accountExists, setAccountExists] = useState(false);
   const [triedSubmit, setTriedSubmit] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputNode>(null);
 
   const emailError = triedSubmit && !looks_like_email(email) ? "Enter a valid email address." : "";
   const problem = password_problem(password);

@@ -1,6 +1,22 @@
 # Minimal document previews
 
-Approved direction: elegant and minimal. One shared color identity per supported format across document cards, file icons and source notes. PDF remains red; TXT remains gray. `.jpg`/`.jpeg` and `.htm`/`.html` are aliases, not separate formats. Legacy `.doc` remains display-only.
+## Color belongs to the document
+
+Each document has its own color, the same everywhere it appears: Amber, Green, Violet, Coral, Sky, Pink, Lime or Aqua. It
+is worked out from the document's id, so it needs no stored data and is the same after a restart or a restored backup. The
+colors are in `apps/mobile/src/design/documentColors.ts`. Text and icons on them are dark ink (#0D1530), never white. The
+file type is written in words next to the title. Quick Notes is a notebook, not a document, so its card is plain: white, or
+navy in dark mode.
+
+Why: many libraries hold mostly one file type, so coloring by type made every card look alike. A color of its own lets
+someone with low vision find a document at a glance, and the type is still there in words. Color is never the only sign.
+
+The screens move to these colors one at a time, starting with Home. Until a screen has moved, its cards keep the format
+colors below.
+
+## Format colors
+
+Small file-type icons, such as those in the import list, keep a color for each supported format. PDF remains red; TXT remains gray. `.jpg`/`.jpeg` and `.htm`/`.html` are aliases, not separate formats. Legacy `.doc` remains display-only.
 
 ![Format colors](minimal-format-colors.png)
 

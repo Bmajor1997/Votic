@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useEffect, useRef, useState } from "react";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { useVoticTheme } from "../theme/ThemeProvider";

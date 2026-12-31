@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
+import { Text } from "../../design/Text";
 import { notification_player } from "../../playback/notificationPlayback";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 

@@ -1,7 +1,8 @@
 import { literal_matches } from "../documentFind";
 import { FindHighlight } from "./FindHighlight";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { FlatList, Pressable, StyleSheet, View, type TextStyle } from "react-native";
+import { Text } from "../../design/Text";
 import { word_matches } from "../readerText";
 import { useVoticTheme } from "../../theme/ThemeProvider";
 
@@ -126,6 +127,7 @@ export function ReadingPages({
       >
         {size.width > 0 && measurement?.key !== key ? (
           <Text
+            phoneFont
             key={key}
             accessible={false}
             importantForAccessibility="no-hide-descendants"
@@ -153,7 +155,7 @@ export function ReadingPages({
           }
           renderItem={({ item }) => (
             <View style={{ width: size.width, paddingHorizontal: 24, paddingVertical: 16 }}>
-              <Text selectable style={[textStyle, { color: theme.text }]}>
+              <Text phoneFont selectable style={[textStyle, { color: theme.text }]}>
                 <FindHighlight
                   text={item.text}
                   query={findQuery}

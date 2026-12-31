@@ -10,9 +10,9 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text, TextNode } from "../design/Text";
 import { useFocusEffect } from "expo-router";
 import { useOptionalWalkthrough } from "../walkthrough/WalkthroughProvider";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -63,7 +63,7 @@ export function Screen({
   const transition = useDocumentTransition();
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
-  const heading = useRef<Text>(null);
+  const heading = useRef<TextNode>(null);
   useEffect(() => {
     // findNodeHandle isn't supported on web, where the browser keeps focus on its own.
     if (!focusTitle || Platform.OS === "web") return;
@@ -118,9 +118,9 @@ export function Screen({
               accessible
               accessibilityRole="alert"
               accessibilityLiveRegion="polite"
-              style={[s.warning, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}
+              style={[s.warning, { borderColor: theme.cardBorder, backgroundColor: theme.surfaceMuted }]}
             >
-              <Ionicons name="warning-outline" size={20} color={theme.accent} />
+              <Ionicons name="warning-outline" size={20} color={theme.accentText} />
               <Text style={[s.warningText, { color: theme.text }]}>{persistenceError}</Text>
             </View>
           ) : null}

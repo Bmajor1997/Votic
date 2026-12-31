@@ -67,6 +67,20 @@ export function mix(a: string, b: string, amount: number) {
  * slightly deeper step of the same accent (every accent then clears 5:1 on the page).
  */
 const SEPIA_ACCENT_SHADE = 0.12;
+/**
+ * Dark mode: deep navy, never black. The app and the Reader share it, and the launch screen in app.json starts with the
+ * same background. `border` separates; `controlBorder` is the edge of something to tap or type in, at least 3:1.
+ */
+const NAVY = {
+  background: "#080E24",
+  surface: "#141C3D",
+  surfaceMuted: "#212B55",
+  text: "#F4F7FF",
+  mutedText: "#B9C4E6",
+  border: "#303C6B",
+  controlBorder: "#7480AE",
+} as const;
+/** The Reader's papers. */
 const palettes = {
   light: {
     background: "#FFFFFF",
@@ -75,15 +89,9 @@ const palettes = {
     text: "#26344B",
     mutedText: "#626B78",
     border: "#E5E7EB",
+    controlBorder: "#76809C",
   },
-  dark: {
-    background: "#000000",
-    surface: "#121212",
-    surfaceMuted: "#1C1C1C",
-    text: "#FAFAF9",
-    mutedText: "#D1D5DB",
-    border: "#424242",
-  },
+  dark: NAVY,
   sepia: {
     background: "#F4ECD8",
     surface: "#FBF5E6",
@@ -91,6 +99,7 @@ const palettes = {
     text: "#5B4636",
     mutedText: "#735E4B",
     border: "#DCCFB2",
+    controlBorder: "#857258",
   },
 } as const;
 /**
@@ -105,6 +114,7 @@ const highContrastPalettes = {
     text: "#000000",
     mutedText: "#2E2E2E",
     border: "#5C5C5C",
+    controlBorder: "#5C5C5C",
   },
   dark: {
     background: "#000000",
@@ -113,6 +123,7 @@ const highContrastPalettes = {
     text: "#FFFFFF",
     mutedText: "#E0E0E0",
     border: "#8A8A8A",
+    controlBorder: "#8A8A8A",
   },
   sepia: {
     background: "#F4ECD8",
@@ -121,42 +132,38 @@ const highContrastPalettes = {
     text: "#21170F",
     mutedText: "#3B2C20",
     border: "#7D6B4F",
+    controlBorder: "#7D6B4F",
   },
 } as const;
-// Neutral app chrome; source artwork and widgets keep their own palettes.
-const navigationPalettes = {
+/** The app's own pages: white cards on a pale blue page, or navy. Source artwork and widgets keep their palettes. */
+export const navigationPalettes = {
   light: {
-    background: "#FFFFFF",
+    background: "#F3F6FD",
     surface: "#FFFFFF",
-    surfaceMuted: "#F3F4F6",
-    text: "#17243D",
-    mutedText: "#5D6574",
-    border: "#E5E7EB",
+    surfaceMuted: "#E6ECF9",
+    text: "#0D1530",
+    mutedText: "#4A5470",
+    border: "#D5DDF0",
+    controlBorder: "#76809C",
   },
-  dark: {
-    background: "#000000",
-    surface: "#121212",
-    surfaceMuted: "#1C1C1C",
-    text: "#F2F6FF",
-    mutedText: "#B4C3DA",
-    border: "#424242",
-  },
-};
+  dark: NAVY,
+} as const;
 /** The page colors: High contrast for the Reader when asked, the paper palettes in the Reader and Sepia, else navigation. */
 function page_palette(mode: ReaderAppearanceMode, reader: boolean, contrast: boolean) {
   if (contrast) return highContrastPalettes[mode];
   return reader || mode === "sepia" ? palettes[mode] : navigationPalettes[mode];
 }
-/** Accent-colored labels. On dark backgrounds (the Reader's included) they are lifted, or selected labels get hard to read. */
-function accent_text(accent: string, mode: ReaderAppearanceMode, reader: boolean, contrast: boolean) {
+/** Links and labels in Votic's blue on navy. */
+const BLUE_ON_NAVY = "#A9C4FF";
+/**
+ * Accent-colored words and icons: links, selected labels, small symbols. On navy they are lifted, and on light
+ * pages they are a step deeper, so they stay readable on every surface.
+ */
+function accent_text(accent: string, mode: ReaderAppearanceMode, contrast: boolean) {
   if (contrast) return mode === "dark" ? tint(accent, 0.7) : shade(accent, 0.35);
-  if (mode === "dark") return tint(accent, reader ? 0.5 : 0.65);
-  return reader ? accent : shade(accent, 0.12);
-}
-/** Small accent-colored text, such as links, that stays readable on dark backgrounds too. */
-function link_text(accent: string, mode: ReaderAppearanceMode, contrast: boolean) {
-  if (contrast) return mode === "dark" ? tint(accent, 0.7) : shade(accent, 0.35);
-  return mode === "dark" ? tint(accent, 0.45) : accent;
+  if (mode === "dark") return accent === accentColors.blue ? BLUE_ON_NAVY : tint(accent, 0.6);
+  // Sepia's accent is already a deeper step.
+  return mode === "sepia" ? accent : shade(accent, 0.12);
 }
 export function make_theme(
   accentName: AccentName,
@@ -168,21 +175,26 @@ export function make_theme(
     resolvedMode === "sepia" ? shade(accentColors[accentName], SEPIA_ACCENT_SHADE) : accentColors[accentName];
   // High contrast only changes the Reader's page; the rest of Votic keeps its own palettes.
   const contrast = reader && highContrast;
+  const page = page_palette(resolvedMode, reader, contrast);
+  const accentText = accent_text(accent, resolvedMode, contrast);
   return {
-    ...page_palette(resolvedMode, reader, contrast),
-    accentText: accent_text(accent, resolvedMode, reader, contrast),
-    linkText: link_text(accent, resolvedMode, contrast),
+    ...page,
+    // Cards stand out from the page by their color. The Reader's page can be the same white as its cards, so those
+    // keep an edge.
+    cardBorder: reader ? page.border : "transparent",
+    accentText,
+    linkText: accentText,
     onAccent: "#FFFFFF",
     // Soft backgrounds behind icons and highlighted cards, made from the chosen accent so they change with it
     // (with blue they match Votic's original light blues and navies).
-    brandTint: resolvedMode === "dark" ? mix("#152238", accent, 0.25) : mix("#FFFFFF", accent, 0.12),
-    hero: resolvedMode === "dark" ? mix("#0B1220", accent, 0.24) : mix("#F8F5F0", accent, 0.045),
+    brandTint: resolvedMode === "dark" ? mix("#1B2550", accent, 0.25) : mix("#FFFFFF", accent, 0.12),
+    hero: resolvedMode === "dark" ? mix("#101839", accent, 0.24) : mix("#F8F5F0", accent, 0.045),
     spotlight: mix("#11213D", accent, 0.12),
     spotlightText: "#FFFFFF",
     spotlightMuted: "#CBD7EA",
     heroText: resolvedMode === "dark" ? "#F2F6FF" : shade(accent, 0.55),
     heroMuted: resolvedMode === "dark" ? tint(accent, 0.7) : mix("#53637B", accent, 0.3),
-    // One card style: a thin neutral border and no shadow. Kept as an empty style so older spreads stay harmless.
+    // One card style, with no shadow. Kept as an empty style so older spreads stay harmless.
     elevation: {},
     // The one featured card on a screen (Home's Continue card, the Statistics total): navy, made from the accent.
     featured: mix("#11213D", accent, 0.12),
@@ -197,7 +209,7 @@ export function make_theme(
     chartListening: resolvedMode === "dark" ? tint(accent, 0.15) : accent,
     // Switches: the accent when on, a neutral track when off, on every platform (Android otherwise uses teal).
     switchTrackOn: resolvedMode === "dark" ? tint(accent, 0.15) : accent,
-    switchTrackOff: resolvedMode === "dark" ? "#6B6B6B" : "#8A93A3",
+    switchTrackOff: resolvedMode === "dark" ? "#7480AE" : "#76809C",
     switchThumb: "#FFFFFF",
     accent,
     logoWing: accent,
@@ -264,6 +276,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         appearanceMode,
         setAppearanceMode,
         resolvedMode,
+        hydrated,
         theme,
         readerAppearanceMode,
         setReaderAppearanceMode,

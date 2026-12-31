@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useRef } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text, TextNode } from "../design/Text";
 import { format_duration, shown_total, spoken_duration } from "../activity/activityModel";
 import { useActivity } from "../activity/ActivityProvider";
 import { AppCard } from "../components/AppCard";
@@ -77,7 +78,7 @@ export function WeekWidget() {
         onPress={() => router.push("/statistics")}
         style={({ pressed }) => [
           s.weekCompact,
-          { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+          { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
         ]}
       >
         <Ionicons name="stats-chart-outline" size={20} color={theme.mutedText} accessible={false} />
@@ -109,7 +110,7 @@ export function WeekWidget() {
       onPress={() => router.push("/statistics")}
       style={({ pressed }) => [
         s.week,
-        { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+        { borderColor: theme.cardBorder, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
       ]}
     >
       <View style={s.weekHeader}>
@@ -178,7 +179,7 @@ export function RecentShelf({
   on_open: (
     document: VoticDocument,
     source: React.RefObject<View | null>,
-    heading: { text: string; node: Text | null },
+    heading: { text: string; node: TextNode | null },
   ) => void;
   on_more: (document: VoticDocument) => void;
   targetRef?: Target;
@@ -225,14 +226,14 @@ function RecentCard({
   moreRef,
 }: {
   document: VoticDocument;
-  on_open: (source: React.RefObject<View | null>, heading: { text: string; node: Text | null }) => void;
+  on_open: (source: React.RefObject<View | null>, heading: { text: string; node: TextNode | null }) => void;
   on_more: () => void;
   moreRef?: Target;
 }) {
   const { theme } = useVoticTheme();
   const { fontScale } = useWindowDimensions();
   const ref = useRef<View>(null);
-  const titleRef = useRef<Text>(null);
+  const titleRef = useRef<TextNode>(null);
   const title = readable_title(document.title);
   const meta = document_meta_line(document, { opened: true });
   return (

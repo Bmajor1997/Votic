@@ -11,10 +11,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Text, TextNode } from "../design/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { editorial } from "../design/editorial";
@@ -94,7 +94,7 @@ export function RetentionOfferSheet({ visible, ...panel }: PanelProps & { visibl
   const { reduceMotion } = useAccessibilityPreferences();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const heading = useRef<Text>(null);
+  const heading = useRef<TextNode>(null);
   const [progress] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
@@ -163,7 +163,7 @@ export function RetentionOfferSheet({ visible, ...panel }: PanelProps & { visibl
  * always one tap away and never hidden; claiming goes through the store's own purchase sheet.
  */
 export const RetentionOfferPanel = forwardRef<
-  Text,
+  TextNode,
   {
     offer: RetentionOffer;
     store: "App Store" | "Google Play";
@@ -191,7 +191,7 @@ export const RetentionOfferPanel = forwardRef<
           disabled={claiming}
           onPress={on_close}
           hitSlop={8}
-          style={[s.close, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[s.close, { backgroundColor: theme.surface, borderColor: theme.controlBorder }]}
         >
           <Ionicons name="close" size={22} color={theme.text} />
         </Pressable>
@@ -259,7 +259,7 @@ export const RetentionOfferPanel = forwardRef<
         onPress={on_continue}
         style={({ pressed }) => [
           s.button,
-          { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
+          { backgroundColor: theme.surface, borderColor: theme.controlBorder, opacity: pressed ? 0.7 : 1 },
         ]}
       >
         <Text style={[s.buttonText, { color: theme.text }]}>Continue to delete account</Text>

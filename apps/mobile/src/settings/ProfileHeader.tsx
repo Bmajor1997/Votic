@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { useAuth } from "../auth/AuthProvider";
 import { ProgressBar } from "../components/ProgressBar";
 import { card, controlSizes, radii, spacing, type } from "../design/tokens";
@@ -25,7 +26,7 @@ export function ProfileHeader() {
   return (
     <View
       testID="settings-profile"
-      style={[s.card, { borderColor: theme.border, backgroundColor: theme.surface }]}
+      style={[s.card, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}
     >
       <Pressable
         accessibilityRole="button"
@@ -49,7 +50,7 @@ export function ProfileHeader() {
                 s.badge,
                 plus
                   ? { backgroundColor: theme.accent, borderColor: theme.accent }
-                  : { borderColor: theme.border, backgroundColor: theme.surfaceMuted },
+                  : { borderColor: theme.cardBorder, backgroundColor: theme.surfaceMuted },
               ]}
             >
               <Text style={[s.badgeText, { color: plus ? theme.onAccent : theme.text }]}>{plan}</Text>

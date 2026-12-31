@@ -7,11 +7,10 @@ import {
   Pressable,
   Share,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text, TextInput } from "../../src/design/Text";
 import { NotesEmptyAnimation } from "../../src/components/EmptyStateIllustrations";
 import { Screen } from "../../src/components/Screen";
 import { HorizontalShelf } from "../../src/components/HorizontalShelf";
@@ -221,7 +220,7 @@ export default function Notes() {
 
   function empty_notebooks_view() {
     return !notebook && !selecting && browsing && emptyNotebooks.length ? (
-      <View style={[s.emptyGroup, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+      <View style={[s.emptyGroup, { borderColor: theme.cardBorder, backgroundColor: theme.surface }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Documents without notes, ${emptyNotebooks.length}`}
@@ -297,7 +296,7 @@ export default function Notes() {
           <View
             ref={searchTarget}
             collapsable={false}
-            style={[s.search, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={[s.search, { backgroundColor: theme.surface, borderColor: theme.controlBorder }]}
           >
             <Ionicons name="search" size={19} color={theme.mutedText} />
             <TextInput
@@ -326,7 +325,7 @@ export default function Notes() {
               style={[
                 s.filterTrigger,
                 {
-                  borderColor: activeFilterCount ? theme.accent : theme.border,
+                  borderColor: activeFilterCount ? theme.accent : theme.controlBorder,
                   backgroundColor: activeFilterCount ? theme.sentenceHighlight : theme.surface,
                 },
               ]}
@@ -382,7 +381,7 @@ export default function Notes() {
                   accessibilityRole="button"
                   accessibilityLabel={`Share ${count_label(selectedIds.length, NOTE_NOUN)}`}
                   onPress={() => share_items(selected_items(), `${selectedIds.length} selected Votic notes`)}
-                  style={[s.pillButton, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                  style={[s.pillButton, { borderColor: theme.controlBorder, backgroundColor: theme.surface }]}
                 >
                   <Ionicons name="share-outline" size={17} color={theme.text} />
                   <Text style={[s.pillButtonText, { color: theme.text }]}>Share</Text>

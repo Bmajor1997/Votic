@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { radii, spacing } from "../design/tokens";
 import { useVoticTheme } from "../theme/ThemeProvider";
 import { ChartPoint, format_duration, shows_axis_label, spoken_duration } from "./activityModel";

@@ -8,9 +8,9 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "./design/Text";
 import { usePathname } from "expo-router";
 import { nativeBuildVersion } from "expo-application";
 import AsyncStorage from "@react-native-async-storage/async-storage";

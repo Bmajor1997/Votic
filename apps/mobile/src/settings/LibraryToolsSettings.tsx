@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Text } from "react-native";
+import { Text } from "../design/Text";
 import { useOcrReview } from "../documents/OcrReviewProvider";
 import { useAccountData } from "../storage/AccountDataProvider";
 import { useVoticTheme } from "../theme/ThemeProvider";

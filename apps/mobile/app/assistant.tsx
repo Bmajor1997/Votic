@@ -11,10 +11,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput, TextInputNode } from "../src/design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { spacing, typography } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
@@ -141,7 +140,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     messages.filter((message) => message.role === "votic").length,
   );
   const text = ask_text(textSize);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputNode>(null);
   useWebAutoGrow(inputRef, question, INPUT_MIN_HEIGHT, INPUT_MAX_HEIGHT);
   const lastQuestion = useRef("");
   const { summaryFailed, setSummaryFailed, ask_once } = useAskOnce();
@@ -616,9 +615,9 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
                                   : "search-outline"
                           }
                           size={17}
-                          color={theme.accent}
+                          color={theme.accentText}
                         />
-                        <Text style={[s.promptText, { color: theme.accent }]}>{label}</Text>
+                        <Text style={[s.promptText, { color: theme.accentText }]}>{label}</Text>
                       </Pressable>
                     ))}
                   </View>

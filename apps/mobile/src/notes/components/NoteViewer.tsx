@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { readable_title } from "../../documents/documentDisplay";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
@@ -121,11 +122,11 @@ function NoteWorkspace({ item, on_close, on_edit, on_more, on_open_in_reader }: 
             {error}
           </Text>
         ) : null}
-        <View style={[s.paper, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+        <View style={[s.paper, { backgroundColor: theme.surfaceMuted, borderColor: theme.cardBorder }]}>
           <Text style={[s.eyebrow, { color: theme.accentText }]}>
             {hasNote ? "YOUR NOTE" : "SAVED PASSAGE"}
           </Text>
-          <Text selectable style={[readingStyle, { color: theme.text }]}>
+          <Text phoneFont selectable style={[readingStyle, { color: theme.text }]}>
             {content}
           </Text>
         </View>
@@ -134,7 +135,7 @@ function NoteWorkspace({ item, on_close, on_edit, on_more, on_open_in_reader }: 
             {hasNote ? (
               <>
                 <Text style={[s.eyebrow, { color: theme.mutedText }]}>SOURCE PASSAGE</Text>
-                <Text selectable style={[readingStyle, { color: theme.mutedText }]}>
+                <Text phoneFont selectable style={[readingStyle, { color: theme.mutedText }]}>
                   {item.passage.text}
                 </Text>
               </>
@@ -176,7 +177,7 @@ function WorkspaceAction({
         s.action,
         {
           backgroundColor: primary ? theme.accent : theme.surfaceMuted,
-          borderColor: primary ? theme.accent : theme.border,
+          borderColor: primary ? theme.accent : theme.controlBorder,
           opacity: pressed ? 0.75 : 1,
         },
       ]}

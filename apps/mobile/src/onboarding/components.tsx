@@ -1,15 +1,8 @@
 import { editorial } from "../design/editorial";
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useEffect } from "react";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../accessibility/AccessibilityProvider";
 import { controlSizes, radii, spacing, typography } from "../design/tokens";
@@ -84,7 +77,7 @@ export function SecondaryButton({
       style={({ pressed }) => [
         s.secondary,
         {
-          borderColor: theme.border,
+          borderColor: theme.controlBorder,
           backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
           opacity: disabled ? 0.55 : 1,
         },
@@ -154,7 +147,7 @@ export function OptionRow({
       style={({ pressed }) => [
         s.option,
         {
-          borderColor: selected ? theme.accent : theme.border,
+          borderColor: selected ? theme.accent : theme.controlBorder,
           backgroundColor: selected ? theme.sentenceHighlight : pressed ? theme.surfaceMuted : theme.surface,
         },
       ]}
@@ -168,7 +161,7 @@ export function OptionRow({
         style={[
           multiple ? s.checkbox : s.radio,
           {
-            borderColor: selected ? theme.accent : theme.border,
+            borderColor: selected ? theme.accent : theme.controlBorder,
             backgroundColor: selected ? theme.accent : "transparent",
           },
         ]}

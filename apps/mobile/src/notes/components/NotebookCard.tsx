@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "../../design/Text";
 import { card, spacing, type } from "../../design/tokens";
 import { readable_title } from "../../documents/documentDisplay";
 import { VoticDocument } from "../../documents/types";
@@ -43,7 +44,7 @@ export function NotebookCard({
         s.card,
         {
           width: fullWidth ? "100%" : "47.5%",
-          borderColor: theme.border,
+          borderColor: theme.cardBorder,
           backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
         },
       ]}

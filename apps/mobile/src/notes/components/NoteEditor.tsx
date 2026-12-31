@@ -2,17 +2,8 @@ import { useNoteDraftProtection } from "../useNoteDraftProtection";
 import { useAccessibilityPreferences } from "../../accessibility/AccessibilityProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../design/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { readable_title } from "../../documents/documentDisplay";
 import { radii, spacing } from "../../design/tokens";
@@ -91,7 +82,11 @@ function NoteEditorForm({
     register_close(protection.close);
   });
   const saveDisabled = protection.saving || (!passage.text && !note.trim());
-  const fieldColors = { color: theme.text, borderColor: theme.border, backgroundColor: theme.background };
+  const fieldColors = {
+    color: theme.text,
+    borderColor: theme.controlBorder,
+    backgroundColor: theme.background,
+  };
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -166,7 +161,7 @@ function NoteEditorForm({
                       style={[
                         s.typeChip,
                         {
-                          borderColor: selected ? theme.accent : theme.border,
+                          borderColor: selected ? theme.accent : theme.controlBorder,
                           backgroundColor: selected ? theme.sentenceHighlight : theme.surface,
                         },
                       ]}
