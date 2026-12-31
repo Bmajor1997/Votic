@@ -60,19 +60,27 @@ function app_stage(
   return { signedIn, personalized, subscribed, waiting };
 }
 
+/** Whether the first screen can open. Until then the launch screen stays. */
+function useFirstScreenReady(fontsReady: boolean) {
+  const { hydrated: themeReady } = useVoticTheme();
+  const { hydrated: accountReady } = useAuth();
+  const { hydrated: tourReady } = useIntro();
+  // The font and the saved colors are part of the first screen, so it doesn't open in one look and jump to another.
+  const ready = [accountReady, tourReady, fontsReady, themeReady].every(Boolean);
+  useEffect(() => {
+    if (ready) Promise.resolve(SplashScreen.hideAsync?.()).catch(() => {});
+  }, [ready]);
+  return ready;
+}
+
 function ThemedStack({ fontsReady }: { fontsReady: boolean }) {
-  const { theme, hydrated: themeHydrated } = useVoticTheme();
+  const { theme } = useVoticTheme();
   const { user, hydrated } = useAuth();
   const setup = useAccountSetup();
   const tour = useIntro();
   const subscription = useSubscription();
   const { reduceMotion } = useAccessibilityPreferences();
-  // The font and the saved colors are part of the first screen, so it doesn't open in one look and jump to another.
-  const lookReady = fontsReady && themeHydrated;
-  const ready = hydrated && tour.hydrated && lookReady;
-  useEffect(() => {
-    if (ready) Promise.resolve(SplashScreen.hideAsync?.()).catch(() => {});
-  }, [ready]);
+  const ready = useFirstScreenReady(fontsReady);
   useEffect(() => {
     if (!user || !hydrated || setup.loading || subscription.checking) return;
     const frame = requestAnimationFrame(() => {
