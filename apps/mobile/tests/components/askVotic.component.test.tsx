@@ -197,7 +197,7 @@ describe("Ask Votic answers", () => {
     });
     await ask("Why focus?");
     expect(await screen.findByText("Real answer.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save answer to Notes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save to Notes" })).toBeTruthy();
 
     const LIMIT = "Votic's AI features have reached today's limit. Please try again tomorrow.";
     askVoticMock.mockResolvedValueOnce({
@@ -208,12 +208,12 @@ describe("Ask Votic answers", () => {
     });
     await ask("Why rest?");
     expect(await screen.findByText(LIMIT)).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Save answer to Notes" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Save to Notes" })).toHaveLength(1);
   });
 });
 
-describe("Ask Votic passage chip", () => {
-  it("leads a document answer with the same passage chip as the Reader, not the old passage link", async () => {
+describe("Ask Votic passage card", () => {
+  it("follows a document answer with a card that plays its passage in the document", async () => {
     const guide = test_document("doc-guide", "Field_Guide.pdf", {
       sourceName: "Field_Guide.pdf",
       plainText:
@@ -230,12 +230,19 @@ describe("Ask Votic passage chip", () => {
     await ask("What improves focus?");
     expect(await screen.findByText("Rest improves focus.")).toBeTruthy();
     // The quoted sentence is passage 3; its part of the document is headed "Daily Habits".
-    const chip = screen.getByRole("button", { name: "From passage 3, Daily Habits" });
-    expect(chip.props.accessibilityHint).toBe("Opens this passage in the Reader");
+    const card = screen.getByRole("button", { name: "Hear it in the document, Passage 3, Daily Habits" });
+    expect(card.props.accessibilityHint).toBe("Opens this passage in the Reader and starts listening");
+    // The card has the passage; the line above is only for answers that rest on none.
+    expect(screen.queryByText("Searched this document")).toBeNull();
+    // Under the answer, which leads.
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf("Rest improves focus.")).toBeLessThan(tree.indexOf("Hear it in the document"));
     expect(screen.queryByRole("button", { name: /at passage \d+ in Reader/ })).toBeNull();
-    expect(screen.queryByText(/^Passage \d+ ·/)).toBeNull();
-    await fireEvent.press(chip);
-    expect(router.push).toHaveBeenCalledWith("/reader");
+    await fireEvent.press(card);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/reader",
+      params: { mode: "listen", autoplay: "1", passage: "2" },
+    });
   });
 });
 

@@ -26,6 +26,10 @@ export function useFocusEffect(effect: () => void | (() => void)) {
   useEffect(() => effect(), [effect]);
 }
 
+export function useIsFocused() {
+  return true;
+}
+
 export const stackScreens: { name: string; options?: Record<string, unknown> }[] = [];
 function StackScreen(props: { name: string; options?: Record<string, unknown> }) {
   stackScreens.push(props);

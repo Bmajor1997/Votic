@@ -202,7 +202,7 @@
     },
     {
       "class": "noncritical",
-      "reason": "The address of Ask Votic. The app shows the same page in its hidden Ask tab, and no button opens this address.",
+      "reason": "The address of Ask Votic. The app shows the same page in its Ask tab, and no button opens this address.",
       "surfaces": [
         "screen:/assistant"
       ]
@@ -232,7 +232,7 @@
     {
       "rule": "screen nothing opens",
       "text": "/assistant",
-      "reason": "The same page is reachable as the hidden Ask tab and inside the Reader.",
+      "reason": "The same page is reachable as the Ask tab and inside the Reader.",
       "path": "apps/mobile/app/assistant.tsx"
     },
     {

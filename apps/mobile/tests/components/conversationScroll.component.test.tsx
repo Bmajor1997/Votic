@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, TextStyle } from "react-native";
 import { AskVotic } from "../../app/assistant";
 import { ask_votic } from "../../src/api/voticApi";
 import { render_with_providers, test_document } from "../renderWithProviders";
@@ -176,13 +176,19 @@ it("leaves someone who is reading an earlier answer where they are, and offers t
 });
 
 it("shows questions and answers at the size chosen for reading", async () => {
-  jest.mocked(ask_votic).mockResolvedValueOnce(reply("First answer."));
+  jest.mocked(ask_votic).mockResolvedValueOnce(reply("First answer.\n\nAnd its detail."));
   await AsyncStorage.setItem(
     "votic.mobile.accessibility.v1",
     JSON.stringify({ reduceMotion: true, textSize: "extra-large" }),
   );
   await render_with_providers(<AskVotic />, { documents: [book] });
   await send("First question?");
-  for (const words of ["First question?", "First answer."])
-    expect(StyleSheet.flatten((await screen.findByText(words)).props.style).fontSize).toBe(25);
+  const size = (node: { props: Record<string, unknown> }) =>
+    (StyleSheet.flatten(node.props.style as TextStyle) as TextStyle).fontSize;
+  expect(size(await screen.findByText("First question?"))).toBe(25);
+  expect(size(await screen.findByLabelText("First answer.\n\nAnd its detail."))).toBe(25);
+  // The short first sentence is larger than the rest at every size.
+  expect(size(screen.getByText("First answer.", { exact: true, normalizer: (text) => text.trim() }))).toBe(
+    29,
+  );
 });

@@ -228,6 +228,7 @@ jobs:
             functional-report.json
             device-results.json
             device-failure-*.png
+            device-screen-*.png
             device-server.log
             device-metro.log
             device-logcat.txt

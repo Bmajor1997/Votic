@@ -1,24 +1,26 @@
 import { can_submit_question } from "../src/voice/questionSubmission";
 import { UsageLimitNotice } from "../src/subscription/UsageLimitNotice";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  StatusBar,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Text, TextInput, TextInputNode } from "../src/design/Text";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { spacing, typography } from "../src/design/tokens";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { DOCUMENT_INK, document_color } from "../src/design/documentColors";
+import { controlSizes, spacing, typography } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { readable_title } from "../src/documents/documentDisplay";
-import { useVoticTheme } from "../src/theme/ThemeProvider";
+import { ThemeColors, useVoticTheme } from "../src/theme/ThemeProvider";
 import { RevealingText } from "../src/components/RevealingText";
 import { useWebAutoGrow } from "../src/components/useWebAutoGrow";
 import type { TextRevealFrame } from "../src/components/textReveal";
@@ -31,7 +33,6 @@ import {
 } from "../src/components/KeyboardDictationButton";
 import { voice_error_text } from "../src/voice/voiceErrorText";
 import { AIResponse, AIThinking } from "../src/components/AIResponse";
-import { VoticLogo } from "../src/components/VoticLogo";
 import { useAccessibilityPreferences } from "../src/accessibility/AccessibilityProvider";
 import { AskVoticEmptyAnimation } from "../src/components/EmptyStateIllustrations";
 import { FadingScrollView } from "../src/components/FadingScrollView";
@@ -41,6 +42,7 @@ import {
   answer_note_for_source,
   AskAnswerSource,
   ask_votic_context_key,
+  AskVoticContext,
   AskVoticParams,
   initial_question_from_params,
   MISSING_NOTES_MESSAGE,
@@ -50,7 +52,13 @@ import {
 import { AskLink } from "../src/ask/documentSections";
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
-import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { AnswerSourceLine } from "../src/ask/AnswerSourceLine";
+import { AskDocumentSheet } from "../src/ask/AskDocumentSheet";
+import { AskHeader } from "../src/ask/AskHeader";
+import { HearInDocumentCard } from "../src/ask/HearInDocumentCard";
+import { documents_to_ask, useAskDocument } from "../src/ask/useAskDocument";
+import { LARGE_TEXT } from "../src/reader/components/ReaderPanel";
+import { document_page_colors } from "../src/reader/listenLook";
 import { AskFailureCard } from "../src/ask/AskFailureCard";
 import { ask_text } from "../src/ask/askText";
 import { conversation_turns } from "../src/ask/conversationTurns";
@@ -62,7 +70,7 @@ import { useActivity } from "../src/activity/ActivityProvider";
 import { ask_event_for } from "../src/activity/askCategories";
 import { useOnboarding } from "../src/onboarding/OnboardingProvider";
 import { useVoticPurpose } from "../src/personalization/PurposeProvider";
-import { ask_suggestions, notes_suggestions } from "../src/personalization/suggestions";
+import { ask_suggestions, HELP_SUGGESTIONS, notes_suggestions } from "../src/personalization/suggestions";
 import { usePersonalization } from "../src/personalization/usePersonalization";
 import { AskConversationMenu } from "../src/ask/AskConversationMenu";
 import { conversation_summary_request, CONVERSATION_SUMMARY_PROMPT } from "../src/ask/conversationSummary";
@@ -74,7 +82,7 @@ type Message = {
   saved?: boolean;
   source?: AskAnswerSource;
   link?: AskLink;
-  /** The heading of the linked passage's part of the document, shown on the passage chip. */
+  /** The heading of the linked passage's part of the document, shown with its number. */
   sectionTitle?: string;
   /** A notice (such as a daily limit) rather than an answer: not saved to Notes or sent as history. */
   fallback?: boolean;
@@ -89,35 +97,52 @@ function answer_note_stamp() {
 /** How high a suggestion jumps on its way into the question box. */
 const JUMP_HEIGHT = 72;
 
-function suggestions_for(aboutNotes: boolean, documentPrompts: string[]) {
-  return aboutNotes ? notes_suggestions(documentPrompts) : documentPrompts;
+function suggestions_for(kind: AskVoticContext["kind"], documentPrompts: string[]) {
+  if (kind === "notes") return notes_suggestions(documentPrompts);
+  return kind === "general" ? HELP_SUGGESTIONS : documentPrompts;
 }
-function welcome_text(aboutNotes: boolean, hasDocument: boolean) {
-  if (aboutNotes) return "Ask about these notes, connect ideas across them, or turn them into a summary.";
-  return hasDocument
-    ? "Ask about this document, clarify a passage, or find an idea you heard."
-    : "Open a document or ask a question about reading with Votic.";
+function welcome_text(kind: AskVoticContext["kind"], emptyLibrary: boolean) {
+  if (kind === "notes")
+    return "Ask about these notes, connect ideas across them, or turn them into a summary.";
+  if (kind === "document") return "Ask about this document, clarify a passage, or find an idea you heard.";
+  return emptyLibrary
+    ? "Add a document, and you can ask anything about it. Until then, ask me how to use Votic."
+    : "Ask how to use Votic, or choose a document to ask about.";
+}
+/** What the header says Ask Votic is asking about. */
+function asking_about(context: AskVoticContext) {
+  if (context.kind === "document") return readable_title(context.title);
+  return context.kind === "general" ? "Using Votic" : context.label;
+}
+/** Wide enough for a colored header above the conversation; otherwise the header scrolls away with it. */
+function keeps_header(window: { height: number; fontScale: number }) {
+  return window.height >= 560 && window.fontScale <= LARGE_TEXT;
 }
 
 export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const quickNote = useQuickNoteEditor();
   const { theme } = useVoticTheme();
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // The tabs stay mounted, so this screen sets the status bar only while it is the one showing.
+  const focused = useIsFocused();
   const { explanationStyle } = useVoticPurpose();
   const personalization = usePersonalization();
   const onboarding = useOnboarding();
   const { record_ask } = useActivity();
-  const { activeDocument, documents, save_passage, open_document, add_quick_note } = useDocumentLibrary();
+  const { documents, loaded, save_passage, open_document, add_quick_note } = useDocumentLibrary();
   const params = useLocalSearchParams<AskVoticParams>();
-  const context = resolve_ask_votic_context(documents, activeDocument, params);
-  const contextKey = ask_votic_context_key(activeDocument?.id, params);
+  const { document: askDocument, choose: choose_document } = useAskDocument(documents);
+  const [choosing, setChoosing] = useState(false);
+  const context = resolve_ask_votic_context(documents, askDocument, params);
+  const contextKey = ask_votic_context_key(askDocument?.id, params);
   const initialQuestion = initial_question_from_params(params);
   const notesScopeLabel = context.kind === "notes" || context.kind === "notes-missing" ? context.label : "";
   const { reduceMotion, handsFreeSend, textSize } = useAccessibilityPreferences();
   // Chosen from the person's personalization answers, or the purpose chosen in earlier versions.
-  // Asked about notes, the suggestions talk about notes instead of "this document".
-  const aboutNotes = context.kind === "notes";
+  // Asked about notes, or for help with Votic, the suggestions are about that instead of "this document".
   const suggestedPrompts = suggestions_for(
-    aboutNotes,
+    context.kind,
     ask_suggestions(personalization.answers, personalization.purpose),
   );
   const [question, setQuestion] = useState(initialQuestion);
@@ -128,7 +153,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   const voiceBusy = !["idle", "error"].includes(voicePhase);
   const [voiceCounting, setVoiceCounting] = useState(false);
   const dictation = useRef<DictationControls | null>(null);
-  const answerListening = useAnswerListening(contextKey, !voiceBusy, activeDocument?.playbackRate);
+  const answerListening = useAnswerListening(contextKey, !voiceBusy, askDocument?.playbackRate);
   const showRecording = voiceBusy && voicePhase !== "reviewing";
   const [messages, setMessages] = useState<Message[]>([]);
   const [sending, setSending] = useState(false);
@@ -376,8 +401,12 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
   }
   function open_answer_link(link: AskLink) {
     if (!documents.some((document) => document.id === link.documentId)) return;
+    void answerListening.stop();
     open_document(link.documentId, link.sentenceIndex);
-    router.push("/reader");
+    router.push({
+      pathname: "/reader",
+      params: { mode: "listen", autoplay: "1", passage: String(link.sentenceIndex) },
+    });
   }
   function can_save_answer(message: Message) {
     return Boolean(
@@ -413,6 +442,38 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     if (!save_passage(note.documentId, note.passage)) return;
     setMessages((current) => current.map((item, i) => (i === index ? { ...item, saved: true } : item)));
   }
+  function change_document(id: string | null) {
+    setChoosing(false);
+    choose_document(id);
+    // Notes to ask about came with the address of this screen.
+    if (context.kind === "notes" || context.kind === "notes-missing")
+      router.setParams({
+        notesDocumentId: undefined,
+        notesPassageId: undefined,
+        notesPassageIds: undefined,
+        initialQuestion: undefined,
+      });
+  }
+  /** The passage an answer rests on, as long as its document is still in the library. */
+  function source_card(message: Message) {
+    const link = message.link;
+    if (!link || !documents.some((document) => document.id === link.documentId)) return null;
+    return (
+      <HearInDocumentCard
+        passage={link.sentenceIndex + 1}
+        section={message.sectionTitle}
+        on_press={() => open_answer_link(link)}
+      />
+    );
+  }
+  /** What the line above an answer says. An answer with a passage has the card below it instead. */
+  function source_line(message: Message) {
+    if (message.summary)
+      return <Text style={[text.words, { color: theme.text, fontWeight: "700" }]}>Conversation summary</Text>;
+    if (message.link) return undefined;
+    if (message.fallback || context.kind === "general") return <AnswerSourceLine kind="help" />;
+    return context.kind === "document" ? <AnswerSourceLine kind="document" /> : undefined;
+  }
   function message_view(m: Message, i: number) {
     return (
       <View
@@ -424,48 +485,24 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
         ]}
       >
         {m.role === "votic" ? (
-          <View>
-            {/* The source chip and title go under the status row, so "Thinking" turns into
-                          "Writing" in place instead of dropping below the chip. */}
+          <>
+            {/* The source line or title goes under the status row, so "Thinking" turns into "Writing" in place
+                instead of dropping below it. */}
             <AIResponse
               text={m.text}
               animate={!m.fallback}
+              leads={!m.fallback && !m.summary}
               style={[text.words, { color: theme.text }]}
-              header={
-                <>
-                  {(() => {
-                    // The same passage chip as the Reader's Ask panel, leading the answer it supports.
-                    const link = m.link;
-                    const target = link && documents.find((document) => document.id === link.documentId);
-                    return link && target ? (
-                      <View style={s.answerSourceInResponse}>
-                        <AskAnswerSourceChip
-                          kind="passage"
-                          passage={link.sentenceIndex + 1}
-                          section={m.sectionTitle}
-                          documentTitle={readable_title(target.title)}
-                          filename={target.sourceName}
-                          on_press={() => open_answer_link(link)}
-                        />
-                      </View>
-                    ) : null;
-                  })()}
-                  {m.summary ? (
-                    <Text style={[text.words, { color: theme.text, fontWeight: "700" }]}>
-                      Conversation summary
-                    </Text>
-                  ) : null}
-                </>
-              }
+              header={source_line(m)}
             />
-          </View>
+            {source_card(m)}
+          </>
         ) : (
-          <Text style={[text.words, { color: "#FFF" }]}>{m.text}</Text>
+          <Text style={[text.words, { color: theme.onAccent }]}>{m.text}</Text>
         )}
         {m.role === "votic" ? (
           <AskAnswerFooter
             reportText={!m.fallback ? m.text : undefined}
-            style={s.answerFooter}
             listen={{
               playing: answerListening.playingKey === String(i),
               failed: answerListening.errorKey === String(i),
@@ -527,53 +564,69 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
       })),
     ]);
   }
+  const conversationActions = [
+    {
+      label: "Quick notes",
+      icon: "create-outline" as const,
+      opens_sheet: true,
+      on_press: quickNote.open_quick_note,
+    },
+    {
+      label: "Summarize",
+      icon: "sparkles-outline" as const,
+      disabled:
+        sending ||
+        launching ||
+        voiceBusy ||
+        !messages.some((message) => message.role === "votic" && !message.fallback),
+      on_press: () => void summarize_conversation(),
+    },
+  ];
+  const emptyLibrary = loaded && !documents_to_ask(documents).length;
+  const color = context.kind === "document" ? document_color(context.documentId) : null;
+  const headerStays = keeps_header(window);
+  const header = (
+    <ThemeColors colors={color && document_page_colors(color)}>
+      <AskHeader
+        eyebrow={emptyLibrary && context.kind === "general" ? "Ask Votic about" : "Asking about"}
+        title={asking_about(context)}
+        color={color}
+        on_close={embedded ? undefined : () => router.back()}
+        action={
+          emptyLibrary
+            ? {
+                label: "Add a document",
+                hint: "Opens Documents, where you can add one",
+                icon: "add",
+                on_press: () => router.navigate("/documents"),
+              }
+            : {
+                label: "Change document",
+                hint: "Shows your documents, and help with Votic",
+                icon: "swap-horizontal",
+                on_press: () => setChoosing(true),
+              }
+        }
+        menu={
+          // Its menu keeps the screen's own colors.
+          <ThemeColors colors={theme}>
+            <AskConversationMenu ink={color ? DOCUMENT_INK : undefined} actions={conversationActions} />
+          </ThemeColors>
+        }
+      />
+    </ThemeColors>
+  );
   return (
     <SafeAreaView
-      edges={embedded ? ["top", "left", "right"] : ["top", "bottom", "left", "right"]}
+      edges={embedded ? ["left", "right"] : ["bottom", "left", "right"]}
       style={[s.safe, { backgroundColor: theme.background }]}
     >
-      <KeyboardAvoidingView style={s.safe} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      {color && focused ? <StatusBar barStyle="dark-content" /> : null}
+      <View style={{ height: insets.top, backgroundColor: color?.main ?? theme.surface }} />
+      {/* Not "height": on Android the tab bar hides as the keyboard opens, and the two resized each other forever. */}
+      <KeyboardAvoidingView testID="ask-keyboard-space" style={s.safe} behavior="padding">
         <View ref={rootRef} style={s.safe}>
-          <View style={[s.header, { borderBottomColor: theme.border }]}>
-            {embedded ? (
-              <VoticLogo compact />
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close Ask Votic"
-                onPress={() => router.back()}
-                style={s.icon}
-              >
-                <Ionicons name="chevron-down" size={27} color={theme.text} />
-              </Pressable>
-            )}
-            <View style={s.headerCopy}>
-              <Text style={[s.title, { color: theme.text }]}>Ask Votic</Text>
-              <Text numberOfLines={1} style={[s.context, { color: theme.mutedText }]}>
-                {context.label}
-              </Text>
-            </View>
-            <AskConversationMenu
-              actions={[
-                {
-                  label: "Quick notes",
-                  icon: "create-outline",
-                  opens_sheet: true,
-                  on_press: quickNote.open_quick_note,
-                },
-                {
-                  label: "Summarize",
-                  icon: "sparkles-outline",
-                  disabled:
-                    sending ||
-                    launching ||
-                    voiceBusy ||
-                    !messages.some((message) => message.role === "votic" && !message.fallback),
-                  on_press: () => void summarize_conversation(),
-                },
-              ]}
-            />
-          </View>
+          {headerStays ? header : null}
           <View style={s.safe}>
             <FadingScrollView
               ref={attachConversation}
@@ -584,12 +637,13 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
               on_offset={conversation.track_offset}
               onScrollBeginDrag={conversation.take_over}
             >
+              {headerStays ? null : <View style={s.headerInside}>{header}</View>}
               {messages.length === 0 ? (
                 <View style={s.welcome}>
                   <AskVoticEmptyAnimation />
                   <Text style={[s.welcomeTitle, { color: theme.text }]}>What can I help you with?</Text>
                   <Text style={[s.body, s.welcomeBody, { color: theme.mutedText }]}>
-                    {welcome_text(aboutNotes, Boolean(activeDocument))}
+                    {welcome_text(context.kind, emptyLibrary)}
                   </Text>
                   <View style={s.prompts}>
                     {suggestedPrompts.map((label, i) => (
@@ -598,6 +652,9 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
                           promptRefs.current[label] = node;
                         }}
                         key={label}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        accessibilityHint="Puts this in the question box"
                         onPress={() => choose_prompt(label)}
                         style={({ pressed }) => [
                           s.prompt,
@@ -644,6 +701,7 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
               testID="voice-composer"
               style={[
                 s.composer,
+                embedded && s.composerAboveTabs,
                 voicePhase === "error" && s.recordingComposer,
                 { borderTopColor: theme.border, backgroundColor: theme.background },
               ]}
@@ -692,9 +750,9 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
                           ? NO_SPEECH_MESSAGE
                           : notesScopeLabel
                             ? "Ask about these notes"
-                            : activeDocument
+                            : askDocument
                               ? "Ask about this document"
-                              : "Ask Votic"
+                              : "Ask how to use Votic"
                       }
                       placeholderTextColor={theme.mutedText}
                       multiline
@@ -790,6 +848,15 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
           ) : null}
         </View>
       </KeyboardAvoidingView>
+      <AskDocumentSheet
+        visible={choosing}
+        documents={documents_to_ask(documents)}
+        selected={
+          context.kind === "document" ? context.documentId : context.kind === "general" ? null : undefined
+        }
+        on_choose={change_document}
+        on_close={() => setChoosing(false)}
+      />
       {quickNote.editor}
     </SafeAreaView>
   );
@@ -805,18 +872,8 @@ const INPUT_MAX_HEIGHT = INPUT_LINE * 6 + INPUT_PADDING * 2;
 
 const s = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
-    minHeight: 68,
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
-  },
-  icon: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  headerCopy: { flex: 1, alignItems: "center" },
-  title: { ...typography.sectionTitle },
-  context: { fontSize: 12, maxWidth: "90%" },
+  // Reaches the edges of the page it scrolls with.
+  headerInside: { marginHorizontal: -spacing.xl, marginTop: -spacing.xl },
   messages: { padding: spacing.xl, gap: spacing.lg, flexGrow: 1 },
   turn: { gap: spacing.lg },
   welcome: { marginTop: spacing.md, gap: spacing.sm, alignItems: "center" },
@@ -825,7 +882,7 @@ const s = StyleSheet.create({
   welcomeBody: { textAlign: "center" },
   prompts: { width: "100%", gap: 8, marginTop: 12 },
   prompt: {
-    minHeight: 44,
+    minHeight: controlSizes.minimumTouch,
     borderRadius: 14,
     paddingHorizontal: 16,
     flexDirection: "row",
@@ -834,12 +891,15 @@ const s = StyleSheet.create({
   },
   promptText: { fontSize: 15, fontWeight: "600" },
   body: { ...typography.body },
-  message: { maxWidth: "92%", paddingVertical: spacing.sm },
-  userMessage: { alignSelf: "flex-end", borderRadius: 16, paddingHorizontal: spacing.md },
-  voticMessage: { alignSelf: "flex-start" },
-  answerFooter: { marginTop: spacing.sm },
-  // The response already spaces its parts by spacing.xs; together they keep the chip spacing.sm above the answer.
-  answerSourceInResponse: { marginBottom: spacing.xs },
+  message: { paddingVertical: spacing.sm },
+  userMessage: {
+    maxWidth: "92%",
+    alignSelf: "flex-end",
+    borderRadius: 16,
+    paddingHorizontal: spacing.md,
+  },
+  // Its status row is tall enough to tap, so it moves up a little towards the question.
+  voticMessage: { marginTop: -spacing.md, gap: spacing.md },
   status: { fontSize: 14 },
   composer: {
     borderTopWidth: 1,
@@ -848,6 +908,8 @@ const s = StyleSheet.create({
     alignItems: "flex-end",
     gap: spacing.sm,
   },
+  // Clear of the round Ask button, which rises above the bar.
+  composerAboveTabs: { paddingBottom: spacing.xl },
   inputMotion: { flex: 1, minWidth: 0 },
   recordingInput: { flexBasis: "100%", flexGrow: 0 },
   recordingComposer: { flexWrap: "wrap", justifyContent: "flex-end" },

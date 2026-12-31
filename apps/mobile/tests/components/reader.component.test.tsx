@@ -542,14 +542,14 @@ describe("Reader", () => {
       "ask-votic",
       expect.any(String),
     );
-    // Each answer starts with a tappable chip naming its passage, and ends with a bookmark; nothing about the whole
+    // Each answer is followed by a card that plays its passage, and ends with a bookmark; nothing about the whole
     // conversation. The old Votic name and logo line is gone.
-    const chip = screen.getByRole("button", { name: "From passage 1, Field Guide" });
-    expect(chip.props.accessibilityHint).toBe("Opens this passage in the Reader");
+    const card = screen.getByRole("button", { name: "Hear it in the document, Passage 1" });
+    expect(card.props.accessibilityHint).toBe("Opens this passage in the Reader and starts listening");
     expect(screen.queryByRole("button", { name: "Open Field Guide at passage 1 in Reader" })).toBeNull();
     expect(screen.queryByText("· From this document")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save conversation to Notes" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Save answer to Notes" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save to Notes" }));
     expect(screen.getByRole("button", { name: "Saved to Notes" })).toBeTruthy();
 
     // All conversation-level actions live together in the header menu, even after one exchange.
@@ -664,8 +664,8 @@ describe("Reader", () => {
     await waitFor(() => expect(screen.getByText(LIMIT)).toBeTruthy());
     // A notice isn't a document answer, so it's labelled as Votic help, with no passage chip.
     expect(screen.getByText("Votic help")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^From passage/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save answer to Notes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Hear it in the document/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save to Notes" })).toBeNull();
     expect(screen.getByRole("button", { name: "Conversation options" })).toBeTruthy();
     // A notice doesn't tick "Ask Votic a question" off the getting-started checklist.
     expect(JSON.parse((await AsyncStorage.getItem(ONBOARDING_KEY)) ?? "{}").askedVotic).not.toBe(true);
@@ -1056,12 +1056,16 @@ describe("Reader", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Ask about this part" }));
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Where does it start?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
-    await fireEvent.press(await screen.findByRole("button", { name: /^From passage 1,/ }));
+    await fireEvent.press(
+      await screen.findByRole("button", { name: /^Hear it in the document, Passage 1$/ }),
+    );
     expect(screen.queryByLabelText("Ask Votic conversation")).toBeNull();
     expect(screen.getByText("2 passages left")).toBeTruthy();
+    // And reads it aloud.
+    await waitFor(() => expect(last_speech().text).toBe("First passage here."));
   });
 
-  it("points the chip at the exact passage the answer quotes, and labels answers without one", async () => {
+  it("points the card at the exact passage the answer quotes, and labels answers without one", async () => {
     askVoticMock.mockResolvedValueOnce({
       answer: "It ends with the third passage.",
       mode: "document-ai",
@@ -1076,7 +1080,9 @@ describe("Reader", () => {
     await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "How does it end?");
     await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
     // The section starts at passage 1, but the quoted sentence is passage 3.
-    await fireEvent.press(await screen.findByRole("button", { name: /^From passage 3,/ }));
+    await fireEvent.press(
+      await screen.findByRole("button", { name: /^Hear it in the document, Passage 3$/ }),
+    );
     expect(screen.getByText("0 passages left")).toBeTruthy();
 
     askVoticMock.mockResolvedValueOnce({

@@ -72,7 +72,8 @@ import { useQuickNoteEditor } from "../src/notes/useQuickNoteEditor";
 import { conversation_summary_request, CONVERSATION_SUMMARY_PROMPT } from "../src/ask/conversationSummary";
 import { useAnswerListening } from "../src/ask/useAnswerListening";
 import { AskAnswerFooter } from "../src/ask/AskAnswerFooter";
-import { AskAnswerSourceChip } from "../src/ask/AskAnswerSourceChip";
+import { AnswerSourceLine } from "../src/ask/AnswerSourceLine";
+import { HearInDocumentCard } from "../src/ask/HearInDocumentCard";
 import { AnswerTip } from "../src/ask/AnswerTip";
 import { AskFailureCard } from "../src/ask/AskFailureCard";
 import { ask_text } from "../src/ask/askText";
@@ -82,7 +83,6 @@ import { useConversationScroll } from "../src/ask/useConversationScroll";
 import { summary_failure, useAskOnce } from "../src/ask/useAskOnce";
 import { answer_passage } from "../src/ask/answerPassage";
 import { AskConversationMenu, type AskConversationAction } from "../src/ask/AskConversationMenu";
-import { VoticLogo } from "../src/components/VoticLogo";
 import { radii, spacing } from "../src/design/tokens";
 import { useDocumentLibrary } from "../src/documents/DocumentLibraryProvider";
 import { document_time_spent } from "../src/documents/insights";
@@ -297,7 +297,7 @@ function ReaderContent() {
   const [readerReady, setReaderReady] = useState(false);
   const completedRef = useRef(activeDocument?.progress === 1);
   const askGeneration = useRef(0);
-  const params = useLocalSearchParams<{ autoplay?: string; mode?: ReaderMode }>();
+  const params = useLocalSearchParams<{ autoplay?: string; mode?: ReaderMode; passage?: string }>();
   // How someone opened the document decides the controls: Read has no audio controls, Listen does.
   // An explicit Read request takes precedence over a stale autoplay parameter.
   const listening = params.mode !== "read" && (params.mode === "listen" || params.autoplay === "1");
@@ -470,6 +470,9 @@ function ReaderContent() {
   // Continue Listening from Home starts narration once it is ready.
   const autoplayed = useRef(false);
   const on_ready_to_autoplay = useEffectEvent(() => {
+    // "Hear it in the document" names its passage, which also moves narration already playing elsewhere in it.
+    const passage = Number(params.passage);
+    if (params.passage && passages[passage] !== undefined) return speak(passage, 0);
     const state = nativePlayer?.get_state();
     if (state && valid_playback_state(state, uid) && state.documentId === activeId && state.playing) return;
     speak();
@@ -480,6 +483,16 @@ function ReaderContent() {
     autoplayed.current = true;
     on_ready_to_autoplay();
   }, [listening, readerReady, params.autoplay, passages.length]);
+  // An answer's passage chosen in Read waits here until the Reader has changed to Listen.
+  const passageToHear = useRef<number | null>(null);
+  const on_listening = useEffectEvent(() => {
+    const at = passageToHear.current;
+    passageToHear.current = null;
+    if (at !== null) speak(at, 0);
+  });
+  useEffect(() => {
+    if (listening) on_listening();
+  }, [listening]);
   useEffect(() => {
     askGeneration.current += 1;
     const frame = requestAnimationFrame(() => {
@@ -669,28 +682,28 @@ function ReaderContent() {
       </View>
     ) : (
       <View key={messageIndex} style={s.askAnswer}>
-        {/* The chip goes under the status row, so "Reading" turns into "Writing" in place. */}
+        {/* The source line goes under the status row, so "Reading" turns into "Writing" in place. */}
         <AIResponse
           text={message.text}
           animate={!message.fallback && !message.revealed}
+          leads={!message.fallback}
           style={[askText.words, { color: theme.text }]}
           header={
             <View
               ref={messageIndex === askMessages.length - 1 && !message.fallback ? answerSourceRef : undefined}
               collapsable={false}
-              style={s.askAnswerSourceInResponse}
             >
-              <AskAnswerSourceChip
-                kind={message.fallback ? "help" : message.link ? "passage" : "document"}
-                passage={message.link ? message.link.sentenceIndex + 1 : undefined}
-                section={message.sectionTitle}
-                documentTitle={document_heading(activeDocument, "this document")}
-                filename={activeDocument?.sourceName}
-                on_press={message.link ? () => open_ask_answer_link(message.link!) : undefined}
-              />
+              {message.link ? null : <AnswerSourceLine kind={message.fallback ? "help" : "document"} />}
             </View>
           }
         />
+        {message.link ? (
+          <HearInDocumentCard
+            passage={message.link.sentenceIndex + 1}
+            section={message.sectionTitle}
+            on_press={() => hear_answer_passage(message.link!)}
+          />
+        ) : null}
         <AskAnswerFooter
           reportText={!message.fallback ? message.text : undefined}
           listen={{
@@ -900,16 +913,19 @@ function ReaderContent() {
     setConversationSaved(true);
   }
 
-  function open_ask_answer_link(link: AskLink) {
-    if (!documents.some((document) => document.id === link.documentId)) return;
-    open_document(link.documentId, link.sentenceIndex);
-    // The Reader keeps its own position, so a link into the open document has to move it here too.
-    if (link.documentId === activeId && passages[link.sentenceIndex] !== undefined) {
-      listenScroll.expect_jump(link.sentenceIndex, 0);
-      setIndex(link.sentenceIndex);
-      setWordIndex(0);
-    }
+  /** Closes Ask Votic, goes to the passage an answer came from and reads it aloud, from Read or from Listen. */
+  function hear_answer_passage(link: AskLink) {
+    const at = link.sentenceIndex;
+    if (link.documentId !== activeId || passages[at] === undefined) return;
+    open_document(activeId, at);
+    // The Reader keeps its own position, so it has to move here too.
+    listenScroll.expect_jump(at, 0);
+    setIndex(at);
+    setWordIndex(0);
     close_ask_votic();
+    if (listening) return speak(at, 0);
+    passageToHear.current = at;
+    router.setParams({ mode: "listen", autoplay: "0" });
   }
 
   function close_reader() {
@@ -1505,20 +1521,25 @@ function ReaderContent() {
                       },
                     ]}
                   >
-                    <View style={s.askHeader}>
-                      <View style={s.askBrand}>
-                        <VoticLogo compact markOnly />
-                        <Text style={[s.askTitle, { color: theme.text }]}>Ask Votic</Text>
-                      </View>
+                    <View
+                      testID="ask-panel-header"
+                      style={[s.askHeader, headerColors && { backgroundColor: headerColors.background }]}
+                    >
+                      <Text
+                        accessibilityRole="header"
+                        style={[s.askTitle, { color: headerColors?.text ?? theme.text }]}
+                      >
+                        Ask Votic
+                      </Text>
                       <View style={s.askHeaderActions}>
-                        <AskConversationMenu actions={conversationActions} />
+                        <AskConversationMenu actions={conversationActions} ink={headerColors?.text} />
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel="Close Ask Votic"
                           onPress={close_ask_votic}
                           style={({ pressed }) => [sheetStyles.iconButton, { opacity: pressed ? 0.55 : 1 }]}
                         >
-                          <Ionicons name="close" size={24} color={theme.text} />
+                          <Ionicons name="close" size={24} color={headerColors?.text ?? theme.text} />
                         </Pressable>
                       </View>
                     </View>
@@ -1809,7 +1830,6 @@ const s = StyleSheet.create({
     borderTopLeftRadius: radii.sheet,
     borderTopRightRadius: radii.sheet,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
     gap: spacing.xs,
     elevation: 8,
     shadowColor: "#000",
@@ -1820,10 +1840,19 @@ const s = StyleSheet.create({
   askConversation: { flex: 1 },
   askTurn: { gap: spacing.md },
   askConversationContent: { gap: spacing.md, paddingBottom: spacing.sm },
-  askHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  // Fills the top of the panel, up to its edges and round corners.
+  askHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: -spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    borderTopLeftRadius: radii.sheet - 1,
+    borderTopRightRadius: radii.sheet - 1,
+  },
   askHeaderActions: { flexDirection: "row", alignItems: "center" },
-  askBrand: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  askTitle: { fontSize: 16, fontWeight: "800" },
+  askTitle: { flexShrink: 1, fontSize: 16, fontWeight: "800" },
   askUserMessage: {
     alignSelf: "flex-end",
     maxWidth: "88%",
@@ -1835,10 +1864,9 @@ const s = StyleSheet.create({
   },
   askUserText: { color: "#FFF" },
   // Answers sit directly on the panel, without a box, like the questions opposite them.
-  askAnswer: { paddingVertical: spacing.xs, gap: spacing.sm },
+  // Their status row is tall enough to tap, so they move up a little towards the question.
+  askAnswer: { marginTop: -spacing.sm, paddingVertical: spacing.xs, gap: spacing.sm },
   askAnswerSource: { fontSize: 11 },
-  // With the response's own spacing.xs gap, keeps the chip spacing.sm above the answer as before.
-  askAnswerSourceInResponse: { marginBottom: spacing.xs },
   askError: {
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,

@@ -246,7 +246,7 @@ it("shows the sentence an answer came from, also after scrolling away from it", 
   await fireEvent.changeText(screen.getByLabelText("Ask Votic a question"), "Where?");
   await press("Send question");
   scroll.mockClear();
-  await fireEvent.press(await screen.findByRole("button", { name: /From passage 5/ }));
+  await fireEvent.press(await screen.findByRole("button", { name: /Hear it in the document, Passage 5/ }));
   // The fifth sentence starts at 800 and is 200 tall, in the middle of a page of 300.
   await waitFor(() => expect(scrolled_to(scroll)).toBe(750));
   expect(screen.queryByRole("button", { name: "Back to the spoken sentence" })).toBeNull();
@@ -254,7 +254,7 @@ it("shows the sentence an answer came from, also after scrolling away from it", 
   await scroll_away_to(0);
   scroll.mockClear();
   await press("Ask about this part");
-  await fireEvent.press(screen.getByRole("button", { name: /From passage 5/ }));
+  await fireEvent.press(screen.getByRole("button", { name: /Hear it in the document, Passage 5/ }));
   await waitFor(() => expect(scrolled_to(scroll)).toBe(750));
 });
 

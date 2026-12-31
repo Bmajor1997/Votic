@@ -19,6 +19,14 @@ export const DEFAULT_ASK_SUGGESTIONS = [
   "Find information",
 ];
 
+/** What Ask Votic suggests when it isn't asked about a document. Each one has a built-in answer on the server. */
+export const HELP_SUGGESTIONS = [
+  "How do I add a document?",
+  "How do I listen to a document?",
+  "How do I save a passage?",
+  "How do I change the text size?",
+];
+
 /** The legacy purpose suggestions, unchanged, for people who chose a purpose and no personalization answers. */
 const LEGACY_ASK_SUGGESTIONS: Record<VoticPurpose, string[]> = {
   learning: [

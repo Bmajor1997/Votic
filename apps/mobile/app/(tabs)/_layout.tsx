@@ -5,14 +5,18 @@ import { Animated, ColorValue, Easing, StyleSheet, View, useWindowDimensions } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccessibilityPreferences } from "../../src/accessibility/AccessibilityProvider";
 import { useWidgetsTip } from "../../src/onboarding/useWidgetsTip";
+import { ASK_BUTTON, AskTabIcon } from "../../src/components/AskTabIcon";
 import { useAppFontStyle } from "../../src/design/Text";
+import { title_growth } from "../../src/design/titleGrowth";
+import { spacing } from "../../src/design/tokens";
 import { useVoticTheme } from "../../src/theme/ThemeProvider";
 import { WalkthroughOverlay } from "../../src/walkthrough/WalkthroughOverlay";
 import { useWalkthrough } from "../../src/walkthrough/WalkthroughProvider";
 
 const TAB_BAR_HEIGHT = 64;
-// Home, Documents, Notes, Settings (Ask is hidden from the bar).
-const VISIBLE_TABS = 4;
+/** In the order of the bar. The walkthrough finds a tab by its place here. */
+const TABS = ["home", "documents", "ask", "notes", "settings"] as const;
+const LABEL_SIZE = 11;
 const SHIFT_TRANSITION = {
   animation: "timing",
   config: { duration: 150, easing: Easing.inOut(Easing.ease) },
@@ -66,22 +70,28 @@ export default function TabLayout() {
   const window = useWindowDimensions();
   const { register_target, pressed } = useWalkthrough();
   useWidgetsTip();
-  const tabLabel = useAppFontStyle(s.label);
+  const tabWidth = window.width / TABS.length;
+  // Names grow with the phone's text size as far as the longest one fits its tab, so none is ever cut off.
+  const labelGrowth = Math.min(
+    window.fontScale,
+    title_growth("Documents", LABEL_SIZE, tabWidth - spacing.sm),
+  );
+  const tabLabel = useAppFontStyle({ ...s.label, fontSize: LABEL_SIZE * labelGrowth });
   // Tab buttons are drawn by the navigator, so the walkthrough locates them from the bar's layout.
   useEffect(() => {
-    const tab_rect = (index: number) => async () => ({
-      x: (window.width / VISIBLE_TABS) * index,
+    const tab_rect = (tab: (typeof TABS)[number]) => async () => ({
+      x: tabWidth * TABS.indexOf(tab),
       y: window.height - (TAB_BAR_HEIGHT + insets.bottom),
-      width: window.width / VISIBLE_TABS,
+      width: tabWidth,
       height: TAB_BAR_HEIGHT,
     });
-    register_target("tab.documents", tab_rect(1));
-    register_target("tab.notes", tab_rect(2));
+    register_target("tab.documents", tab_rect("documents"));
+    register_target("tab.notes", tab_rect("notes"));
     return () => {
       register_target("tab.documents", null);
       register_target("tab.notes", null);
     };
-  }, [register_target, window.width, window.height, insets.bottom]);
+  }, [register_target, tabWidth, window.height, insets.bottom]);
   return (
     <View style={[s.navigator, { backgroundColor: theme.background }]}>
       <Tabs
@@ -109,6 +119,7 @@ export default function TabLayout() {
             paddingBottom: Math.max(insets.bottom, 8),
           },
           tabBarLabelStyle: tabLabel,
+          tabBarAllowFontScaling: false,
           tabBarItemStyle: { minHeight: 52 },
         }}
       >
@@ -145,7 +156,15 @@ export default function TabLayout() {
             ),
           }}
         />
-        <Tabs.Screen name="ask" options={{ href: null }} />
+        <Tabs.Screen
+          name="ask"
+          options={{
+            title: "Ask",
+            tabBarAccessibilityLabel: "Ask",
+            tabBarIconStyle: s.askSlot,
+            tabBarIcon: ({ focused }) => <AskTabIcon focused={focused} />,
+          }}
+        />
         <Tabs.Screen
           name="notes"
           options={{
@@ -186,7 +205,9 @@ export default function TabLayout() {
 
 const s = StyleSheet.create({
   navigator: { flex: 1 },
-  label: { fontSize: 11, fontWeight: "700" },
+  label: { fontSize: LABEL_SIZE, fontWeight: "700" },
+  // As wide as the round button, so the name beside it on a wide screen starts after it.
+  askSlot: { width: ASK_BUTTON },
   iconWrap: { alignItems: "center", justifyContent: "center", minWidth: 34 },
   // Sits above the icon, so it never runs into the tab's name underneath.
   indicator: { position: "absolute", top: -6, width: 18, height: 2.5, borderRadius: 999 },

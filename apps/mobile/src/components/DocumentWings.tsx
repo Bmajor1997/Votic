@@ -1,5 +1,4 @@
 import { Image, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
-import type { DocumentColor } from "../design/documentColors";
 
 /** The frame around the three wings of the logo, as wide as it is high times this. */
 const ASPECT = 326 / 321;
@@ -32,7 +31,7 @@ export function DocumentWings({
   width,
   style,
 }: {
-  color: Pick<DocumentColor, "lightWing" | "deepWing">;
+  color: Record<"lightWing" | "deepWing", string>;
   width: number;
   style?: StyleProp<ViewStyle>;
 }) {

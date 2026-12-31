@@ -53,9 +53,14 @@ async function settle() {
   for (let i = 0; i < 5; i += 1) await act(async () => {});
 }
 
+/** The suggestions about a document need one to ask about. */
+const book = test_document("doc-book", "Field Guide");
 describe("Ask Votic suggestions", () => {
   it("come from the person's personalization answers", async () => {
-    await render_with_providers(<AskVotic />, answered({ goals: ["find-quickly", "understand-reading"] }));
+    await render_with_providers(<AskVotic />, {
+      documents: [book],
+      ...answered({ goals: ["find-quickly", "understand-reading"] }),
+    });
     expect(suggestions()).toEqual([
       "Help me understand this passage",
       "Find information",
@@ -68,19 +73,22 @@ describe("Ask Votic suggestions", () => {
 
   it("keep a legacy purpose working for people without answers", async () => {
     await AsyncStorage.setItem(PURPOSE_KEY, "work");
-    await render_with_providers(<AskVotic />);
+    await render_with_providers(<AskVotic />, { documents: [book] });
     expect(suggestions()).toContain("Find action items");
   });
 
   it("prefer personalization answers over a legacy purpose", async () => {
     await AsyncStorage.setItem(PURPOSE_KEY, "work");
-    await render_with_providers(<AskVotic />, answered({ readingHelp: ["simpler-language"] }));
+    await render_with_providers(<AskVotic />, {
+      documents: [book],
+      ...answered({ readingHelp: ["simpler-language"] }),
+    });
     expect(suggestions()[0]).toBe("Explain this section simply");
     expect(suggestions()).not.toContain("Find action items");
   });
 
   it("work with neither answers nor a purpose", async () => {
-    await render_with_providers(<AskVotic />);
+    await render_with_providers(<AskVotic />, { documents: [book] });
     expect(suggestions()).toEqual([
       "Summarize this document",
       "Explain this section",
