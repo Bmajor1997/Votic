@@ -8,7 +8,7 @@ import { useAccessibilityPreferences } from "../../accessibility/AccessibilityPr
 import { controlSizes, radii, spacing, typography } from "../../design/tokens";
 import { reader_type } from "../../reader/readerText";
 import { useVoticTheme } from "../../theme/ThemeProvider";
-import { automatic_note_title, note_type_label } from "../noteMetadata";
+import { automatic_note_title, note_author_label, note_kinds } from "../noteMetadata";
 import { note_palette } from "../notePalette";
 import { NoteItem } from "../notesList";
 import { useNoteListening } from "../useNoteListening";
@@ -44,7 +44,7 @@ export function NoteViewer(props: Props) {
 function NoteWorkspace({ item, on_close, on_edit, on_more, on_open_in_reader }: Props & { item: NoteItem }) {
   const { theme } = useVoticTheme();
   const accessibility = useAccessibilityPreferences();
-  const colors = note_palette(item.document);
+  const colors = note_palette(item.passage, theme);
   const hasNote = Boolean(item.passage.note.trim());
   const content = hasNote ? item.passage.note : item.passage.text;
   const { playing, error, toggle } = useNoteListening(content, item.document.playbackRate);
@@ -80,10 +80,11 @@ function NoteWorkspace({ item, on_close, on_edit, on_more, on_open_in_reader }: 
       </View>
       <ScrollView contentContainerStyle={s.content}>
         <View
+          testID="note-heading"
           style={[s.hero, theme.elevation, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
           <Text style={[s.eyebrow, { color: colors.detail }]}>
-            {hasNote ? note_type_label(item.passage.noteType).toUpperCase() : "PASSAGE"}
+            {note_kinds(item.passage).join(" · ").toUpperCase()}
           </Text>
           <Text accessibilityRole="header" style={[s.title, { color: colors.ink }]}>
             {automatic_note_title(item.passage)}
@@ -124,7 +125,7 @@ function NoteWorkspace({ item, on_close, on_edit, on_more, on_open_in_reader }: 
         ) : null}
         <View style={[s.paper, { backgroundColor: theme.surfaceMuted, borderColor: theme.cardBorder }]}>
           <Text style={[s.eyebrow, { color: theme.accentText }]}>
-            {hasNote ? "YOUR NOTE" : "SAVED PASSAGE"}
+            {note_author_label(item.passage).toUpperCase()}
           </Text>
           <Text phoneFont selectable style={[readingStyle, { color: theme.text }]}>
             {content}

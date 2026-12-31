@@ -49,20 +49,18 @@ const close_note = () => act(async () => fireEvent.press(screen.getByRole("butto
 describe("returning from a note", () => {
   it("a note opened from Home returns to Home", async () => {
     const app = await open_app("/");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Groceries body\./ })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Note\. Groceries body\./ })));
     expect(app.pathname()).toBe("/notes");
     expect((await screen.findAllByText("Groceries body")).length).toBeGreaterThan(0);
     await close_note();
     expect(app.pathname()).toBe("/");
-    expect(screen.getByRole("button", { name: /^Call the dentist body\./ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Note\. Call the dentist body\./ })).toBeTruthy();
   });
 
   it("a note opened from Notes returns to Notes", async () => {
     const app = await open_app("/notes");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Open Quick Notes notebook" })));
-    await act(async () =>
-      fireEvent.press(screen.getAllByRole("button", { name: "View note from Quick Notes" })[0]),
-    );
+    await act(async () => fireEvent.press(screen.getAllByRole("button", { name: /From Quick Notes, / })[0]));
     expect(screen.getByRole("button", { name: "Close note" })).toBeTruthy();
     await close_note();
     expect(app.pathname()).toBe("/notes");

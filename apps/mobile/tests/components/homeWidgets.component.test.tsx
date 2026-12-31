@@ -4,8 +4,6 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
 import Home from "../../app/(tabs)/index";
 import { NotesShelf, RecentShelf } from "../../src/home/HomeWidgets";
-import { note_palette } from "../../src/notes/notePalette";
-import { FILE_FORMAT_PALETTE, file_type_palette, resolve_file_type } from "../../src/documents/fileTypes";
 import { home_notes } from "../../src/home/homeModel";
 import { document_widget_tone, widget_palette, WidgetTone } from "../../src/home/widgetDesign";
 import { router } from "../mocks/expoRouter";
@@ -357,17 +355,5 @@ it("never cuts a long title on the card or on a cover, at the largest text size"
     }
   } finally {
     await act(async () => Dimensions.set({ window: originalWindow, screen: originalScreen }));
-  }
-});
-
-it("keeps source-note ink consistent with every file format, including image scans", () => {
-  for (const extension of Object.keys(FILE_FORMAT_PALETTE)) {
-    const type = resolve_file_type({ extension });
-    const doc = {
-      ...recent,
-      sourceName: `sample.${extension}`,
-      origin: type.family === "image" || type.family === "photo" ? ("scan" as const) : ("file" as const),
-    };
-    expect(note_palette(doc).ink).toBe(file_type_palette(type).ink);
   }
 });

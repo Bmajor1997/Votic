@@ -100,7 +100,7 @@ describe("Notes", () => {
     expect(screen.getByText("YOUR NOTE")).toBeTruthy();
     await fireEvent.press(screen.getAllByRole("button", { name: "Close note" })[0]);
     await fireEvent.press(screen.getByText("A saved quote."));
-    expect(screen.getByText("SAVED PASSAGE")).toBeTruthy();
+    expect(screen.getAllByText("SAVED PASSAGE").length).toBeGreaterThan(0);
   });
 
   it("adds a note to a saved passage", async () => {
@@ -301,7 +301,7 @@ describe("Quick Notes", () => {
     expect(screen.getByRole("button", { name: "Open Quick Notes notebook" })).toBeTruthy();
     // It shows up straight away among Recent notes at the top.
     expect(
-      within(screen.getByTestId("notes-recent-shelf")).getByText("Remember the meeting questions."),
+      within(screen.getByTestId("notes-recent")).getByText("Remember the meeting questions."),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Quick Notes notebook" }));
     expect(screen.queryByRole("button", { name: /Ask Votic/ })).toBeNull();

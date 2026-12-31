@@ -340,10 +340,13 @@ def notes():
     save_note("First thought")
     tap("Close reader")
     notebook = re.compile("^Open Votic.journey notebook$", re.I)
-    note = re.compile("^View note from Votic.journey$", re.I)
+    note = re.compile(r"^Note\. .*From Votic.journey, ", re.I)
     tap("Notes")
+    keep_picture("notes")
     scroll_tap(notebook)
     scroll_tap(note)
+    wait_for("Edit this note")
+    keep_picture("note")
     scroll_tap("Edit this note")
     fill("Note text", " and a second")
     phone.back()
@@ -433,7 +436,7 @@ def backup():
     tap("Close reader")
     tap("Notes")
     scroll_tap(re.compile("^Open Votic.journey notebook$", re.I))
-    scroll_tap(re.compile("^View note from Votic.journey$", re.I))
+    scroll_tap(re.compile(r"^Note\. .*From Votic.journey, ", re.I))
     wait_for(re.compile("Kept in the backup"))
 
 

@@ -13,12 +13,11 @@ import {
 import { Text, TextInput } from "../../src/design/Text";
 import { NotesEmptyAnimation } from "../../src/components/EmptyStateIllustrations";
 import { Screen } from "../../src/components/Screen";
-import { HorizontalShelf } from "../../src/components/HorizontalShelf";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { SelectButton } from "../../src/components/SelectButton";
 import { readable_title } from "../../src/documents/documentDisplay";
-import { home_notes, relative_day } from "../../src/home/homeModel";
-import { NoteSnippetCard } from "../../src/notes/components/NoteSnippetCard";
+import { home_notes } from "../../src/home/homeModel";
+import { RecentNotes } from "../../src/notes/components/RecentNotes";
 import { SelectionBar, count_label } from "../../src/components/SelectionBar";
 import { card, controlSizes, radii, spacing, type, typography } from "../../src/design/tokens";
 import { useDocumentLibrary } from "../../src/documents/DocumentLibraryProvider";
@@ -399,22 +398,7 @@ export default function Notes() {
         </>
       ) : null}
       {!notebook && !selecting && browsing && recentNotes.length ? (
-        <View style={s.section}>
-          <SectionHeader title="Recent notes" />
-          <HorizontalShelf testID="notes-recent-shelf">
-            {recentNotes.map((item) => (
-              <NoteSnippetCard
-                key={item.document.id + item.passage.id}
-                document={item.document}
-                passage={item.passage}
-                when={relative_day(item.passage.updatedAt)}
-                width={Math.min(300, 220 * Math.max(1, fontScale))}
-                hint="Opens this note"
-                on_press={() => setViewing(item)}
-              />
-            ))}
-          </HorizontalShelf>
-        </View>
+        <RecentNotes notes={recentNotes} on_view={setViewing} on_more={setMenuItem} />
       ) : null}
       {!notebook && !selecting && notebooks.length ? (
         <View style={s.section}>
@@ -644,7 +628,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   clearFiltersText: { ...type.label, fontSize: 13 },
-  list: { gap: spacing.md },
+  list: { gap: spacing.sectionGap },
   section: { gap: spacing.sm },
   notebookGrid: {
     flexDirection: "row",
