@@ -114,6 +114,14 @@ describe("Home", () => {
   });
 });
 
+/** Presses something in the sheet that holds every way to change how the library is shown. */
+async function choose_option(role: "radio" | "button", name: string) {
+  await fireEvent.press(screen.getByRole("button", { name: /^Sort and filter/ }));
+  await fireEvent.press(screen.getByRole(role, { name }));
+  const show = screen.queryByRole("button", { name: /^Show \d+ documents?$/ });
+  if (show) await fireEvent.press(show);
+}
+
 describe("Documents", () => {
   it("filters by file type alongside search, with webpages under Other", async () => {
     const word = test_document("word", "Meeting", { sourceName: "meeting.DOCX" });
@@ -123,42 +131,43 @@ describe("Documents", () => {
     });
     const text = test_document("text", "Notes", { sourceName: "notes.txt", origin: "file" });
     await render_with_providers(<Documents />, { documents: [report, word, web, text] });
-    // The grid/list toggle is a radio group of its own, so look at the type chips only.
+    await fireEvent.press(screen.getByRole("button", { name: "Sort and filter" }));
     expect(
       screen.getAllByRole("radio", { name: / filter$/ }).map((chip) => chip.props.accessibilityLabel),
     ).toEqual(["All filter", "PDF filter", "DOCX filter", "TXT filter", "Other filter"]);
-    await fireEvent.press(screen.getByRole("radio", { name: "PDF filter" }));
+    expect(screen.getByRole("radio", { name: "File type · Newest first", checked: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Show 4 documents" }));
+    await choose_option("radio", "PDF filter");
     expect(screen.getByRole("button", { name: "Open q3 board report FINAL" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Meeting" })).toBeNull();
-    await fireEvent.press(screen.getByRole("radio", { name: "DOCX filter" }));
+    await choose_option("radio", "DOCX filter");
     expect(screen.getByRole("button", { name: "Open Meeting" })).toBeTruthy();
-    expect(screen.getByText("1 DOCX file")).toBeTruthy();
-    // The sort line is its own control, which opens the sort and grouping options.
-    expect(screen.getByRole("button", { name: "Sort: File type · Newest first" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("radio", { name: "TXT filter" }));
+    expect(screen.getByText("Showing 1 DOCX file")).toBeTruthy();
+    await choose_option("radio", "TXT filter");
     expect(screen.getByRole("button", { name: "Open Notes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Article" })).toBeNull();
-    await fireEvent.press(screen.getByRole("radio", { name: "Other filter" }));
+    await choose_option("radio", "Other filter");
     expect(screen.getByRole("button", { name: "Open Article" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Notes" })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Search documents"), "missing");
     expect(screen.getByText("No other documents match “missing”")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Show all documents" }));
-    expect(screen.getByRole("radio", { name: "All filter", checked: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open Meeting" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Sort and filter" }));
+    expect(screen.getByRole("radio", { name: "All filter", checked: true })).toBeTruthy();
   });
 
   it("names the active type filter when a search finds nothing in it", async () => {
     const web = test_document("web", "Moon Facts", { sourceName: "Moon Facts.txt", origin: "webpage" });
     await render_with_providers(<Documents />, { documents: [report, web] });
     await fireEvent.changeText(screen.getByLabelText("Search documents"), "moon");
-    await fireEvent.press(screen.getByRole("radio", { name: "TXT filter" }));
+    await choose_option("radio", "TXT filter");
     expect(screen.getByText("No TXT files match “moon”")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Show all documents" }));
     expect(screen.getByRole("button", { name: "Open Moon Facts" })).toBeTruthy();
   });
 
-  it("opens all import choices from the floating add control", async () => {
+  it("opens all import choices from the Add button beside the title", async () => {
     await render_with_providers(<Documents />);
     await fireEvent.press(screen.getByRole("button", { name: "Add document" }));
     expect(screen.getByRole("button", { name: "Choose file or cloud storage" })).toBeTruthy();
@@ -169,7 +178,7 @@ describe("Documents", () => {
     await render_with_providers(<Documents />);
     expect(screen.getByRole("header", { name: "No documents yet" })).toBeTruthy();
     expect(
-      screen.getByText("Tap + to add a file, scan pages, or import a webpage to read and listen."),
+      screen.getByText("Tap Add to add a file, scan pages, or import a webpage to read and listen."),
     ).toBeTruthy();
   });
 
@@ -233,7 +242,7 @@ describe("Documents", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Sort and filter" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Reference" }));
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 document" }));
-    expect(screen.getByText("1 document in Reference")).toBeTruthy();
+    expect(screen.getByText("Showing 1 document in Reference")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open q3 board report FINAL" })).toBeNull();
   });
 
@@ -247,10 +256,10 @@ describe("Documents", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Move to collection, currently Unfiled" }));
     await fireEvent.changeText(screen.getByLabelText("New collection name"), "reference ");
     await fireEvent.press(screen.getByRole("button", { name: "Create collection and move document" }));
-    await fireEvent.press(screen.getByRole("button", { name: "New collection" }));
+    await choose_option("button", "New collection");
     await fireEvent.changeText(screen.getByLabelText("Collection name"), "REFERENCE");
     await fireEvent.press(screen.getByRole("button", { name: "Save collection" }));
-    expect(screen.getByText("2 documents in Reference")).toBeTruthy();
+    expect(screen.getByText("Showing 2 documents in Reference")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: /^Sort and filter/ }));
     expect(screen.getAllByRole("radio", { name: /reference/i })).toHaveLength(1);
     expect(screen.getByRole("radio", { name: "Reference", checked: true })).toBeTruthy();
@@ -262,10 +271,10 @@ describe("Documents", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Sort and filter" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Finished" }));
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 document" }));
-    expect(screen.getByText("1 finished document")).toBeTruthy();
+    expect(screen.getByText("Showing 1 finished document")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open Field Guide" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open q3 board report FINAL" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Reset sort and filter" }));
+    await choose_option("button", "Reset sort and filter");
     expect(screen.getByRole("button", { name: "Open q3 board report FINAL" })).toBeTruthy();
   });
 
@@ -284,7 +293,7 @@ describe("Documents", () => {
     const notes = test_document("doc-notes", "Lecture notes");
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     await render_with_providers(<Documents />, { documents: [report, guide, notes] });
-    await fireEvent.press(screen.getByRole("button", { name: "Select documents" }));
+    await choose_option("button", "Select documents");
     expect(screen.getByText("Choose documents to delete")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More options for Field Guide" })).toBeNull();
     expect(
@@ -308,7 +317,8 @@ describe("Documents", () => {
     expect(screen.queryByRole("button", { name: "Open Field Guide" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open Lecture notes" })).toBeNull();
     expect(screen.getByRole("button", { name: "Open q3 board report FINAL" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Select documents" })).toBeTruthy();
+    // Choosing is over, so each card has its own buttons again.
+    expect(screen.getByRole("button", { name: "Listen to q3 board report FINAL" })).toBeTruthy();
   });
 
   it("limits Select all and Delete to the documents a search is showing", async () => {
@@ -316,7 +326,7 @@ describe("Documents", () => {
       buttons?.find((button) => button.text === "Delete")?.onPress?.();
     });
     await render_with_providers(<Documents />, { documents: [report, guide] });
-    await fireEvent.press(screen.getByRole("button", { name: "Select documents" }));
+    await choose_option("button", "Select documents");
     await fireEvent.press(screen.getByRole("checkbox", { name: "Select q3 board report FINAL" }));
     await fireEvent.changeText(screen.getByLabelText("Search documents"), "field");
     // The report is hidden by the search, so it is no longer counted as chosen.
@@ -505,12 +515,4 @@ describe("Statistics", () => {
       screen.getByLabelText(`${today.toLocaleString("en-US", { month: "long" })} ${today.getDate()}, active`),
     ).toBeTruthy();
   });
-});
-
-it("shows shared format previews in Documents while preserving grouped sorting", async () => {
-  await render_with_providers(<Documents />, { documents: [report, { ...guide, sourceName: "guide.epub" }] });
-  expect(screen.getByTestId("home-preview-pdf", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByTestId("home-preview-book", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Open q3 board report FINAL" })).toBeTruthy();
-  expect(screen.getByText(/File type · Newest first/)).toBeTruthy();
 });

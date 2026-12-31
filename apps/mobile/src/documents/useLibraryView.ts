@@ -10,12 +10,15 @@ export function library_view_key(uid?: string) {
   return account_storage_key(VIEW_KEY, uid);
 }
 
-/** Whether Documents shows a grid or a list, remembered for each signed-in person. Grid until they choose. */
+/**
+ * Whether Documents shows a grid of covers or a list of wide cards, remembered for each signed-in person. Wide cards
+ * until they choose.
+ */
 export function useLibraryView(): [LibraryView, (view: LibraryView) => void] {
   const uid = useAuth().user?.uid;
   // Keyed by account, so switching people never shows the last person's choice.
   const [saved, setSaved] = useState<{ uid?: string; view: LibraryView } | null>(null);
-  const view = saved && saved.uid === uid ? saved.view : "grid";
+  const view = saved && saved.uid === uid ? saved.view : "list";
   useEffect(() => {
     let current = true;
     AsyncStorage.getItem(library_view_key(uid))

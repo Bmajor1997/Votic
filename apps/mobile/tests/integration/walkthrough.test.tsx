@@ -336,7 +336,7 @@ describe("Documents walkthrough", () => {
     expect(screen.getByText(/paste a web link, or scan a printed page/)).toBeTruthy();
     await press("Next");
     expect(screen.getByText("Organize with collections")).toBeTruthy();
-    expect(measured).toContain("New collection");
+    expect(measured).toContain("Sort and filter");
     // Other steps only explain; the control can't be pressed by accident.
     expect(
       screen.getByTestId("walkthrough-spotlight", { includeHiddenElements: true }).props.pointerEvents,
@@ -379,6 +379,7 @@ describe("Documents walkthrough", () => {
     );
     await render_tab(<Documents />, { documents: [test_document("d1", "Biology")] });
     expect(card()).toBeNull();
+    await press("Sort and filter");
     await press("Select documents");
     await wait_for_walkthrough();
     expect(in_card("Select documents")).toBeTruthy();

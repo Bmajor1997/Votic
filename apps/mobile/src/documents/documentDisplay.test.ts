@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   continue_progress_label,
   document_meta_line,
+  filter_line,
+  filter_summary,
+  NO_FILTERS,
   document_type_badge,
   document_type_filter,
   empty_filter_message,
@@ -168,5 +171,15 @@ describe("card metadata line", () => {
     expect(continue_progress_label(make({ plainText: "" }))).toBe("Not started");
     expect(continue_progress_label(make({ progress: 1 }))).toBe("Finished");
     expect(continue_progress_label(make({ progress: 0.12 }))).toMatch(/^12% heard, \d+ min left$/);
+  });
+});
+
+describe("filters in words", () => {
+  it("counts what hides documents and says what is showing", () => {
+    expect(filter_summary(NO_FILTERS)).toEqual({ filterCount: 0, collectionLabel: "All documents" });
+    const filters = { typeFilter: "pdf", finishedOnly: true, collection: "Work" } as const;
+    expect(filter_summary(filters)).toEqual({ filterCount: 3, collectionLabel: "Work" });
+    expect(filter_line(2, filters)).toBe("Showing 2 finished PDFs in Work");
+    expect(filter_line(1, { ...NO_FILTERS, collection: "unfiled" })).toBe("Showing 1 document in Unfiled");
   });
 });

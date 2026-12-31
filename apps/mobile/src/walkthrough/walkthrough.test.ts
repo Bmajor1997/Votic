@@ -66,7 +66,7 @@ describe("walkthrough steps", () => {
     expect(applicable_steps(FLOWS.documents, { hasDocuments: true }).map((step) => step.target)).toEqual([
       "documents.document",
       "documents.upload",
-      "documents.newCollection",
+      "documents.filters",
       "documents.search",
     ]);
   });

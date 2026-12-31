@@ -293,13 +293,49 @@
           "accessibility"
         ],
         "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A9",
+        "text": "Documents shows each document as a wide card in its own color, with what is left in words, its file type, and a button that plays it",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A10",
+        "text": "The grid of covers stays a choice that is remembered",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A11",
+        "text": "When filters hide documents, Documents says so in words and offers a way to clear them",
+        "covers": [
+          "screen"
+        ],
+        "method": "component"
+      },
+      {
+        "id": "VOTIC-LIBRARY-001-A12",
+        "text": "Long and missing titles are shown in Documents without being cut, at the largest text size",
+        "covers": [
+          "screen",
+          "accessibility"
+        ],
+        "method": "component"
       }
     ],
     "implementation": [
       "apps/mobile/src/storage/AccountDataProvider.tsx",
       "apps/mobile/src/storage/libraryBackup.ts",
       "apps/mobile/app/(tabs)/index.tsx",
-      "apps/mobile/src/home/HomeWidgets.tsx"
+      "apps/mobile/src/home/HomeWidgets.tsx",
+      "apps/mobile/app/(tabs)/documents.tsx",
+      "apps/mobile/src/documents/LibraryCard.tsx",
+      "apps/mobile/src/documents/LibraryOptionsSheet.tsx"
     ],
     "verification": [
       {
@@ -390,6 +426,38 @@
         "runner": "separate",
         "criteria": [
           "VOTIC-LIBRARY-001-A8"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/libraryLook.component.test.tsx",
+        "case": "shows each document as a wide card in its own color that plays or opens",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A9"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/libraryLook.component.test.tsx",
+        "case": "keeps the grid as a choice and remembers it",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A10"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/libraryLook.component.test.tsx",
+        "case": "says in words which filters are on and clears them",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A11"
+        ]
+      },
+      {
+        "path": "apps/mobile/tests/components/libraryLook.component.test.tsx",
+        "case": "never cuts a long or missing title, at the largest text size",
+        "runner": "separate",
+        "criteria": [
+          "VOTIC-LIBRARY-001-A12"
         ]
       }
     ],
