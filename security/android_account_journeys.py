@@ -226,6 +226,7 @@ def ask_tab():
     wait_for(re.compile("^Asking about "))
     wait_for("Change document")
     fill("Ask Votic a question", "How does it begin?")
+    keep_picture("ask-typing")
     tap("Send question")
     agree_to_ai()
     wait_for(re.compile("It begins with: The Votic journey document"), 60)

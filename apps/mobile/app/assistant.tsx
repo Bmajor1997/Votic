@@ -8,7 +8,6 @@ import {
   Easing,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -624,7 +623,8 @@ export function AskVotic({ embedded = false }: { embedded?: boolean }) {
     >
       {color && focused ? <StatusBar barStyle="dark-content" /> : null}
       <View style={{ height: insets.top, backgroundColor: color?.main ?? theme.surface }} />
-      <KeyboardAvoidingView style={s.safe} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      {/* Not "height": on Android the tab bar hides as the keyboard opens, and the two resized each other forever. */}
+      <KeyboardAvoidingView testID="ask-keyboard-space" style={s.safe} behavior="padding">
         <View ref={rootRef} style={s.safe}>
           {headerStays ? header : null}
           <View style={s.safe}>

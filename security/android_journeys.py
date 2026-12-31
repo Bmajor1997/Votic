@@ -394,9 +394,10 @@ def main(wanted):
             log = adb("logcat", "-d", "-v", "time", "-s", "ActivityManager:I", "AndroidRuntime:E", "ReactNativeJS:W", "libc:F", "DEBUG:F")
             print("Android's log:", *[line for line in log.splitlines() if re.search(PACKAGE + "|FATAL|ReactNativeJS|signal", line)][-25:], sep="\n")
             try:
-                print("On screen:", json.dumps(shown(screen()), ensure_ascii=False))
+                # The picture first: a screen that never holds still can be seen, but not read.
                 Path(f"device-failure-{len(results) + 1}.png").write_bytes(
                     subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
+                print("On screen:", json.dumps(shown(screen()), ensure_ascii=False))
             except (AssertionError, subprocess.SubprocessError) as other:
                 print("The screen could not be read:", other)
         print(f"{'FAILED' if error else 'passed'} {name} ({time.monotonic() - started:.0f} s)", flush=True)
